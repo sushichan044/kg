@@ -121,3 +121,24 @@ is not part of its API.
 ## License
 
 MIT
+
+## Show manuscript diagnostics in CodeMirror
+
+Install `@codemirror/lint` alongside CodeMirror and add `manuscriptLinter` to
+the editor's extensions. Supply a function that returns the kg diagnostics for
+the source it receives. The function can run in a Worker and return a promise.
+
+```ts
+import { lintKeymap } from "@codemirror/lint";
+import { keymap } from "@codemirror/view";
+import { manuscriptLinter } from "@sushichan044/kg-viewer/codemirror";
+
+const extensions = [
+  manuscriptLinter(async (source) => (await analyzeManuscript(source)).diagnostics),
+  keymap.of(lintKeymap),
+];
+```
+
+CodeMirror schedules linting, maps installed diagnostics through edits, and
+discards results for a document that has changed. Read the same lint state with
+`forEachDiagnostic` if you render a separate list of findings.

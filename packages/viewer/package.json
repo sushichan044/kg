@@ -44,6 +44,10 @@
       "types": "./dist/index.d.mts",
       "import": "./dist/index.mjs"
     },
+    "./codemirror": {
+      "types": "./dist/codemirror.d.mts",
+      "import": "./dist/codemirror.mjs"
+    },
     "./worker": {
       "types": "./dist/worker.d.mts",
       "import": "./dist/worker.mjs"
@@ -89,6 +93,8 @@
   },
   "devDependencies": {
     "@arethetypeswrong/core": "catalog:dev",
+    "@codemirror/lint": "^6.9.7",
+    "@codemirror/view": "^6.43.7",
     "@types/react": "catalog:dev",
     "@types/react-dom": "catalog:dev",
     "@vitejs/plugin-react": "catalog:dev",
@@ -106,9 +112,15 @@
     "vitest-browser-react": "catalog:dev"
   },
   "peerDependencies": {
+    "@codemirror/lint": "^6.9.7",
     "@types/react": "^19.2.0",
     "react": "^19.2.0",
     "react-dom": "^19.2.0"
+  },
+  "peerDependenciesMeta": {
+    "@codemirror/lint": {
+      "optional": true
+    }
   },
   "engines": {
     "node": ">=22.12.0"
