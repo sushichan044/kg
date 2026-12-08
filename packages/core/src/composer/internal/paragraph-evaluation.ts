@@ -78,7 +78,9 @@ export function compareScores(left: Score, right: Score): number {
     // 3乗の空ける処理のコストを全角単位で比べ、許容誤差が小さな空け量を隠さないようにする。
     const difference =
       index === 1 ? Math.cbrt(candidate) - Math.cbrt(existing) : candidate - existing;
-    if (Math.abs(difference) > EPSILON) return difference;
+    // 改行ペナルティは全角単位の寸法ではないため、幾何の許容誤差を適用しない。
+    const tolerance = index === 2 ? 0 : EPSILON;
+    if (Math.abs(difference) > tolerance) return difference;
   }
   return 0;
 }

@@ -339,6 +339,7 @@ describe("layoutParagraph", () => {
   test.each([
     { penalty: 0, ends: [2, 4] },
     { penalty: 1, ends: [1, 4] },
+    { penalty: 2 ** -30, ends: [1, 4] },
   ])("considers break penalties before line adjustment modes ($penalty)", ({ penalty, ends }) => {
     const paragraph = atoms("AAAA", flexiblePrefixProfile);
     const prepared = prepareParagraph(paragraph, 2, flexiblePrefixProfile);
