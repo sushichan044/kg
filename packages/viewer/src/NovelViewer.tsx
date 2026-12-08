@@ -206,6 +206,7 @@ type RenderedCell = Readonly<{
   advanceEm: number;
   disposition: SingleGlyphUnit["disposition"];
   presentation: PresentationKind;
+  orientation: GlyphOrientation | undefined;
   horizontalAdvanceEm: number | null;
   fallback: boolean;
   diagnostics: readonly ManuscriptDiagnostic[];
@@ -245,11 +246,6 @@ function decorationStyle(placement: AnnotationPlacement): DecorationStyle {
 function fallbackFontFamily(family: string): string {
   const separator = family.indexOf(",");
   return separator === -1 ? family : family.slice(separator + 1).trim();
-}
-
-// mixed は CSS の text-orientation に任せず、計測と同じ resolveGlyphOrientation で字ごとに固定する
-function glyphOrientation(value: string, kind: PresentationKind): GlyphOrientation | undefined {
-  return kind === "tate-chu-yoko" ? undefined : resolveGlyphOrientation(value, kind);
 }
 
 function uprightText(value: string): ReactNode {
@@ -292,8 +288,8 @@ function rubyReading(value: string): { "data-text"?: string; children?: ReactNod
   };
 }
 
-function presentationClass(value: string, kind: PresentationKind): string | undefined {
-  switch (glyphOrientation(value, kind)) {
+function presentationClass(orientation: GlyphOrientation | undefined): string | undefined {
+  switch (orientation) {
     case "upright": {
       return "kgv-glyph-upright";
     }
@@ -403,6 +399,12 @@ function lineDiagnostics(
         advanceEm: item.renderSpan.advanceEm,
         disposition: item.disposition,
         presentation: item.presentation,
+        orientation:
+          item.kind === "glyph"
+            ? (item.orientation ?? resolveGlyphOrientation(item.value, item.presentation))
+            : item.presentation === "sideways"
+              ? "sideways"
+              : undefined,
         horizontalAdvanceEm:
           item.kind === "combined-glyph" && item.presentation === "tate-chu-yoko"
             ? item.horizontalAdvanceEm
@@ -724,20 +726,16 @@ function NovelPage({
                             annotationsForRange(line, cell.range),
                             cell.horizontalAdvanceEm === null ? (
                               <span
-                                lang={
-                                  glyphOrientation(cell.value, cell.presentation) === "sideways"
-                                    ? "en"
-                                    : "ja"
-                                }
+                                lang={cell.orientation === "sideways" ? "en" : "ja"}
                                 className={joinClassNames(
                                   "kgv-glyph",
-                                  presentationClass(cell.value, cell.presentation),
+                                  presentationClass(cell.orientation),
                                   cell.fallback &&
-                                    glyphOrientation(cell.value, cell.presentation) === "upright" &&
+                                    cell.orientation === "upright" &&
                                     "kgv-glyph-fallback",
                                 )}
                               >
-                                {glyphOrientation(cell.value, cell.presentation) === "upright"
+                                {cell.orientation === "upright"
                                   ? uprightText(cell.value)
                                   : cell.value}
                               </span>
