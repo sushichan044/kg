@@ -129,6 +129,46 @@ test("preserves upright abbreviations, tate-chu-yoko, combining marks and fallba
   ).toBeCloseTo(0.5, 10);
 });
 
+test("uses composed glyph orientation and supports older layouts without it", async ({
+  typography,
+}) => {
+  const parsed = parseManuscript("あい");
+  expect.assert(parsed.ok);
+  const composed = composeManuscript(parsed.value, {
+    composer: typography.composer,
+    settings: {
+      ...NovelCompositionSettings.defaults,
+      appearance: { ...NovelCompositionSettings.defaults.appearance, fontPreset: "genei-koburi" },
+    },
+  });
+  expect.assert(composed.ok);
+
+  const { layout } = composed.value;
+  const pages = layout.pages.map((page) => ({
+    ...page,
+    stages: page.stages.map((stage) => ({
+      ...stage,
+      lines: stage.lines.map((line) => ({
+        ...line,
+        items: line.items.map((item) => {
+          if (item.kind !== "glyph") return item;
+          expect(item.orientation).toBe("upright");
+          return { ...item, orientation: item.value === "あ" ? ("sideways" as const) : undefined };
+        }),
+      })),
+    })),
+  }));
+  const screen = await render(
+    <NovelViewer
+      composed={{ ...composed.value, layout: { ...layout, pages } }}
+      typography={typography}
+    />,
+  );
+
+  await expect.element(screen.getByText("あ")).toHaveClass("kgv-glyph-sideways");
+  await expect.element(screen.getByText("い")).toHaveClass("kgv-glyph-upright");
+});
+
 // ルビは選択範囲に入らないよう生成コンテンツで描く
 function drawnText(element: Element): string {
   return [element, ...element.querySelectorAll("*")]

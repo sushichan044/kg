@@ -48,6 +48,9 @@ use distinct branded types. Source and display offsets are zero-based,
 end-exclusive UTF-16 offsets. Grapheme offsets index the parsed grapheme array.
 Plugin IDs are a branded `NamespacedId` once validated at the boundary.
 
+[Typesetting engine](typesetting-engine.md) defines the composition stages and
+the data they exchange.
+
 [Japanese typesetting model](jlreq-typesetting-model.md) documents the target
 separation of JLReq rules, book style, runs, ruby associations, boundaries, and
 render units. [ADR 0006](adr/0006-separate-jlreq-rules-policy-and-layout-model.md)
@@ -56,8 +59,9 @@ implemented: oriented runs and ruby indexes feed independent boundary records,
 a candidate resolver, a numeric allocator, and paragraph DP. Adjustment order
 and visual cost are separate. Public render units retain exact or shared source
 placements. The synchronous run measurement contract distinguishes aggregate
-advance from cluster mappings; the default provider remains logical and a real
-font-shaping provider remains later work. Ruby reading units and emphasis marks
+advance from cluster mappings. Core defaults to logical measurement. The viewer's
+typography pipeline can use HarfBuzz metrics, and the browser paints the positioned
+text. Ruby reading units and emphasis marks
 carry explicit inline and block placement. Candidate-local ruby placement and
 cluster-aligned group reading allocation feed paragraph scoring. Decoration
 clearance is checked in the fixed half-em right-side area; impossible combinations

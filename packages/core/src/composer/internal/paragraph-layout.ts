@@ -1,18 +1,30 @@
 import type { CandidateLine } from "./candidate-line";
-import { addScore, defaultParagraphEvaluation } from "./paragraph-evaluation";
+import {
+  addScore,
+  compareScores,
+  defaultParagraphEvaluation,
+  zeroScore,
+} from "./paragraph-evaluation";
 import type { ParagraphEvaluation, Score } from "./paragraph-evaluation";
-import type { ParagraphLinePlan } from "./paragraph-line-plan";
 
 const EPSILON = 1e-9;
 
 export type ParagraphElement = Readonly<{ boxAdvanceEm: number; sourceGap: boolean }>;
 
-type State = Readonly<{
+type BreakOpportunity =
+  | Readonly<{ kind: "allowed"; penalty: number }>
+  | Readonly<{ kind: "prohibited" }>;
+
+type BoundaryAt = (leftIndex: number, rightIndex: number) => BreakOpportunity;
+
+const PARAGRAPH_END = { kind: "allowed", penalty: 0 } as const;
+
+type State<Line extends CandidateLine> = Readonly<{
   score: Score;
   fitness: number;
   cursor: number;
-  previous: Readonly<{ index: number; key: string }> | null;
-  line: CandidateLine | null;
+  previous: State<Line> | null;
+  line: Line | null;
 }>;
 
 function skipSourceGaps(atoms: readonly ParagraphElement[], start: number): number {
@@ -21,25 +33,14 @@ function skipSourceGaps(atoms: readonly ParagraphElement[], start: number): numb
   return cursor;
 }
 
-function previousVisible(atoms: readonly ParagraphElement[], end: number): number | undefined {
-  for (let index = end - 1; index >= 0; index -= 1) {
-    if (atoms[index]?.sourceGap === false) return index;
-  }
-  return undefined;
-}
-
 /**
  * `(contentStart, end)` の内側のどこかで終わる短い行が選択肢になりえたかどうか。
  * 最適化処理が検討する長すぎる候補ごとに1回実行されるので、先に境界のリストを作らず、
  * 単純な短絡評価の走査で確かめる。
  */
-function hasEarlierBoundary(
-  boundaryAllowed: (leftIndex: number, rightIndex: number) => boolean,
-  contentStart: number,
-  end: number,
-): boolean {
+function hasEarlierBoundary(boundaryAt: BoundaryAt, contentStart: number, end: number): boolean {
   for (let boundary = contentStart + 1; boundary < end; boundary += 1) {
-    if (boundaryAllowed(boundary - 1, boundary)) return true;
+    if (boundaryAt(boundary - 1, boundary).kind === "allowed") return true;
   }
   return false;
 }
@@ -48,18 +49,15 @@ function hasEarlierBoundary(
  * 状態の経路がたどった行末のオフセットを、先頭から順に並べたもの。すべての `State` に持たせず、
  * 必要になった時点で `previous` をたどって組み立てる。
  * そうしないと、試した候補行ごとに経路全体のコピーの費用がかかる。`isBetter` がこれを読むのは、
- * この比較で決着をつけるスコアの完全な同点のときだけだ。`boundaryAllowed` の述語が緩く、
+ * この比較で決着をつけるスコアの完全な同点のときだけだ。改行できる箇所が多く、
  * 最適化処理の探索範囲を埋め尽くす場合でも、同点はまれなので、この遅延による費用は無視できる。
  */
-function breaksOf(state: State, states: ReadonlyMap<number, ReadonlyMap<string, State>>): number[] {
+function breaksOf(state: State<CandidateLine>): number[] {
   const result: number[] = [];
-  let cursor: State | undefined = state;
-  while (cursor?.line !== null && cursor?.line !== undefined) {
+  let cursor: State<CandidateLine> | null = state;
+  while (cursor !== null && cursor.line !== null) {
     result.push(cursor.line.end);
-    cursor =
-      cursor.previous === null
-        ? undefined
-        : states.get(cursor.previous.index)?.get(cursor.previous.key);
+    cursor = cursor.previous;
   }
   return result.reverse();
 }
@@ -74,39 +72,33 @@ function compareBreaks(left: readonly number[], right: readonly number[]): numbe
 }
 
 function isBetter(
-  candidateState: State,
-  current: State | undefined,
-  states: ReadonlyMap<number, ReadonlyMap<string, State>>,
+  candidateState: State<CandidateLine>,
+  current: State<CandidateLine> | undefined,
 ): boolean {
   if (current === undefined) return true;
-  for (let index = 0; index < candidateState.score.length; index += 1) {
-    const candidate = candidateState.score[index] ?? 0;
-    const existing = current.score[index] ?? 0;
-    // 3乗の空ける処理のコストを全角単位で比べ、許容誤差が小さな空け量を隠さないようにする。
-    const difference =
-      index === 1 ? Math.cbrt(candidate) - Math.cbrt(existing) : candidate - existing;
-    if (Math.abs(difference) > EPSILON) return difference < 0;
-  }
-  return compareBreaks(breaksOf(candidateState, states), breaksOf(current, states)) < 0;
+  const difference = compareScores(candidateState.score, current.score);
+  if (difference !== 0) return difference < 0;
+  return compareBreaks(breaksOf(candidateState), breaksOf(current)) < 0;
 }
 
-export function layoutParagraph(
+function findBestPath<Line extends CandidateLine>(
   atoms: readonly ParagraphElement[],
   lineLengthEm: number,
-  resolveCandidate: (start: number, end: number, cursor: number) => CandidateLine | undefined,
-  boundaryAllowed: (leftIndex: number, rightIndex: number) => boolean,
-  evaluation: ParagraphEvaluation = defaultParagraphEvaluation,
-): ParagraphLinePlan[] {
-  if (atoms.length === 0) return [];
+  resolveCandidate: (start: number, end: number, cursor: number) => Line | undefined,
+  boundaryAt: BoundaryAt,
+  evaluation: ParagraphEvaluation,
+  recoverOverflow: boolean,
+): Readonly<{ terminal: State<Line> | undefined; prunedOverflow: boolean }> {
+  let prunedOverflow = false;
   const stateKey = (cursor: number, fitness: number) => `${cursor}:${fitness}`;
-  const states = new Map<number, Map<string, State>>([
+  const states = new Map<number, Map<string, State<Line>>>([
     [
       0,
       new Map([
         [
           stateKey(0, 0),
           {
-            score: [0, 0, 0, 0, 0, 0, 0, 0],
+            score: zeroScore,
             fitness: 0,
             cursor: 0,
             previous: null,
@@ -122,11 +114,11 @@ export function layoutParagraph(
     if (activeStates === undefined) continue;
     const contentStart = skipSourceGaps(atoms, start);
     if (contentStart === atoms.length) {
-      const terminalStates = states.get(atoms.length) ?? new Map<string, State>();
+      const terminalStates = states.get(atoms.length) ?? new Map<string, State<Line>>();
       for (const state of activeStates.values()) {
         const key = stateKey(state.cursor, state.fitness);
         const current = terminalStates.get(key);
-        if (isBetter(state, current, states)) terminalStates.set(key, state);
+        if (isBetter(state, current)) terminalStates.set(key, state);
       }
       states.set(atoms.length, terminalStates);
       continue;
@@ -134,21 +126,15 @@ export function layoutParagraph(
 
     // 続く行があるかどうかで幾何は変わりうるが、収まり具合は変わらない。
     // 段落全体の密なグラフではなく、拒否した候補も含めて、この開始位置の探索範囲だけを保持する。
-    const candidatesByEnd = new Map<string, CandidateLine | undefined>();
+    const candidatesByEnd = new Map<string, Line | undefined>();
     for (const state of activeStates.values()) {
       let minimumSizeEm = 0;
       for (let end = contentStart + 1; end <= atoms.length; end += 1) {
         minimumSizeEm += atoms[end - 1]?.boxAdvanceEm ?? 0;
-        const right = skipSourceGaps(atoms, end);
-        const left = previousVisible(atoms, end);
         if (atoms[end - 1]?.sourceGap === true) continue;
-        if (
-          end < atoms.length &&
-          right < atoms.length &&
-          (left === undefined || !boundaryAllowed(left, right))
-        ) {
-          continue;
-        }
+        const right = skipSourceGaps(atoms, end);
+        const boundary = right < atoms.length ? boundaryAt(end - 1, right) : PARAGRAPH_END;
+        if (boundary.kind === "prohibited") continue;
 
         const candidateKey = `${end}:${state.cursor}`;
         let line = candidatesByEnd.get(candidateKey);
@@ -161,24 +147,26 @@ export function layoutParagraph(
           continue;
         }
         if (
+          !recoverOverflow &&
           line.break.kind === "forced" &&
           line.inlineSizeEm > lineLengthEm + EPSILON &&
-          hasEarlierBoundary(boundaryAllowed, contentStart, end)
+          hasEarlierBoundary(boundaryAt, contentStart, end)
         ) {
+          prunedOverflow = true;
           if (line.inlineSizeEm > lineLengthEm * 2 && end > contentStart + 1) break;
           continue;
         }
-        const lineScore = evaluation.scoreFor(line, state.fitness);
-        const nextState: State = {
+        const lineScore = evaluation.scoreFor(line, state.fitness, boundary.penalty);
+        const nextState: State<Line> = {
           score: addScore(state.score, lineScore.score),
           fitness: lineScore.fitness,
           cursor: line.nextCursor ?? 0,
-          previous: { index: start, key: stateKey(state.cursor, state.fitness) },
+          previous: state,
           line,
         };
-        const statesAtEnd = states.get(end) ?? new Map<string, State>();
+        const statesAtEnd = states.get(end) ?? new Map<string, State<Line>>();
         const nextKey = stateKey(nextState.cursor, nextState.fitness);
-        if (isBetter(nextState, statesAtEnd.get(nextKey), states)) {
+        if (isBetter(nextState, statesAtEnd.get(nextKey))) {
           statesAtEnd.set(nextKey, nextState);
           states.set(end, statesAtEnd);
         }
@@ -194,19 +182,42 @@ export function layoutParagraph(
     }
   }
 
-  const terminal = [...(states.get(atoms.length)?.values() ?? [])].reduce<State | undefined>(
-    (best, state) => (isBetter(state, best, states) ? state : best),
+  const terminal = [...(states.get(atoms.length)?.values() ?? [])].reduce<State<Line> | undefined>(
+    (best, state) => (isBetter(state, best) ? state : best),
     undefined,
   );
-  if (terminal === undefined) return [];
-  const lines: ParagraphLinePlan[] = [];
-  let cursor: State | undefined = terminal;
-  while (cursor?.line !== null && cursor?.line !== undefined) {
+  return { terminal, prunedOverflow };
+}
+
+export function layoutParagraph<Line extends CandidateLine>(
+  atoms: readonly ParagraphElement[],
+  lineLengthEm: number,
+  resolveCandidate: (start: number, end: number, cursor: number) => Line | undefined,
+  boundaryAt: BoundaryAt,
+  evaluation: ParagraphEvaluation = defaultParagraphEvaluation,
+): Line[] {
+  if (atoms.length === 0) return [];
+  const preferred = findBestPath(
+    atoms,
+    lineLengthEm,
+    resolveCandidate,
+    boundaryAt,
+    evaluation,
+    false,
+  );
+  // 禁則上の改行位置でも、行候補が配置できない場合や後続行へつながらない場合がある。
+  // 通常の候補で段落を組めないときに限り、途中の合法な改行を越えるはみ出しを許容する。
+  const terminal =
+    preferred.terminal ??
+    (preferred.prunedOverflow
+      ? findBestPath(atoms, lineLengthEm, resolveCandidate, boundaryAt, evaluation, true).terminal
+      : undefined);
+
+  const lines: Line[] = [];
+  let cursor = terminal ?? null;
+  while (cursor !== null && cursor.line !== null) {
     lines.push(cursor.line);
-    cursor =
-      cursor.previous === null
-        ? undefined
-        : states.get(cursor.previous.index)?.get(cursor.previous.key);
+    cursor = cursor.previous;
   }
   lines.reverse();
   const last = lines.at(-1);

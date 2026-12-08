@@ -1,17 +1,31 @@
 import type { CandidateLine } from "./candidate-line";
 
 const EPSILON = 1e-9;
-export type Score = readonly [number, number, number, number, number, number, number, number];
+export type Score = readonly [
+  forced: number,
+  finalExpansionBadness: number,
+  breakPenalty: number,
+  stretched: number,
+  hanging: number,
+  shrunk: number,
+  deformationCost: number,
+  deformationBadness: number,
+  fitnessChange: number,
+];
+
+export const zeroScore: Score = [0, 0, 0, 0, 0, 0, 0, 0, 0];
 export type ParagraphEvaluation = Readonly<{
   scoreFor: (
     line: CandidateLine,
     previousFitness: number,
+    breakPenalty: number,
   ) => Readonly<{ score: Score; fitness: number }>;
 }>;
 
 function scoreFor(
   line: CandidateLine,
   previousFitness: number,
+  breakPenalty: number,
 ): Readonly<{ score: Score; fitness: number }> {
   const mode = line.break.kind;
   const fitness = Math.min(3, Math.floor(line.deformationRatio * 4));
@@ -31,6 +45,7 @@ function scoreFor(
       // JLReq 3.8.4 の最終段階の空ける処理は、上限のある段階の後に行う。3乗のバッドネスによって、
       // まず上限内に収まるレイアウトを優先し、避けられない超過分は段落全体に分散させる。
       line.finalExpansionBadness,
+      breakPenalty,
       modeCounts.stretched,
       modeCounts.hanging,
       modeCounts.shrunk,
@@ -52,7 +67,20 @@ export function addScore(left: Score, right: Score): Score {
     left[5] + right[5],
     left[6] + right[6],
     left[7] + right[7],
+    left[8] + right[8],
   ];
+}
+
+export function compareScores(left: Score, right: Score): number {
+  for (let index = 0; index < left.length; index += 1) {
+    const candidate = left[index] ?? 0;
+    const existing = right[index] ?? 0;
+    // 3乗の空ける処理のコストを全角単位で比べ、許容誤差が小さな空け量を隠さないようにする。
+    const difference =
+      index === 1 ? Math.cbrt(candidate) - Math.cbrt(existing) : candidate - existing;
+    if (Math.abs(difference) > EPSILON) return difference;
+  }
+  return 0;
 }
 
 export const defaultParagraphEvaluation: ParagraphEvaluation = { scoreFor };

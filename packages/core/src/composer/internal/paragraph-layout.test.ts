@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vite-plus/test";
 
+import type { LineBreakResult } from "../line-break-result";
 import { BoundaryRule } from "./boundary-rule";
 import { JapaneseParagraph } from "./japanese-paragraph";
 type JapaneseParagraphCharacter = Parameters<typeof JapaneseParagraph.of>[0][number];
@@ -34,6 +35,10 @@ function prepareParagraph(
   );
 }
 
+function allowedBreak(): { kind: "allowed"; penalty: number } {
+  return { kind: "allowed", penalty: 0 };
+}
+
 function layoutParagraph(
   characters: readonly ParagraphFixtureCharacter[],
   lineLengthEm: number,
@@ -45,7 +50,8 @@ function layoutParagraph(
     paragraph.elements,
     lineLengthEm,
     (start, end) => paragraph.resolveCandidate(start, end),
-    boundaryAllowed,
+    (left, right) =>
+      boundaryAllowed(left, right) ? { kind: "allowed", penalty: 0 } : { kind: "prohibited" },
   );
 }
 
@@ -254,7 +260,7 @@ describe("layoutParagraph", () => {
               finalExpansionBadness: Math.max(0, ratio - 1) ** 3,
             };
       },
-      () => true,
+      allowedBreak,
     );
 
     expect(plans.map(({ end }) => end)).toEqual([2, 3, 4]);
@@ -289,7 +295,7 @@ describe("layoutParagraph", () => {
               nextCursor,
             };
       },
-      () => true,
+      allowedBreak,
     );
 
     expect(plans.map((line) => [line.start, line.end])).toEqual([
@@ -298,6 +304,66 @@ describe("layoutParagraph", () => {
       [3, 4],
     ]);
   });
+  test.each([
+    { description: "earlier break is refused", earlierLineAccepted: false },
+    { description: "earlier break leads to a dead end", earlierLineAccepted: true },
+  ])("recovers an overflowing line when an $description", ({ earlierLineAccepted }) => {
+    const paragraph: ParagraphFixtureCharacter[] = [
+      ...atoms("AAA", flexiblePrefixProfile),
+      { boxAdvanceEm: 0, sourceGap: true, characterClass: "cl-26" },
+    ];
+    const prepared = prepareParagraph(paragraph, 2, flexiblePrefixProfile);
+    const annotationGeometry = { advanceEm: 1 };
+
+    const plans = optimizeParagraph(
+      prepared.elements,
+      2,
+      (start, end) => {
+        if (start === 0 && (end === 3 || (end === 2 && earlierLineAccepted))) {
+          return { ...prepared.resolveCandidate(start, end), annotationGeometry };
+        }
+        return undefined;
+      },
+      allowedBreak,
+    );
+
+    expect(plans).toHaveLength(1);
+    expect(plans[0]).toMatchObject({
+      end: 3,
+      break: { kind: "forced" },
+      suppressedIndexes: [3],
+    });
+    expect(plans[0]?.annotationGeometry).toBe(annotationGeometry);
+  });
+
+  test.each([
+    { penalty: 0, ends: [2, 4] },
+    { penalty: 1, ends: [1, 4] },
+  ])("considers break penalties before line adjustment modes ($penalty)", ({ penalty, ends }) => {
+    const paragraph = atoms("AAAA", flexiblePrefixProfile);
+    const prepared = prepareParagraph(paragraph, 2, flexiblePrefixProfile);
+    const candidates = new Map<string, LineBreakResult["kind"]>([
+      ["0:1", "stretched"],
+      ["1:4", "paragraph-end"],
+      ["0:2", "natural"],
+      ["2:4", "paragraph-end"],
+    ]);
+
+    const plans = optimizeParagraph(
+      prepared.elements,
+      2,
+      (start, end) => {
+        const kind = candidates.get(`${start}:${end}`);
+        return kind === undefined
+          ? undefined
+          : { ...prepared.resolveCandidate(start, end), inlineSizeEm: 2, break: { kind } };
+      },
+      (_left, right) => ({ kind: "allowed", penalty: right === 2 ? penalty : 0 }),
+    );
+
+    expect(plans.map(({ end }) => end)).toEqual(ends);
+  });
+
   test("optimizes the whole paragraph instead of taking the greedy first break", () => {
     const plans = layoutParagraph(
       atoms("AAAABBBBBBB", flexiblePrefixProfile),
@@ -465,7 +531,7 @@ describe("layoutParagraph", () => {
         resolvedCandidates += 1;
         return prepared.resolveCandidate(start, end);
       },
-      () => true,
+      allowedBreak,
     );
     const elapsedMs = Date.now() - startedAt;
 
