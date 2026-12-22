@@ -71,7 +71,7 @@ other extensions, and its look stay yours. Use only the ones you need.
 | ----------------------- | --------------------------------------------------------------------------------------- |
 | `PlainText`             | Treats the content as plain text, one paragraph a line. [Why it is needed](#plain-text) |
 | `ManuscriptUpdate`      | Reports the text for `useManuscript` on each edit, but not during IME composition       |
-| `ManuscriptDiagnostics` | Highlights diagnostics in the text                                                      |
+| `ManuscriptDiagnostics` | Highlights the diagnostics of each `useManuscript` result in the text                   |
 
 ```tsx
 import { NovelCompositionSettings } from "@sushichan044/kg-core";
@@ -81,7 +81,6 @@ import {
   ManuscriptUpdate,
   PlainText,
   toManuscriptContent,
-  useManuscriptDiagnostics,
 } from "@sushichan044/kg-viewer/tiptap";
 import type { HoveredDiagnostics } from "@sushichan044/kg-viewer/tiptap";
 import { EditorContent, useEditor } from "@tiptap/react";
@@ -91,23 +90,21 @@ import { useState } from "react";
 function Workspace({ initialSource }: { initialSource: string }) {
   const [source, setSource] = useState(initialSource);
   const [hovered, setHovered] = useState<HoveredDiagnostics | null>(null);
-  const editor = useEditor({
-    extensions: [
-      StarterKit,
-      PlainText,
-      ManuscriptUpdate.configure({ onSourceChange: setSource }),
-      ManuscriptDiagnostics.configure({ onHover: setHovered }),
-    ],
-    content: toManuscriptContent(initialSource),
-  });
-  const { output } = useManuscript({
+  const { output, results } = useManuscript({
     source,
     notation: "kakuyomu",
     settings: NovelCompositionSettings.defaults,
     worker: createWorker, // from the quick start
   });
-
-  useManuscriptDiagnostics(editor, output);
+  const editor = useEditor({
+    extensions: [
+      StarterKit,
+      PlainText,
+      ManuscriptUpdate.configure({ onSourceChange: setSource }),
+      ManuscriptDiagnostics.configure({ results, onHover: setHovered }),
+    ],
+    content: toManuscriptContent(initialSource),
+  });
 
   return (
     <>
@@ -262,6 +259,7 @@ Takes `source`, `notation`, `settings`, and `worker`, and returns:
 | `pending` | `true` while `output` is older than the current input.                                                        |
 | `failure` | Why the current input failed, or `null`. `ManuscriptFailure.describe(failure)` returns a message.             |
 | `retry`   | Processes the current input again.                                                                            |
+| `results` | The same results as a store, for code outside React such as [`ManuscriptDiagnostics`](#tiptap-extensions).    |
 
 - While new input is processed or after it fails, `output` keeps the previous
   result, so the preview does not disappear.
@@ -318,8 +316,8 @@ from `@sushichan044/kg-viewer`.
 
 | Name                                                | Description                                                                                                      |
 | --------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| `useManuscriptDiagnostics(editor, output)`          | Hook. Highlights the diagnostics of each `useManuscript` result                                                  |
-| `setManuscriptDiagnostics({ source, diagnostics })` | Command. The same without the hook. Highlights `diagnostics`, which were computed from `source`                  |
+| `results`                                           | Option of `ManuscriptDiagnostics`. The `results` of `useManuscript`. Each new result is highlighted              |
+| `setManuscriptDiagnostics({ source, diagnostics })` | Command. The same without `results`. Highlights `diagnostics`, which were computed from `source`                 |
 | `clearManuscriptDiagnostics()`                      | Command. Removes the highlights                                                                                  |
 | `selectManuscriptDiagnostic(id)`                    | Command. Selects the text of a diagnostic and scrolls to it                                                      |
 | `onHover`                                           | Option of `ManuscriptDiagnostics`. Called with `{ anchor, diagnostics }`, or `null` when the pointer leaves      |

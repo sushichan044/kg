@@ -21,5 +21,5 @@ export type {
   ManuscriptNotation,
   ProcessedManuscript,
 } from "./manuscript-pipeline";
-export type { ManuscriptOutput } from "./manuscript-session";
+export type { ManuscriptOutput, ManuscriptResults, ManuscriptSnapshot } from "./manuscript-session";
 export type { ManuscriptWorkerSource } from "./manuscript-engine";

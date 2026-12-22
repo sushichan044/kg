@@ -1,17 +1,13 @@
-import {
-  composeManuscript,
-  novelComposer,
-  NovelCompositionSettings,
-  parseManuscript,
-} from "@sushichan044/kg-core";
+import { NovelCompositionSettings, parseManuscript } from "@sushichan044/kg-core";
 import { createDefaultProofreadingRules, proofreadManuscript } from "@sushichan044/kg-core/lint";
 import { Editor } from "@tiptap/core";
 import type { Extensions } from "@tiptap/core";
 import StarterKit from "@tiptap/starter-kit";
+import { useState } from "react";
 import type { CSSProperties } from "react";
 import { expect, test as base, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
-import { render } from "vitest-browser-react";
+import { render, renderHook } from "vitest-browser-react";
 
 import { DiagnosticPopover } from "./DiagnosticPopover";
 import {
@@ -20,9 +16,9 @@ import {
   ManuscriptUpdate,
   PlainText,
   toManuscriptContent,
-  useManuscriptDiagnostics,
 } from "./tiptap";
 import type { HoveredDiagnostics } from "./tiptap";
+import { useManuscript } from "./use-manuscript";
 
 import "./styles.css";
 
@@ -288,37 +284,33 @@ test("explains every diagnostic under the pointer", async ({ createEditor }) => 
   expect(onHover).toHaveBeenLastCalledWith(null);
 });
 
-test("shows the diagnostics of each result in the editor", async ({ createEditor }) => {
-  const outputFor = (source: string) => {
-    const parsed = parseManuscript(source);
-    expect.assert(parsed.ok);
-    const composed = composeManuscript(parsed.value, {
-      composer: novelComposer,
+test("shows the diagnostics of each result, without passing them through React", async ({
+  createEditor,
+}) => {
+  const hook = await renderHook(() => {
+    const [source, setSource] = useState("修正する。");
+    const manuscript = useManuscript({
+      source,
+      notation: "kakuyomu",
       settings: NovelCompositionSettings.defaults,
     });
-    expect.assert(composed.ok);
-    return { composed: composed.value, diagnostics: proofread(source).diagnostics };
-  };
-  type Props = Readonly<{
-    editor: Editor | null;
-    output: ReturnType<typeof outputFor> | null;
-  }>;
-  const Host = ({ editor, output }: Props) => {
-    useManuscriptDiagnostics(editor, output);
-    return null;
-  };
-  const editor = createEditor("修正する。", [ManuscriptDiagnostics]);
-  const marks = () => editor.view.dom.querySelectorAll(".kgv-editor-diagnostic").length;
-  const first = outputFor("修正する。");
+    return { ...manuscript, setSource };
+  });
+  const { results, setSource } = hook.result.current;
+  const createManuscriptEditor = () =>
+    createEditor("修正する。", [
+      ManuscriptUpdate.configure({ onSourceChange: setSource }),
+      ManuscriptDiagnostics.configure({ results }),
+    ]);
+  const marksIn = (editor: Editor) =>
+    editor.view.dom.querySelectorAll(".kgv-editor-diagnostic").length;
 
-  // 結果が先に届き、エディタがあとからできる場合
-  const screen = await render(<Host editor={null} output={null} />);
-  await screen.rerender(<Host editor={null} output={first} />);
-  await screen.rerender(<Host editor={editor} output={first} />);
-  const marksOfFirst = marks();
-  editor.commands.setContent(toManuscriptContent("　直した。"));
-  await screen.rerender(<Host editor={editor} output={outputFor("　直した。")} />);
+  const editor = createManuscriptEditor();
+  await expect.poll(() => marksIn(editor), { timeout: 10_000 }).toBeGreaterThan(0);
+  // 結果が届いたあとに作ったエディタ
+  const lateEditor = createManuscriptEditor();
+  await expect.poll(() => marksIn(lateEditor)).toBeGreaterThan(0);
+  editor.commands.insertContentAt(1, "　");
 
-  expect(marksOfFirst).toBeGreaterThan(0);
-  expect(marks()).toBe(0);
+  await expect.poll(() => marksIn(editor), { timeout: 10_000 }).toBe(0);
 });

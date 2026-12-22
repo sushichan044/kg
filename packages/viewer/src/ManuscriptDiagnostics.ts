@@ -9,6 +9,7 @@ import { Decoration, DecorationSet } from "@tiptap/pm/view";
 import { trackComposition } from "./composition-tracker";
 import type { CompositionTracker } from "./composition-tracker";
 import { resolvePositions } from "./manuscript-document";
+import type { ManuscriptOutput, ManuscriptResults } from "./manuscript-session";
 
 export type SourceDiagnostics = Readonly<{
   /**
@@ -27,6 +28,11 @@ export type HoveredDiagnostics = Readonly<{
 }>;
 
 export type ManuscriptDiagnosticsOptions = Readonly<{
+  /**
+   * 組版と校正の結果 `useManuscript` の `results` を渡すと、新しい結果が届くたびに指摘に印を付ける
+   * 省略したときは setManuscriptDiagnostics で渡す
+   */
+  results: ManuscriptResults | null;
   /**
    * 指摘の印にポインターが乗ると、その指摘を渡して呼ぶ 離れるか印が変わると null を渡す
    */
@@ -130,7 +136,7 @@ export const ManuscriptDiagnostics = Extension.create<
   ManuscriptDiagnosticsStorage
 >({
   name: "kgvManuscriptDiagnostics",
-  addOptions: () => ({ onHover: () => {} }),
+  addOptions: () => ({ results: null, onHover: () => {} }),
   addStorage: () => ({ composition: null, waiting: [] }),
 
   addCommands() {
@@ -178,6 +184,17 @@ export const ManuscriptDiagnostics = Extension.create<
     });
     this.storage.composition = composition;
 
+    let shown: ManuscriptOutput | null = null;
+    const showLatest = () => {
+      const output = this.options.results?.getSnapshot().output ?? null;
+      if (output === null || output === shown) return;
+      shown = output;
+      this.editor.commands.setManuscriptDiagnostics({
+        source: output.composed.parsed.source,
+        diagnostics: output.diagnostics,
+      });
+    };
+
     let hovered: Element | null = null;
     const hover = (target: EventTarget | null) => {
       const anchor = target instanceof Element ? target.closest(".kgv-editor-diagnostic") : null;
@@ -224,17 +241,27 @@ export const ManuscriptDiagnostics = Extension.create<
             },
           },
         },
-        view: () => ({
-          // 印が変わると anchor が文書から外れることがある
-          update: (view, previous) => {
-            if (diagnosticsKey.getState(view.state) !== diagnosticsKey.getState(previous))
+        view: () => {
+          let destroyed = false;
+          const unsubscribe = this.options.results?.subscribe(showLatest);
+          // エディタより先に届いた結果を表示する この時点では view を作っている途中なので、終わるまで待つ
+          queueMicrotask(() => {
+            if (!destroyed) showLatest();
+          });
+          return {
+            // 印が変わると anchor が文書から外れることがある
+            update: (view, previous) => {
+              if (diagnosticsKey.getState(view.state) !== diagnosticsKey.getState(previous))
+                hover(null);
+            },
+            destroy: () => {
+              destroyed = true;
+              unsubscribe?.();
+              composition.dispose();
               hover(null);
-          },
-          destroy: () => {
-            composition.dispose();
-            hover(null);
-          },
-        }),
+            },
+          };
+        },
       }),
     ];
   },
