@@ -44,6 +44,10 @@
       "types": "./dist/index.d.mts",
       "import": "./dist/index.mjs"
     },
+    "./editor": {
+      "types": "./dist/editor.d.mts",
+      "import": "./dist/editor.mjs"
+    },
     "./worker": {
       "types": "./dist/worker.d.mts",
       "import": "./dist/worker.mjs"
@@ -51,6 +55,10 @@
     "./styles.css": {
       "types": "./styles.d.ts",
       "default": "./src/styles.css"
+    },
+    "./editor.css": {
+      "types": "./styles.d.ts",
+      "default": "./src/editor.css"
     },
     "./structural.css": {
       "types": "./styles.d.ts",
@@ -89,6 +97,9 @@
   },
   "devDependencies": {
     "@arethetypeswrong/core": "catalog:dev",
+    "@tiptap/core": "catalog:dev",
+    "@tiptap/pm": "catalog:dev",
+    "@tiptap/react": "catalog:dev",
     "@types/react": "catalog:dev",
     "@types/react-dom": "catalog:dev",
     "@vitejs/plugin-react": "catalog:dev",
@@ -106,9 +117,23 @@
     "vitest-browser-react": "catalog:dev"
   },
   "peerDependencies": {
+    "@tiptap/core": "^3.35.0",
+    "@tiptap/pm": "^3.35.0",
+    "@tiptap/react": "^3.35.0",
     "@types/react": "^19.2.0",
     "react": "^19.2.0",
     "react-dom": "^19.2.0"
+  },
+  "peerDependenciesMeta": {
+    "@tiptap/core": {
+      "optional": true
+    },
+    "@tiptap/pm": {
+      "optional": true
+    },
+    "@tiptap/react": {
+      "optional": true
+    }
   },
   "engines": {
     "node": ">=22.12.0"

@@ -31,7 +31,16 @@ export const viewerTestProjects = [
     plugins: [reactPlugin()],
     optimizeDeps: {
       exclude: ["harfbuzzjs"],
-      include: ["vite-plus/test/browser", "@base-ui/react/tooltip"],
+      include: [
+        "vite-plus/test/browser",
+        "@base-ui/react/tooltip",
+        "@tiptap/core",
+        "@tiptap/pm/history",
+        "@tiptap/pm/model",
+        "@tiptap/pm/state",
+        "@tiptap/pm/view",
+        "@tiptap/react",
+      ],
     },
     test: {
       name: "viewer-browser",
@@ -60,7 +69,7 @@ export default defineConfig({
       // スタイルシートは src からそのまま素のアセットとして配布する（package.json の exports を
       // 参照）。pack は CSS のエントリーをすべて 1 つのファイルにまとめるので、
       // structural と theme の分割を表せず、これらのシートにはトランスパイルも要らない。
-      entry: ["src/index.ts", "src/worker.ts"],
+      entry: ["src/index.ts", "src/editor.ts", "src/worker.ts"],
       fixedExtension: true,
       format: "esm",
       fromVite: true,

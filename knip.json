@@ -15,12 +15,15 @@
       "entry": ["src/fixtures/*.worker.ts"]
     },
     "packages/viewer": {
-      "entry": ["src/index.ts!", "src/worker.ts!", "src/fixtures/*.worker.ts"],
+      "entry": ["src/index.ts!", "src/editor.ts!", "src/worker.ts!", "src/fixtures/*.worker.ts"],
       "ignoreDependencies": ["@arethetypeswrong/core", "publint", "unplugin-unused"],
       "project": ["font-proof/**/*.{ts,tsx}", "src/**/*.{ts,tsx}!", "!src/**/*.test.{ts,tsx}!"]
     }
   },
   "ignoreIssues": {
+    "packages/viewer/{dist/editor.d.mts,src/ManuscriptEditor.tsx,src/editor-diagnostics.ts,src/manuscript-document.ts,src/manuscript-kit.ts}": [
+      "unlisted"
+    ],
     "packages/viewer/src/{manuscript-engine,worker}.ts": ["unlisted"]
   },
   "treatConfigHintsAsErrors": true,

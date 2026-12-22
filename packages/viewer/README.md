@@ -118,6 +118,90 @@ compose (see the measurement above).
 The typed RPC between the hook and the worker is bundled into the package and
 is not part of its API.
 
+## Edit a manuscript
+
+`ManuscriptEditor` is a plain-text manuscript editor built on
+[TipTap](https://tiptap.dev). It keeps IME composition intact, pastes and copies
+plain text with the original line breaks, and marks proofreading diagnostics in
+the text. It is a separate entry point, so install TipTap only if you use it:
+
+```sh
+pnpm add @tiptap/core @tiptap/pm @tiptap/react
+```
+
+With Vite, pre-bundle the editor together with TipTap. Otherwise the development
+server loads ProseMirror twice and the editor fails to start:
+
+```ts
+export default defineConfig({
+  worker: { format: "es" },
+  optimizeDeps: {
+    exclude: ["@sushichan044/kg-viewer", "harfbuzzjs"],
+    include: ["@sushichan044/kg-viewer/editor", "@tiptap/react"],
+  },
+});
+```
+
+Connect it to `useManuscript` for a live preview. `createWorker` is the function
+from the section above.
+
+```tsx
+import { NovelCompositionSettings } from "@sushichan044/kg-core";
+import { NovelViewer, useManuscript } from "@sushichan044/kg-viewer";
+import { ManuscriptEditor } from "@sushichan044/kg-viewer/editor";
+import type { ManuscriptEditorHandle } from "@sushichan044/kg-viewer/editor";
+import { useRef, useState } from "react";
+
+import "@sushichan044/kg-viewer/styles.css";
+import "@sushichan044/kg-viewer/editor.css";
+
+function Workspace({ defaultSource }: { defaultSource: string }) {
+  const editor = useRef<ManuscriptEditorHandle>(null);
+  const [source, setSource] = useState(defaultSource);
+  const { output } = useManuscript({
+    source,
+    notation: "kakuyomu",
+    settings: NovelCompositionSettings.defaults,
+    worker: createWorker,
+  });
+  return (
+    <>
+      <ManuscriptEditor
+        ref={editor}
+        defaultSource={defaultSource}
+        onSourceChange={setSource}
+        diagnostics={output && { source: output.composed.parsed.source, items: output.diagnostics }}
+      />
+      {output && (
+        <NovelViewer
+          composed={output.composed}
+          typography={output.typography}
+          diagnostics={output.diagnostics}
+          onDiagnosticSelect={({ id }) => editor.current?.selectDiagnostic(id)}
+        />
+      )}
+    </>
+  );
+}
+```
+
+- The editor owns its text. `defaultSource` is only the initial value. To open
+  another manuscript, change the `key`, which also resets the undo history.
+- `onSourceChange` receives the text with LF line breaks. It is not called during
+  IME composition, only after the text is committed.
+- `diagnostics.source` is the text the diagnostics were computed from. Existing
+  marks follow the text while you type, and new diagnostics are shown once their
+  source matches the editor.
+- `extensions` adds TipTap extensions such as a character counter. They are read
+  once, when the editor is created. The manuscript stays plain text, so nodes and
+  marks do not reach `onSourceChange`. The TipTap `Editor` is available as
+  `ref.current.editor`.
+
+The editor inherits its font, font size and line height from the page. To change
+the look, load your CSS after `editor.css` and select these classes:
+`.kgv-editor` (root), `.kgv-editor-content` (text area), `.kgv-editor-diagnostic`
+(marked text), and `.kgv-editor-warning` or `.kgv-editor-error` (its severity).
+
 ## License
 
 MIT
