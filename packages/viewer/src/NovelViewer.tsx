@@ -21,13 +21,12 @@ import type { Ref } from "react";
 
 import { joinClassNames } from "./class-names";
 import { fitZoom } from "./fit-zoom";
-import type { SourcePosition } from "./manuscript-document";
 import { NovelPage } from "./NovelPage";
 import { pageDiagnostics, usePageContents } from "./page-content";
 import { pageSideAt, pageStyle } from "./page-style";
 import { copyManuscriptText } from "./selection-text";
 import { locateSource } from "./source-point";
-import type { PagePoint } from "./source-point";
+import type { PagePoint, SourcePosition } from "./source-point";
 import type { ReadyTypography, RenderTypography } from "./typography";
 import { TypographyContext, TypographyProvider } from "./TypographyProvider";
 import { TypographyLoading, TypographyStatus } from "./TypographyStatus";

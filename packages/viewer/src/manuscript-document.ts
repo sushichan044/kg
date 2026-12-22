@@ -2,6 +2,8 @@ import type { Editor, JSONContent } from "@tiptap/core";
 import { Fragment, Slice } from "@tiptap/pm/model";
 import type { Node, Schema } from "@tiptap/pm/model";
 
+import type { SourcePosition } from "./source-point";
+
 const LINE_BREAK = /\r\n?|\n/u;
 
 /**
@@ -106,11 +108,6 @@ function lastIndexWhere<T>(items: readonly T[], matches: (item: T) => boolean): 
   }
   return low;
 }
-
-/**
- * 原稿の中の 1 か所 offset は source の中での位置
- */
-export type SourcePosition = Readonly<{ source: string; offset: number }>;
 
 /**
  * カーソルのある場所を、原稿の中での位置として読む

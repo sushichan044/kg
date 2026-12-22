@@ -5,7 +5,7 @@ import { Plugin } from "@tiptap/pm/state";
 import { trackComposition } from "./composition-tracker";
 import type { CompositionTracker } from "./composition-tracker";
 import { readCaret } from "./manuscript-document";
-import type { SourcePosition } from "./manuscript-document";
+import type { SourcePosition } from "./source-point";
 
 export type ManuscriptUpdateOptions = Readonly<{
   /**

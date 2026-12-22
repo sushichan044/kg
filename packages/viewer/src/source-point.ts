@@ -1,6 +1,9 @@
 import type { NovelComposedManuscript } from "@sushichan044/kg-core";
 
-import type { SourcePosition } from "./manuscript-document";
+/**
+ * 原稿の中の 1 か所 offset は source の中での位置
+ */
+export type SourcePosition = Readonly<{ source: string; offset: number }>;
 
 /**
  * 紙の左上を基準にした、ミリメートルでの位置

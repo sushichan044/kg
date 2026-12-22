@@ -10,7 +10,7 @@ import { page, userEvent } from "vite-plus/test/browser";
 import { render, renderHook } from "vitest-browser-react";
 
 import { DiagnosticPopover } from "./DiagnosticPopover";
-import type { SourcePosition } from "./manuscript-document";
+import type { SourcePosition } from "./source-point";
 import {
   getManuscriptSource,
   ManuscriptDiagnostics,
