@@ -1,17 +1,29 @@
 # kg
 
-`kg` is a toolkit for programmatically handling Japanese novel texts.
-It allows for parsing, normalization of proprietary notation used on web novel platforms, and column formatting with layout settings.
-It also provides writing-assist preview tools, a CLI, and more.
+`kg` previews Japanese novels in vertical writing. It reads `.txt` manuscripts,
+including Kakuyomu and pixiv notation, typesets them into pages, and points out
+common writing mistakes.
 
 > [!TIP]
 > `kg` means `karigumi` and `kaguya`.
 
-## Installation
+## Preview your manuscripts
 
 ```sh
 go install github.com/sushichan044/kg@latest
+kg path/to/novel.txt
 ```
+
+Your browser opens the preview, which updates when you save the file. The server
+keeps running in the background. Stop it with `kg --shutdown`. Run `kg --help` for
+all options.
+
+## Use it in your app
+
+- [`@sushichan044/kg-viewer`](./packages/viewer/README.md): React components for the
+  preview. Start here to show manuscripts in a web app.
+- [`@sushichan044/kg-core`](./packages/core/README.md): parsing, typesetting, and
+  proofreading without a browser or React.
 
 ## Development
 
@@ -38,15 +50,6 @@ Full-stack frontend development uses the Go server on port 6280:
 go run . --foreground --no-open
 vp run --filter kg-frontend dev
 ```
-
-## Packages
-
-Reusable packages are maintained in this repository:
-
-- [`@sushichan044/kg-core`](./packages/core/README.md) provides
-  framework-independent layout and proofreading utilities.
-- [`@sushichan044/kg-viewer`](./packages/viewer/README.md) provides the React
-  viewer and diagnostic feedback components.
 
 ## License
 

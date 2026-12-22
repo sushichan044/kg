@@ -1,123 +1,222 @@
 # @sushichan044/kg-viewer
 
-React components for displaying vertical manuscripts composed with
-[`@sushichan044/kg-core`](https://github.com/sushichan044/kg/blob/main/packages/core/README.md).
+React components that typeset and display Japanese novels in vertical writing.
 
 ```sh
 pnpm add @sushichan044/kg-core @sushichan044/kg-viewer react react-dom
 ```
 
-## Display a manuscript
+## Quick start
 
-Pass a composed manuscript and optional diagnostics to the controlled viewer:
-
-```tsx
-import type { NovelComposedManuscript } from "@sushichan044/kg-core";
-import { NovelViewer } from "@sushichan044/kg-viewer";
-
-import "@sushichan044/kg-viewer/styles.css";
-
-function Preview({ composed }: { composed: NovelComposedManuscript }) {
-  return <NovelViewer composed={composed} />;
-}
-```
-
-`NovelViewer` loads its font automatically when no `typography` is supplied.
-For page counts or image export that must use the same font measurements, use
-`TypographyProvider` and `useTypography` in React.
-
-Use `NovelViewerProps` or `DiagnosticListProps` when wrapping the components.
-Import `styles.css` for layout and the default theme.
-
-## Compose and proofread with `useManuscript`
-
-`useManuscript` runs the whole pipeline (parse, prepare, compose with the font's
-real metrics, proofread) and returns the composed manuscript and diagnostics.
-Running it in a Web Worker is the recommended setup.
-
-### Recommended: run in a Web Worker
-
-Composing a long manuscript takes seconds, and on the main thread it blocks
-input and rendering for that time. Measured in Chromium with 42k characters and
-20 keystrokes at 50 ms intervals, the longest main-thread block was 2685 ms
-without a worker and 123 ms with one. Passing `worker` is optional, but use it
-whenever your bundler can build a worker. You create the worker, so the package
-does not depend on a bundler.
-
-Add a one-line worker file:
+Create a worker file. Typesetting runs there, so typing stays responsive.
 
 ```ts
 // kg.worker.ts
 import "@sushichan044/kg-viewer/worker";
 ```
 
-Pass `new Worker(...)`, or a function that creates it, to the hook. A function
-lets the viewer create a new worker after the previous one died.
+Pass the manuscript to `useManuscript`, and its output to the components:
 
 ```tsx
 import { NovelCompositionSettings } from "@sushichan044/kg-core";
 import { DiagnosticList, NovelViewer, useManuscript } from "@sushichan044/kg-viewer";
 
+import "@sushichan044/kg-viewer/styles.css";
+
 const createWorker = () =>
   new Worker(new URL("./kg.worker.ts", import.meta.url), { type: "module" });
 
-function Preview({ source }: { source: string }) {
-  const manuscript = useManuscript({
+export function Preview({ source }: { source: string }) {
+  const { output } = useManuscript({
     source,
-    notation: "kakuyomu",
+    notation: "kakuyomu", // or "pixiv"
     settings: NovelCompositionSettings.defaults,
     worker: createWorker,
   });
-  const { output } = manuscript;
   if (output === null) return <p>Loading...</p>;
+
   return (
     <>
-      <NovelViewer
-        composed={output.composed}
-        typography={output.typography}
-        diagnostics={output.diagnostics}
-      />
+      <div className="preview" style={{ height: "80dvh" }}>
+        <NovelViewer
+          composed={output.composed}
+          typography={output.typography}
+          diagnostics={output.diagnostics}
+        />
+      </div>
       <DiagnosticList diagnostics={output.diagnostics} />
     </>
   );
 }
 ```
 
-The worker uses top-level `await` (HarfBuzz), so bundle workers as ES modules.
-In Vite, set `worker: { format: "es" }`.
+`NovelViewer` fills the height of its parent, so give the parent a height.
 
-### Fallback: run on the main thread
+With Vite, add this to `vite.config.ts`:
 
-Omit `worker` when a worker cannot be used, for example when your environment
-cannot bundle one. The same hook then composes on the main thread, with the same
-result and the same options. Long manuscripts block the main thread while they
-compose (see the measurement above).
+```ts
+export default defineConfig({
+  worker: { format: "es" },
+  optimizeDeps: { exclude: ["@sushichan044/kg-viewer", "harfbuzzjs"] },
+});
+```
 
-### Behavior
+## Change the look
 
-- While a newer input is pending, `output` keeps the previous composed
-  manuscript and diagnostics (`pending` is `true`), so the viewer is never
-  suspended or replaced. `output.composed` and
-  `output.diagnostics` always come from the same input.
-- Only the latest input matters. Inputs that arrive while one is running are
-  coalesced, and the stale ones are never computed.
-- `failure` describes why the latest input could not be processed (`parse`,
-  `compose`, `typography` or `worker`) while `output` keeps the last success.
-  A worker that failed to load fails the pending request instead of leaving it
-  pending, and `retry()` processes the input again. With a worker factory the
-  next request creates a new worker. With a `Worker` instance you own the
-  worker and must pass a new one. Replacing the worker processes the latest
-  input again.
-- `output.proofreadFailure` is set when only proofreading failed. The composed
-  manuscript and the other diagnostics are still valid.
-- The worker fetches and verifies the font (SHA-256) and shapes text with
-  HarfBuzz. The main thread only registers the `FontFace` for rendering.
-  Rendering stays DOM (`vertical-rl` spans), so selection, copy and find work as
-  before.
+Page layout and page appearance are set in different places:
 
-The typed RPC between the hook and the worker is bundled into the package and
-is not part of its API.
+| To change                                               | Use                                                                                                                   |
+| ------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| Paper size, margins, font, font size, characters a line | [`settings`](https://github.com/sushichan044/kg/blob/main/packages/core/README.md#layout-settings) of `useManuscript` |
+| Zoom, grid, facing pages                                | Props of [`NovelViewer`](#novelviewer)                                                                                |
+| Colors, shadows, space around pages                     | CSS, as described below                                                                                               |
+
+Do not change fonts, font sizes, or the size of page elements in CSS. Line breaks
+are calculated from `settings`, so the text would no longer fit.
+
+### CSS variables
+
+Set these on `:root` or on any element around the components:
+
+| Variable            | Default                      | Applies to                                    |
+| ------------------- | ---------------------------- | --------------------------------------------- |
+| `--kgv-surface`     | `#fff`                       | Background around the pages                   |
+| `--kgv-padding`     | `2rem`                       | Space between the viewer's edge and the pages |
+| `--kgv-page-gap`    | `2rem`                       | Space between pages                           |
+| `--kgv-paper`       | `#fff`                       | Page background                               |
+| `--kgv-text`        | `#000`                       | Page text                                     |
+| `--kgv-page-shadow` | `0 1px 4px rgb(0 0 0 / 15%)` | Page `box-shadow`                             |
+| `--kgv-grid`        | `rgb(0 174 204 / 30%)`       | Grid line color                               |
+| `--kgv-grid-width`  | `1px`                        | Grid line width                               |
+| `--kgv-diagnostic`  | `#c94d54`                    | Highlight on text with a diagnostic           |
+| `--kgv-panel`       | `#fff`                       | Background of diagnostic popovers and buttons |
+| `--kgv-panel-text`  | `#000`                       | Text of diagnostic popovers and buttons       |
+| `--kgv-focus`       | `#738299`                    | Focus ring and selected diagnostic            |
+
+For example, a dark preview:
+
+```css
+.preview {
+  --kgv-surface: #18181b;
+  --kgv-paper: #27272a;
+  --kgv-text: #f4f4f5;
+  --kgv-panel: #3f3f46;
+  --kgv-panel-text: #f4f4f5;
+}
+
+.preview .kgv-viewer {
+  color-scheme: dark;
+}
+```
+
+### Classes
+
+For anything else, load your CSS after `styles.css` and select these classes. One
+class is enough to override a default color, border, or shadow.
+
+| Class                                                     | Element                     | Attributes to select on                                                                        |
+| --------------------------------------------------------- | --------------------------- | ---------------------------------------------------------------------------------------------- |
+| `.kgv-viewer`                                             | Viewer root                 |                                                                                                |
+| `.kgv-viewport`                                           | Scroll container            |                                                                                                |
+| `.kgv-page`                                               | Page                        | `data-page-index` (from 0), `data-page-side="left"` or `"right"`                               |
+| `.kgv-folio`                                              | Page number                 |                                                                                                |
+| `.kgv-stage`                                              | Column block (段) in a page |                                                                                                |
+| `.kgv-line`                                               | Line                        |                                                                                                |
+| `.kgv-cell`                                               | Character                   | `data-diagnostic`, `data-diagnostic-active`, `data-diagnostic-severity="warning"` or `"error"` |
+| `.kgv-diagnostic-popover`                                 | Popover on highlighted text |                                                                                                |
+| `.kgv-diagnostics`                                        | `DiagnosticList`            |                                                                                                |
+| `.kgv-diagnostic-item`                                    | Item in the list            | `data-diagnostic-severity`                                                                     |
+| `.kgv-diagnostic-location`, `.kgv-diagnostic-description` | Position and message        |                                                                                                |
+| `.kgv-diagnostic-jump`                                    | Button in a list item       | `aria-current="true"` when selected                                                            |
+| `.kgv-diagnostics-empty`                                  | `emptyMessage` of the list  |                                                                                                |
+
+For example, a different highlight for errors:
+
+```css
+.kgv-cell[data-diagnostic-severity="error"] {
+  --kgv-diagnostic: #d00;
+}
+```
+
+To draw something that lines up with the text, read `--kgv-cell-size` (one
+character), `--kgv-line-gap`, `--kgv-manuscript-font`, `--kgv-font-features`, and
+`--kgv-font-synthesis` inside a page. The viewer sets them, so do not override them.
+
+Other `kgv-` classes and variables are internal and can change in any release.
+
+### Write your own theme
+
+`styles.css` is `structural.css` (layout) plus `theme.css` (the default look). To
+start without the default look, import only
+`@sushichan044/kg-viewer/structural.css`. The color variables belong to the theme
+and have no effect without it.
+
+## API
+
+### `useManuscript`
+
+Takes `source`, `notation`, `settings`, and `worker`, and returns:
+
+| Field     | Value                                                                                                         |
+| --------- | ------------------------------------------------------------------------------------------------------------- |
+| `output`  | The last successful result: `composed`, `typography`, `diagnostics`, and `proofreadFailure`. `null` at first. |
+| `pending` | `true` while `output` is older than the current input.                                                        |
+| `failure` | Why the current input failed, or `null`. `ManuscriptFailure.describe(failure)` returns a message.             |
+| `retry`   | Processes the current input again.                                                                            |
+
+- While new input is processed or after it fails, `output` keeps the previous
+  result, so the preview does not disappear.
+- If input changes faster than it can be processed, only the latest is processed.
+- `proofreadFailure` is set when only proofreading failed. The rest of `output` is
+  still valid.
+- `worker` accepts a function or a `Worker`. With a function, a crashed worker is
+  replaced on the next request. With a `Worker`, you must pass a new one.
+- Without `worker`, the same work runs on the main thread and blocks input while a
+  long manuscript is processed.
+
+### `NovelViewer`
+
+Only `composed` is required.
+
+| Prop                 | Description                                                                         |
+| -------------------- | ----------------------------------------------------------------------------------- |
+| `composed`           | The typeset manuscript                                                              |
+| `typography`         | The fonts used to typeset it. See [below](#display-a-manuscript-composed-elsewhere) |
+| `diagnostics`        | Diagnostics to highlight                                                            |
+| `activeDiagnosticId` | The selected diagnostic. The viewer scrolls to it                                   |
+| `onDiagnosticSelect` | Called when a highlight's button is pressed                                         |
+| `showGrid`           | Draw grid lines. Default: `true`                                                    |
+| `spread`             | Show facing pages. Default: `false`                                                 |
+| `startPageSide`      | Side of the first page, `"left"` or `"right"`. Default: `"right"`                   |
+| `fit`                | Keep the zoom at a value that shows a whole page. Default: `false`                  |
+| `zoom`               | Control the zoom: `{ value, min, max, step, onChange }`, in percent                 |
+| `onViewEvent`        | Called with `{ kind: "visible-page.change", page }` on scroll                       |
+| `ariaLabel`          | Accessible name                                                                     |
+| `className`          | Class added to `.kgv-viewer`                                                        |
+| `ref`                | `scrollToPage(index)`, `scrollToDiagnostic(id)`, and `getVisiblePage()`             |
+
+### `DiagnosticList`
+
+| Prop                 | Description                                               |
+| -------------------- | --------------------------------------------------------- |
+| `diagnostics`        | Diagnostics to list. Required                             |
+| `onSelect`           | Adds a button to each item, and is called when it is used |
+| `activeDiagnosticId` | The selected diagnostic                                   |
+| `emptyMessage`       | Shown when there are no diagnostics                       |
+| `className`          | Class added to the list                                   |
+
+### Display a manuscript composed elsewhere
+
+`NovelViewer` also accepts the result of
+[`composeManuscript`](https://github.com/sushichan044/kg/blob/main/packages/core/README.md)
+without `typography`. It then loads the font and typesets the text again with the
+font's real metrics, on the main thread.
+
+To use the same metrics yourself, for example to count pages, wrap your components
+in `TypographyProvider` and call `useTypography(fontPreset)`. It suspends while the
+font loads.
 
 ## License
 
-MIT
+MIT. The bundled fonts have
+[their own licenses](https://github.com/sushichan044/kg/blob/main/packages/viewer/assets/README.md).

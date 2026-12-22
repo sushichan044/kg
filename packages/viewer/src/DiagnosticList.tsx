@@ -4,8 +4,17 @@ import { DiagnosticMessage } from "./DiagnosticMessage";
 
 export type DiagnosticListProps = Readonly<{
   diagnostics: readonly ManuscriptDiagnostic[];
+  /**
+   * 選択中として示す診断
+   */
   activeDiagnosticId?: string | null;
+  /**
+   * 渡すと、診断ごとに「本文へ移動」ボタンを出す
+   */
   onSelect?: (diagnostic: ManuscriptDiagnostic) => void;
+  /**
+   * 診断が無いときの文言 省略すると何も描画しない
+   */
   emptyMessage?: string;
   className?: string;
 }>;
@@ -31,6 +40,7 @@ export function DiagnosticList({
       {diagnostics.map((item) => (
         <li
           key={item.id}
+          className="kgv-diagnostic-item"
           data-diagnostic-origin={item.origin.kind}
           data-diagnostic-severity={item.severity}
         >
