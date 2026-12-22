@@ -25,7 +25,7 @@ import { cssFontFeatures } from "./typography-profile";
 import { TypographyContext, TypographyProvider } from "./TypographyProvider";
 import { TypographyLoading, TypographyStatus } from "./TypographyStatus";
 import { useTypography } from "./use-typography";
-import { isBook, viewerPagesOf } from "./viewer-pages";
+import { diagnosticsByPart, isBook, viewerPagesOf } from "./viewer-pages";
 import type { ViewerDiagnostic } from "./viewer-pages";
 
 const NO_DIAGNOSTICS: readonly ManuscriptDiagnostic[] = [];
@@ -161,11 +161,18 @@ function scrollPageIntoView(
   }
 }
 
+// 診断が同じなら、柱やノンブルが変わっても本文を描き直さないよう、ページの並びと別に覚える
+function useDiagnosticsByPart(...args: Parameters<typeof diagnosticsByPart>) {
+  "use memo";
+  const [diagnostics, partCount] = args;
+  return diagnosticsByPart(diagnostics, partCount);
+}
+
 // 組版結果が変わらないあいだ同じ値を保つよう、フックの戻り値として描画のスコープと分ける
 function useViewerPages(...args: Parameters<typeof viewerPagesOf>) {
   "use memo";
-  const [composed, diagnostics, startPageSide] = args;
-  return viewerPagesOf(composed, diagnostics, startPageSide);
+  const [composed, byPart, startPageSide] = args;
+  return viewerPagesOf(composed, byPart, startPageSide);
 }
 
 function NovelViewerRenderer({
@@ -184,6 +191,7 @@ function NovelViewerRenderer({
   onViewEvent,
   onDiagnosticSelect,
 }: ViewerProps) {
+  const byPart = useDiagnosticsByPart(diagnostics, isBook(composed) ? composed.parts.length : 1);
   const {
     kind,
     settings,
@@ -191,7 +199,7 @@ function NovelViewerRenderer({
     source: pages,
     contents: sources,
     frames,
-  } = useViewerPages(composed, diagnostics, startPageSide);
+  } = useViewerPages(composed, byPart, startPageSide);
   const pageCount = sources.length;
   const firstSide = frames[0]?.side ?? startPageSide;
   const rootRef = useRef<HTMLDivElement>(null);
@@ -339,7 +347,7 @@ function NovelViewerRenderer({
     return () => {
       observer.disconnect();
     };
-  }, [pages]);
+  }, [pages, pageCount]);
 
   useEffect(() => {
     const root = rootRef.current;

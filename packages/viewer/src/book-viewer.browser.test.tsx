@@ -1,13 +1,14 @@
 import { BookSettings } from "@sushichan044/kg-core";
+import type { BookContent } from "@sushichan044/kg-core";
 import { expect, test as base, vi } from "vite-plus/test";
 import { render, renderHook } from "vitest-browser-react";
 
 import "./styles.css";
-import type { BookOutput } from "./book-session";
 import { createMainThreadEngine, createWorkerEngine } from "./manuscript-engine";
 import type { BookInput, BookRequest } from "./manuscript-pipeline";
 import { NovelViewer } from "./NovelViewer";
 import { useBook } from "./use-book";
+import type { BookOutput } from "./use-book";
 
 const createWorker = () =>
   new Worker(new URL("./fixtures/kg.worker.ts", import.meta.url), { type: "module" });
@@ -168,4 +169,92 @@ test("marks a diagnostic only in the section it belongs to", async ({ output }) 
     page.querySelector(".kgv-diagnostic-band") === null ? [] : [index],
   );
   expect(marked).toEqual([4]);
+});
+
+const renderBook = (initial: BookContent) =>
+  renderHook(
+    (content: BookContent = initial) =>
+      useBook({ book: BOOK, settings: SETTINGS, content, worker: createWorker }),
+    { initialProps: initial },
+  );
+
+const folioTexts = (output: BookOutput) => output.composed.pages.map(({ folio }) => folio);
+
+test("changes folios in the same render without composing again", async () => {
+  const { result, rerender } = await renderBook({});
+  const before = await vi.waitUntil(() => result.current.output, { timeout: 10_000 });
+
+  await rerender({ folio: ({ page }) => `p.${page.number}` });
+
+  const { output: after, pending } = result.current;
+  expect.assert(after !== null);
+  expect(pending).toBe(false);
+  expect(after.composed.parts).toBe(before.composed.parts);
+  expect(folioTexts(before)).toEqual([null, null, "3", "4", "5"]);
+  expect(folioTexts(after)).toEqual(["p.1", null, "p.3", "p.4", "p.5"]);
+});
+
+test("composes again when the text of an opening changes", async () => {
+  const { result, rerender } = await renderBook({});
+  const before = await vi.waitUntil(() => result.current.output, { timeout: 10_000 });
+
+  await rerender({ opening: () => [] });
+  await vi.waitUntil(() => !result.current.pending, { timeout: 10_000 });
+
+  expect(before.composed.parts[1]?.opening).not.toBeNull();
+  expect(result.current.output?.composed.parts[1]?.opening).toBeNull();
+});
+
+test.for(["opening", "runningHead", "folio"] as const)(
+  "keeps the body when the %s callback throws",
+  async (name) => {
+    const { result, rerender } = await renderBook({});
+    const before = await vi.waitUntil(() => result.current.output, { timeout: 10_000 });
+
+    await rerender({
+      [name]: () => {
+        throw new Error("boom");
+      },
+    });
+
+    expect(result.current.output?.composed.parts).toBe(before.composed.parts);
+    expect(result.current.failure).toMatchObject({
+      stage: "book",
+      error: { kind: "ContentThrew", content: name },
+    });
+  },
+);
+
+function Preview({ label }: Readonly<{ label: string }>) {
+  const { output } = useBook({
+    book: BOOK,
+    settings: SETTINGS,
+    // label を使うので、React Compiler も描画のたびに作り直す
+    content: { folio: ({ page }) => (label === "" ? null : `${page.number}`) },
+    worker: createWorker,
+  });
+  return (
+    <div style={{ blockSize: "600px" }}>{output === null ? null : <NovelViewer {...output} />}</div>
+  );
+}
+
+test("does not draw anything again when new callbacks decide the same text", async () => {
+  const { container, rerender } = await render(<Preview label="before" />);
+  await expect
+    .poll(() => container.querySelectorAll(".kgv-page").length, { timeout: 10_000 })
+    .toBe(5);
+  await expect.poll(() => container.querySelectorAll('[aria-busy="true"]').length).toBe(0);
+  const mutations: MutationRecord[] = [];
+  const observer = new MutationObserver((records) => mutations.push(...records));
+  observer.observe(find(container, ".kgv-viewer"), {
+    attributes: true,
+    childList: true,
+    subtree: true,
+  });
+
+  await rerender(<Preview label="after" />);
+  await new Promise((resolve) => setTimeout(resolve, 50));
+
+  observer.disconnect();
+  expect(mutations).toEqual([]);
 });

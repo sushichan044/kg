@@ -245,8 +245,9 @@ diagnostic has the index of its section in `parts` as `part`.
 
 `settings` and the text on each page work as described in
 [Compose a book](https://github.com/sushichan044/kg/blob/main/packages/core/README.md#compose-a-book).
-Pass the callbacks as `content`. They always run on the main thread, and you can
-create them on every render.
+Pass the callbacks as `content`. They run on the main thread while rendering, so they
+can use props and state but must not have side effects. You can create them on every
+render: the body is typeset again only when an opening changes.
 
 ### Display a manuscript composed elsewhere
 

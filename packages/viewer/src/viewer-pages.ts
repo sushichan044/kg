@@ -26,7 +26,7 @@ export type ViewerPages = Readonly<{
   settings: NovelCompositionSettings;
   geometry: NovelComposedManuscript["layout"]["geometry"];
   /**
-   * 組版結果が変わるまで同じ参照を保つ値
+   * 本文を組み直すまで同じ参照を保つ値 柱やノンブルだけの変更では変わらない
    */
   source: object;
   contents: readonly PageContent[];
@@ -46,11 +46,22 @@ function sideAt(index: number, first: "left" | "right"): "left" | "right" {
   return first === "right" ? "left" : "right";
 }
 
-function pagesOfBook(book: ComposedBook, diagnostics: readonly ViewerDiagnostic[]): ViewerPages {
-  const byPart = book.parts.map((_, part) => {
+type DiagnosticsByPart = ReadonlyArray<readonly ManuscriptDiagnostic[]>;
+
+/**
+ * 部分ごとの診断。1 つの原稿は、部分が 1 つだけのものとして扱う。
+ */
+export function diagnosticsByPart(
+  diagnostics: readonly ViewerDiagnostic[],
+  partCount: number,
+): DiagnosticsByPart {
+  return Array.from({ length: partCount }, (_, part) => {
     const own = diagnostics.filter((diagnostic) => (diagnostic.part ?? part) === part);
     return own.length === 0 ? NO_DIAGNOSTICS : own;
   });
+}
+
+function pagesOfBook(book: ComposedBook, byPart: DiagnosticsByPart): ViewerPages {
   const contents: PageContent[] = [];
   const frames: PageFrame[] = [];
   for (const { side, runningHead, folio, content } of book.pages) {
@@ -74,7 +85,7 @@ function pagesOfBook(book: ComposedBook, diagnostics: readonly ViewerDiagnostic[
     kind: "book",
     settings: book.settings.composition,
     geometry: book.geometry,
-    source: book.pages,
+    source: book.parts,
     contents,
     frames,
   };
@@ -86,10 +97,11 @@ export function isBook(composed: NovelComposedManuscript | ComposedBook): compos
 
 export function viewerPagesOf(
   composed: NovelComposedManuscript | ComposedBook,
-  diagnostics: readonly ViewerDiagnostic[],
+  byPart: DiagnosticsByPart,
   startPageSide: "left" | "right",
 ): ViewerPages {
-  if (isBook(composed)) return pagesOfBook(composed, diagnostics);
+  if (isBook(composed)) return pagesOfBook(composed, byPart);
+  const diagnostics = byPart[0] ?? NO_DIAGNOSTICS;
   const { pages, geometry } = composed.layout;
   return {
     kind: "manuscript",

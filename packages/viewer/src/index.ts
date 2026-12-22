@@ -15,8 +15,7 @@ export { TypographyProvider } from "./TypographyProvider";
 export { useManuscript } from "./use-manuscript";
 export type { ManuscriptState, UseManuscriptOptions } from "./use-manuscript";
 export { useBook } from "./use-book";
-export type { BookState, UseBookOptions } from "./use-book";
-export type { BookOutput } from "./book-session";
+export type { BookOutput, BookState, UseBookOptions } from "./use-book";
 export { BookFailure, ManuscriptFailure } from "./manuscript-pipeline";
 export type {
   BookDiagnostic,
