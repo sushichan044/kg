@@ -1,5 +1,5 @@
 import type { DiagnosticSeverity, ManuscriptDiagnostic } from "@sushichan044/kg-core";
-import { memo } from "react";
+import { memo, useState } from "react";
 import type { CSSProperties, RefCallback, RefObject } from "react";
 
 import { annotationsForRange, decorationStyle, renderRuby, wrapAnnotations } from "./annotations";
@@ -7,7 +7,8 @@ import type { PositionedStyle } from "./annotations";
 import { DiagnosticHover } from "./DiagnosticHover";
 import { DiagnosticMarker } from "./DiagnosticMarker";
 import { renderGlyph } from "./glyphs";
-import type { PageContent } from "./progressive-pages";
+import { drawsSame } from "./page-content";
+import type { PageContent } from "./page-content";
 import { renderPage } from "./rendered-page";
 import type { DiagnosticBand, RenderedPage } from "./rendered-page";
 
@@ -54,7 +55,10 @@ export const NovelPage = memo(function NovelPage({
   activeDiagnosticId,
   ...props
 }: NovelPageProps) {
-  const rendered = useRenderedPage(content);
+  const [drawn, setDrawn] = useState(content);
+  const next = drawsSame(drawn, content) ? drawn : content;
+  if (next !== drawn) setDrawn(next);
+  const rendered = useRenderedPage(next);
   return (
     <PageBody
       {...props}

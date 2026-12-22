@@ -9,8 +9,8 @@ import type {
   PresentationKind,
 } from "@sushichan044/kg-core";
 
-import { pageDiagnostics } from "./progressive-pages";
-import type { PageContent } from "./progressive-pages";
+import { pageDiagnostics } from "./page-content";
+import type { PageContent } from "./page-content";
 
 export type DiagnosticBand = Readonly<{
   diagnostic: ManuscriptDiagnostic;

@@ -110,7 +110,7 @@ export default defineConfig({
           "packages/viewer/src/typography.browser.test.tsx",
           "packages/viewer/src/automatic-typography.browser.test.tsx",
           "packages/viewer/src/use-typography.browser.test.tsx",
-          "packages/viewer/src/progressive-pages.browser.test.tsx",
+          "packages/viewer/src/page-content.browser.test.tsx",
           "packages/viewer/src/selection.browser.test.tsx",
           "packages/viewer/src/tate-chu-yoko.browser.test.tsx",
           "packages/viewer/src/fallback-glyph.browser.test.tsx",

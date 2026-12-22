@@ -16,12 +16,12 @@ import {
   useRef,
   useState,
 } from "react";
-import type { CSSProperties, Ref, RefObject } from "react";
+import type { CSSProperties, Ref } from "react";
 
 import { joinClassNames } from "./class-names";
 import { fitZoom } from "./fit-zoom";
 import { NovelPage } from "./NovelPage";
-import { pageDiagnostics, useProgressivePages } from "./progressive-pages";
+import { pageDiagnostics, usePageContents } from "./page-content";
 import { copyManuscriptText } from "./selection-text";
 import type { ReadyTypography, RenderTypography } from "./typography";
 import { cssFontFeatures } from "./typography-profile";
@@ -128,28 +128,6 @@ function fallbackFontFamily(family: string): string {
   return separator === -1 ? family : family.slice(separator + 1).trim();
 }
 
-// 指定されたページへ移動する。ページの要素がまだ無ければ、描画されるまで保留する。
-function scrollPageIntoView(
-  index: number,
-  pageCount: number,
-  refs: Readonly<{
-    pages: RefObject<Array<HTMLElement | null>>;
-    pending: RefObject<number | null>;
-    visible: RefObject<number>;
-  }>,
-  draw: (index: number) => void,
-): void {
-  const target = Math.min(Math.max(Math.trunc(index), 0), pageCount - 1);
-  refs.visible.current = target;
-  draw(target);
-  const page = refs.pages.current[target];
-  if (page === null || page === undefined) refs.pending.current = target;
-  else {
-    refs.pending.current = null;
-    page.scrollIntoView({ block: "start" });
-  }
-}
-
 function NovelViewerRenderer({
   ref,
   composed,
@@ -172,7 +150,6 @@ function NovelViewerRenderer({
   const viewportRef = useRef<HTMLDivElement>(null);
   const pageRefs = useRef<Array<HTMLElement | null>>([]);
   const diagnosticRefs = useRef(new Map<string, HTMLElement>());
-  const pendingPageRef = useRef<number | null>(null);
   const pendingDiagnosticRef = useRef<string | null>(null);
   const [diagnosticRequests, setDiagnosticRequests] = useState(0);
   const visiblePageRef = useRef(0);
@@ -191,7 +168,7 @@ function NovelViewerRenderer({
     onViewEvent?.(event);
   });
 
-  const contents = useProgressivePages(pages, diagnostics, visiblePage);
+  const contents = usePageContents(pages, diagnostics, visiblePage);
   // 利用者が毎回新しい関数を渡しても、すべてのページを描き直さない
   const latestSelect = useRef(onDiagnosticSelect);
   useEffect(() => {
@@ -222,12 +199,10 @@ function NovelViewerRenderer({
     ref,
     () => ({
       scrollToPage: (index: number) => {
-        scrollPageIntoView(
-          index,
-          pages.length,
-          { pages: pageRefs, pending: pendingPageRef, visible: visiblePageRef },
-          setVisiblePage,
-        );
+        const target = Math.min(Math.max(Math.trunc(index), 0), pages.length - 1);
+        visiblePageRef.current = target;
+        setVisiblePage(target);
+        pageRefs.current[target]?.scrollIntoView({ block: "start" });
       },
       scrollToDiagnostic: (id: string) => {
         pendingDiagnosticRef.current = id;
@@ -272,17 +247,6 @@ function NovelViewerRenderer({
       observer.disconnect();
     };
   }, [fit, geometry.paperHeightMm, geometry.paperWidthMm, max, min, spread, step]);
-
-  useEffect(() => {
-    const pending = pendingPageRef.current;
-    if (pending === null) return;
-    scrollPageIntoView(
-      pending,
-      pages.length,
-      { pages: pageRefs, pending: pendingPageRef, visible: visiblePageRef },
-      setVisiblePage,
-    );
-  }, [pages]);
 
   useEffect(() => {
     const viewport = viewportRef.current;
@@ -371,7 +335,7 @@ function NovelViewerRenderer({
     >
       <div ref={viewportRef} className="kgv-viewport">
         <div className="kgv-stack" data-spread={spread ? "" : undefined} style={style}>
-          {contents.map(({ id, pageIndex, content }) => {
+          {contents.map(({ id, content }, pageIndex) => {
             return (
               <NovelPage
                 key={id}
