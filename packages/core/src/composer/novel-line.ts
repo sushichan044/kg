@@ -5,7 +5,6 @@ import { ManuscriptRange } from "../range/manuscript-range";
 import { ComposedAnnotationFragment } from "./composed-annotation-fragment";
 import { LineBreakResult } from "./line-break-result";
 import { PositionedInlineItem } from "./positioned-inline-item";
-import { SourcePlacement } from "./source-placement";
 
 const NovelLineSchema = v.pipe(
   readonlyObject({
@@ -20,13 +19,7 @@ const NovelLineSchema = v.pipe(
     padding: v.optional(v.literal(true)),
   }),
   v.check((line) => {
-    const ranges = line.items.flatMap((item) =>
-      PositionedInlineItem.isRenderUnit(item)
-        ? item.sources.flatMap(SourcePlacement.ranges)
-        : item.kind === "suppressed" || (item.kind === "glue" && item.origin === "source")
-          ? [item.range]
-          : [],
-    );
+    const ranges = line.items.flatMap(PositionedInlineItem.sourceRanges);
     if (line.padding === true && line.range !== null) return false;
     if (line.range === null)
       return (

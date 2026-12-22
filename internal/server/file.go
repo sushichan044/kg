@@ -115,6 +115,7 @@ func walkTxt(
 				return fs.SkipDir
 			}
 			dirs[path] = struct{}{}
+			matcher.enterDir(path)
 
 			return nil
 		}

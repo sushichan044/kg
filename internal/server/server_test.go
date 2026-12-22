@@ -151,6 +151,51 @@ func TestWatcher_SkipsGitignoredFilesAndGitDir(t *testing.T) {
 	assert.Equal(t, []string{"keep.txt"}, relPaths(srv.Files()))
 }
 
+func TestWatcher_AppliesNestedGitignoreInsideItsDirectory(t *testing.T) {
+	t.Parallel()
+
+	dir := t.TempDir()
+	require.NoError(t, os.MkdirAll(filepath.Join(dir, ".git"), 0o755))
+	require.NoError(t, os.MkdirAll(filepath.Join(dir, "novel", "chapters"), 0o755))
+	writeFile(t, filepath.Join(dir, ".gitignore"), "draft.txt\n")
+	writeFile(t, filepath.Join(dir, "novel", ".gitignore"), "memo.txt\n!draft.txt\n")
+	for _, parent := range []string{".", "novel", filepath.Join("novel", "chapters")} {
+		writeFile(t, filepath.Join(dir, parent, "draft.txt"), "x")
+		writeFile(t, filepath.Join(dir, parent, "memo.txt"), "x")
+	}
+
+	tests := []struct {
+		name string
+		root string
+		want []string
+	}{
+		{
+			name: "from the repository root",
+			root: dir,
+			want: []string{"memo.txt", "novel/chapters/draft.txt", "novel/draft.txt"},
+		},
+		{
+			name: "from a directory below the nested gitignore",
+			root: filepath.Join(dir, "novel", "chapters"),
+			want: []string{"novel/chapters/draft.txt"},
+		},
+		{
+			name: "from an ignored file",
+			root: filepath.Join(dir, "novel", "memo.txt"),
+			want: []string{},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			srv := newRunningServer(t, dir, tt.root)
+
+			assert.Equal(t, tt.want, relPaths(srv.Files()))
+		})
+	}
+}
+
 func TestWatcher_MissingRootDoesNotHideOtherRoots(t *testing.T) {
 	t.Parallel()
 
