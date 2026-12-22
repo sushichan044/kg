@@ -23,6 +23,7 @@ function prepareParagraph(
           rubyInterior: false,
           rubySpacingInterior: false,
           bindingSequence: false,
+          oversized: false,
           sourceGap: left.sourceGap || right.sourceGap,
         });
   });

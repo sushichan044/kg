@@ -344,15 +344,79 @@ describe("composeManuscript", () => {
     expect(contentLines(result.value).map(lineText)).toEqual(["あ".repeat(9), "BGM"]);
   });
 
-  test("keeps an oversized Western word unbroken on its own line", () => {
-    const word = "abcdefghijklmnopqrstuv";
-    const result = composeManuscript(parsed(`あ${word}い`), {
-      composer: novelComposer,
-      settings: settings(),
-    });
+  test.each(["3.14", "1,000", "12:30", "1,234.5"])(
+    "sets the number %s as one sideways unit",
+    (number) => {
+      const manuscript = parsed(`約${number}だ`);
+
+      const result = composeManuscript(manuscript, {
+        composer: novelComposer,
+        settings: settings(),
+      });
+
+      expect.assert(result.ok, "expected composition to succeed");
+      const line = contentLines(result.value)[0];
+      expect.assert(line !== undefined, "layout has no content line");
+      const digits = lineGlyphs(line).filter(({ value }) => /[0-9.,:]/u.test(value));
+      expect(digits.map(({ value }) => value).join("")).toBe(number);
+      expect(new Set(digits.map(({ presentation }) => presentation))).toEqual(
+        new Set(["sideways"]),
+      );
+    },
+  );
+
+  test("does not break a line inside a number with a decimal point", () => {
+    const manuscript = parsed("漢漢漢漢漢漢漢漢漢99.9漢漢");
+
+    const result = composeManuscript(manuscript, { composer: novelComposer, settings: settings() });
 
     expect.assert(result.ok, "expected composition to succeed");
-    expect(contentLines(result.value).map(lineText)).toEqual(["あ", word, "い"]);
+    expect(contentLines(result.value).map(lineText)).toEqual(["漢漢漢漢漢漢漢漢漢", "99.9漢漢"]);
+  });
+
+  test.each(["二、三", "三・一四", "一、二〇〇"])(
+    "sets the punctuation inside the number %s solid",
+    (number) => {
+      const manuscript = parsed(number);
+
+      const result = composeManuscript(manuscript, {
+        composer: novelComposer,
+        settings: settings(),
+      });
+
+      expect.assert(result.ok, "expected composition to succeed");
+      expect(contentLines(result.value)[0]?.inlineSizeEm).toBeCloseTo(number.length - 0.5, 10);
+    },
+  );
+
+  test("breaks a Western word that no single line can hold", () => {
+    const word = "abcdefghijklmnopqrstuv";
+    const manuscript = parsed(`${word}い`);
+
+    const result = composeManuscript(manuscript, { composer: novelComposer, settings: settings() });
+
+    expect.assert(result.ok, "expected composition to succeed");
+    const lines = contentLines(result.value);
+    expect(lines.map(lineText)).toEqual(["abcdefghijklmnopqrst", "uvい"]);
+    expect(Math.max(...lines.map(({ inlineSizeEm }) => inlineSizeEm))).toBeLessThanOrEqual(10);
+  });
+
+  test("breaks a dash sequence that no single line can hold", () => {
+    const manuscript = parsed("―".repeat(15));
+
+    const result = composeManuscript(manuscript, { composer: novelComposer, settings: settings() });
+
+    expect.assert(result.ok, "expected composition to succeed");
+    expect(contentLines(result.value).map(lineText)).toEqual(["―".repeat(10), "―".repeat(5)]);
+  });
+
+  test("keeps a Western word that fits on one line whole", () => {
+    const manuscript = parsed("漢漢漢漢漢漢漢漢abcdefgh漢");
+
+    const result = composeManuscript(manuscript, { composer: novelComposer, settings: settings() });
+
+    expect.assert(result.ok, "expected composition to succeed");
+    expect(contentLines(result.value).map(lineText)).toEqual(["漢漢漢漢漢漢漢漢", "abcdefgh漢"]);
   });
 
   test("emits annotation fragments instead of asking the viewer to infer them", () => {

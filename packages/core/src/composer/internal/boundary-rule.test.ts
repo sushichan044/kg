@@ -11,6 +11,7 @@ describe("boundary resolution", () => {
       rubySpacingInterior: false,
       sourceGap: false,
       bindingSequence: false,
+      oversized: false,
     } as const;
 
     const boundary = BoundaryRule.resolve(
@@ -38,6 +39,7 @@ describe("boundary resolution", () => {
         rubySpacingInterior: false,
         sourceGap: false,
         bindingSequence: false,
+        oversized: false,
       } as const;
 
       const boundary = BoundaryRule.resolve(
@@ -63,6 +65,7 @@ describe("boundary resolution", () => {
       rubySpacingInterior: false,
       sourceGap: false,
       bindingSequence: false,
+      oversized: false,
     } as const;
 
     const boundary = BoundaryRule.resolve(
@@ -86,6 +89,7 @@ describe("boundary resolution", () => {
         rubySpacingInterior: true,
         sourceGap: false,
         bindingSequence: false,
+        oversized: false,
       } as const;
 
       const boundary = BoundaryRule.resolve(
@@ -110,6 +114,7 @@ describe("boundary resolution", () => {
         rubySpacingInterior: false,
         sourceGap: false,
         bindingSequence: false,
+        oversized: false,
       } as const;
 
       const boundary = BoundaryRule.resolve(
@@ -133,6 +138,7 @@ describe("boundary resolution", () => {
         rubyInterior: false,
         sourceGap: false,
         bindingSequence: false,
+        oversized: false,
         [protection]: true,
         rubySpacingInterior: protection === "rubyInterior",
       };

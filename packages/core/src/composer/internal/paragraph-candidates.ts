@@ -12,6 +12,8 @@ import { JapaneseParagraph } from "./japanese-paragraph";
 import { defaultJapaneseTypesettingProfile } from "./japanese-typesetting-profile";
 import type { PositionedEmphasis } from "./line-annotations";
 import type { MeasuredParagraph } from "./measure-paragraph";
+import { NumeralPunctuation } from "./numeral-punctuation";
+import { OversizedUnit } from "./oversized-unit";
 import type { LineReach, ParagraphElement } from "./paragraph-layout";
 import { positionLine } from "./position-line";
 import type { RenderUnit } from "./position-line";
@@ -86,6 +88,23 @@ export function paragraphCandidates(
       sourceGap: measured.suppressedIndexes.has(index),
     };
   });
+  const numeralPunctuation = NumeralPunctuation.collect(
+    measured.atoms.map(({ grapheme }) => grapheme.value),
+  );
+  const bindsAsSequence = (leftIndex: number, rightIndex: number): boolean =>
+    numeralPunctuation.has(leftIndex) ||
+    numeralPunctuation.has(rightIndex) ||
+    (rubyBases[leftIndex]?.effectiveClass === "cl-08" &&
+      rubyBases[rightIndex]?.effectiveClass === "cl-08" &&
+      BindingSequence.contains(
+        measured.atoms[leftIndex]?.grapheme.value ?? "",
+        measured.atoms[rightIndex]?.grapheme.value ?? "",
+      ));
+  const oversizedInteriors = OversizedUnit.interiorBoundaries(
+    measured.atoms,
+    bindsAsSequence,
+    lineLengthEm,
+  );
   const resolveBoundary = (leftIndex: number, rightIndex: number): BoundaryRule | undefined => {
     const left = measured.atoms[leftIndex];
     const right = measured.atoms[rightIndex];
@@ -104,10 +123,8 @@ export function paragraphCandidates(
       compound === rubyByIndex.get(rightIndex) &&
       compound.reading.kind !== "mono";
     return BoundaryRule.resolve(leftBase.effectiveClass, rightBase.effectiveClass, profile, {
-      bindingSequence:
-        leftBase.effectiveClass === "cl-08" &&
-        rightBase.effectiveClass === "cl-08" &&
-        BindingSequence.contains(left.grapheme.value, right.grapheme.value),
+      bindingSequence: bindsAsSequence(leftIndex, rightIndex),
+      oversized: rightIndex === leftIndex + 1 && oversizedInteriors.has(rightIndex),
       runInterior: left.runIndex === right.runIndex,
       rubyInterior: rubyInteriors.has(rightIndex),
       rubySpacingInterior,
