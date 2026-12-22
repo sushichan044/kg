@@ -11,6 +11,7 @@ import {
 import type {
   ManuscriptAppearanceSettings,
   ManuscriptOffsets,
+  NovelComposedManuscript,
   NovelFlowSettings,
 } from "@sushichan044/kg-core";
 import { createDefaultProofreadingRules, proofreadManuscript } from "@sushichan044/kg-core/lint";
@@ -997,4 +998,38 @@ test("sizes diagnostic details to the manuscript container at the same viewport 
   const description = screen.container.querySelector<HTMLElement>(".kgv-diagnostic-description");
   expect.assert(description !== null);
   expect(description.getBoundingClientRect().height).toBeGreaterThan(22);
+});
+
+test("shows a blank page until the first result, and keeps the zoom", async () => {
+  const settings = NovelCompositionSettings.defaults;
+  const parsed = parseManuscript("本文");
+  expect.assert(parsed.ok);
+  const result = composeManuscript(parsed.value, { composer: novelComposer, settings });
+  expect.assert(result.ok);
+  const typography = {
+    fontFaces: [],
+    fontPreset: settings.appearance.fontPreset,
+    fontFamily: "serif",
+    dispose: () => {},
+  };
+  const viewer = (composed: NovelComposedManuscript | null) => (
+    <div style={{ width: 600, height: 400 }}>
+      <NovelViewer composed={composed} settings={settings} typography={typography} fit />
+    </div>
+  );
+
+  const screen = await render(viewer(null));
+  const page = screen.container.querySelector(".kgv-page");
+  const busy = screen.container.querySelector(".kgv-viewer[aria-busy]") !== null;
+  await expect.poll(() => page?.getBoundingClientRect().height).toBeLessThan(400);
+  const size = page?.getBoundingClientRect().toJSON() as unknown;
+  await screen.rerender(viewer(result.value));
+
+  expect(busy).toBe(true);
+  expect(screen.container.querySelector(".kgv-viewer[aria-busy]")).toBeNull();
+  expect(screen.container.querySelectorAll(".kgv-page")).toHaveLength(1);
+  expect(screen.container.querySelectorAll(".kgv-glyph")).toHaveLength(2);
+  expect(screen.container.querySelector(".kgv-page")?.getBoundingClientRect().toJSON()).toEqual(
+    size,
+  );
 });
