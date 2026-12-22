@@ -70,9 +70,8 @@ export function App() {
     );
   };
 
-  const renderSettings = (idPrefix: string) => (
+  const settings = (
     <SettingsPanel
-      idPrefix={idPrefix}
       onSpreadChange={(spread) => {
         commitPreferenceAction({ kind: "spread.replace", spread });
       }}
@@ -104,7 +103,7 @@ export function App() {
           原稿へスキップ
         </a>
         <Sidebar files={workspace.files} selectedPath={highlightedPath} onSelect={clearDiagnostic}>
-          {renderSettings("desktop-")}
+          {settings}
         </Sidebar>
 
         <main
@@ -155,7 +154,7 @@ export function App() {
                 dispatch({ kind: "diagnostic.select", id });
               }}
               onPreferenceAction={commitPreferenceAction}
-              renderSettings={renderSettings}
+              settings={settings}
             />
           )}
         </main>

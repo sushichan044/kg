@@ -106,6 +106,29 @@ function diagnosticKey(pageIndex: number, id: string): string {
   return `${pageIndex}:${id}`;
 }
 
+type ReadingPosition = Readonly<{
+  pageIndex: number;
+  pageHeight: number;
+  /**
+   * ページの上端から、画面の上端までの距離
+   */
+  offset: number;
+}>;
+
+function measureReadingPosition(
+  viewport: HTMLElement | null,
+  pages: ReadonlyMap<number, HTMLElement>,
+): ReadingPosition | null {
+  if (viewport === null) return null;
+  const { top } = viewport.getBoundingClientRect();
+  for (let pageIndex = 0; pageIndex < pages.size; pageIndex += 1) {
+    const page = pages.get(pageIndex)?.getBoundingClientRect();
+    if (page !== undefined && page.bottom > top)
+      return { pageIndex, pageHeight: page.height, offset: top - page.top };
+  }
+  return null;
+}
+
 function NovelViewerRenderer({
   ref,
   composed,
@@ -132,6 +155,7 @@ function NovelViewerRenderer({
   const pendingDiagnosticRef = useRef<string | null>(null);
   const [diagnosticRequests, setDiagnosticRequests] = useState(0);
   const visiblePageRef = useRef(0);
+  const readingPositionRef = useRef<ReadingPosition | null>(null);
   const [visiblePage, setVisiblePage] = useState(0);
   const [uncontrolledZoom, setUncontrolledZoom] = useState(DEFAULT_ZOOM.value);
   const { max, min, step } = zoom ?? DEFAULT_ZOOM;
@@ -182,6 +206,7 @@ function NovelViewerRenderer({
         visiblePageRef.current = target;
         setVisiblePage(target);
         pageRefs.current.get(target)?.scrollIntoView({ block: "start" });
+        readingPositionRef.current = measureReadingPosition(viewportRef.current, pageRefs.current);
       },
       scrollToDiagnostic: (id: string) => {
         pendingDiagnosticRef.current = id;
@@ -191,6 +216,19 @@ function NovelViewerRenderer({
     }),
     [pages.length],
   );
+
+  // 紙の大きさが変わるとスクロール量の指す場所がずれるので、描画の前に読んでいた場所へ戻す
+  useLayoutEffect(() => {
+    const viewport = viewportRef.current;
+    const position = readingPositionRef.current;
+    if (viewport === null || position === null) return;
+    const page = pageRefs.current.get(position.pageIndex)?.getBoundingClientRect();
+    if (page === undefined) return;
+    // ページより上の余白は、拡大率を変えても伸び縮みしない
+    const scale = position.offset > 0 ? page.height / position.pageHeight : 1;
+    const offset = viewport.getBoundingClientRect().top - page.top;
+    viewport.scrollTop += position.offset * scale - offset;
+  }, [value, spread]);
 
   // 描画の前に合わせないと、紙の大きさが変わったときに前の拡大率のページが一瞬見える
   useLayoutEffect(() => {
@@ -300,7 +338,16 @@ function NovelViewerRenderer({
       lang="ja"
       data-typography={usesTypography ? selectedFont.id : undefined}
     >
-      <div ref={viewportRef} className="kgv-viewport">
+      <div
+        ref={viewportRef}
+        className="kgv-viewport"
+        onScroll={() => {
+          readingPositionRef.current = measureReadingPosition(
+            viewportRef.current,
+            pageRefs.current,
+          );
+        }}
+      >
         <div
           className="kgv-stack"
           data-spread={spread ? "" : undefined}

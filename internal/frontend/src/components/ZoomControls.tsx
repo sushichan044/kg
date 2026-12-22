@@ -22,8 +22,9 @@ export function ZoomControls({
   onZoomChange,
   onFitChange,
 }: ZoomControlsProps) {
-  const zoomOut = zoom > ZOOM.min ? Math.max(ZOOM.min, zoom - ZOOM.step) : null;
-  const zoomIn = zoom < ZOOM.max ? Math.min(ZOOM.max, zoom + ZOOM.step) : null;
+  // ページに合わせた倍率は半端なので、押したら隣の切りのよい倍率に移す
+  const zoomOut = zoom > ZOOM.min ? (Math.ceil(zoom / ZOOM.step) - 1) * ZOOM.step : null;
+  const zoomIn = zoom < ZOOM.max ? (Math.floor(zoom / ZOOM.step) + 1) * ZOOM.step : null;
   return (
     <div className={classNames("zoom-controls", className)} aria-label="ズーム">
       <IconButton

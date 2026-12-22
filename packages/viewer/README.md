@@ -362,23 +362,23 @@ images, use [`ManuscriptPage`](#manuscriptpage).
 
 Only `composed` is required.
 
-| Prop                 | Description                                                                         |
-| -------------------- | ----------------------------------------------------------------------------------- |
-| `composed`           | The typeset manuscript, or `null` for a blank page                                  |
-| `settings`           | Layout settings of the blank page. Defaults to `NovelCompositionSettings.defaults`  |
-| `typography`         | The fonts used to typeset it. See [below](#display-a-manuscript-composed-elsewhere) |
-| `diagnostics`        | Diagnostics to highlight                                                            |
-| `activeDiagnosticId` | The selected diagnostic. The viewer scrolls to it                                   |
-| `onDiagnosticSelect` | Called when a highlight's button is pressed                                         |
-| `showGrid`           | Draw grid lines. Default: `true`                                                    |
-| `spread`             | Show facing pages. Default: `false`                                                 |
-| `startPageSide`      | Side of the first page, `"left"` or `"right"`. Default: `"right"`                   |
-| `fit`                | Keep the zoom at a value that shows a whole page. Default: `false`                  |
-| `zoom`               | Control the zoom: `{ value, min, max, step, onChange }`, in percent                 |
-| `onViewEvent`        | Called with `{ kind: "visible-page.change", page }` on scroll                       |
-| `ariaLabel`          | Accessible name                                                                     |
-| `className`          | Class added to `.kgv-viewer`                                                        |
-| `ref`                | `scrollToPage(index)`, `scrollToDiagnostic(id)`, and `getVisiblePage()`             |
+| Prop                 | Description                                                                                                                                                    |
+| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `composed`           | The typeset manuscript, or `null` for a blank page                                                                                                             |
+| `settings`           | Layout settings of the blank page. Defaults to `NovelCompositionSettings.defaults`                                                                             |
+| `typography`         | The fonts used to typeset it. See [below](#display-a-manuscript-composed-elsewhere)                                                                            |
+| `diagnostics`        | Diagnostics to highlight                                                                                                                                       |
+| `activeDiagnosticId` | The selected diagnostic. The viewer scrolls to it                                                                                                              |
+| `onDiagnosticSelect` | Called when a highlight's button is pressed                                                                                                                    |
+| `showGrid`           | Draw grid lines. Default: `true`                                                                                                                               |
+| `spread`             | Show facing pages. Default: `false`                                                                                                                            |
+| `startPageSide`      | Side of the first page, `"left"` or `"right"`. Default: `"right"`                                                                                              |
+| `fit`                | Keep the zoom at a value that shows a whole page. Default: `false`                                                                                             |
+| `zoom`               | Control the zoom: `{ value, min, max, step, onChange }`, in percent. The page being read stays in view when it changes. `step` rounds the zoom chosen by `fit` |
+| `onViewEvent`        | Called with `{ kind: "visible-page.change", page }` on scroll                                                                                                  |
+| `ariaLabel`          | Accessible name                                                                                                                                                |
+| `className`          | Class added to `.kgv-viewer`                                                                                                                                   |
+| `ref`                | `scrollToPage(index)`, `scrollToDiagnostic(id)`, and `getVisiblePage()`                                                                                        |
 
 ### `ManuscriptPage`
 

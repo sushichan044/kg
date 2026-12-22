@@ -22,7 +22,6 @@ type SettingsPanelProps = Readonly<{
   onSpreadChange: (spread: boolean) => void;
   onStartPageSideChange: (side: "left" | "right") => void;
   status: string;
-  idPrefix?: string;
   onNotationChange: (notation: ManuscriptNotation) => void;
   onCompositionChange: (composition: NovelCompositionSettings) => void;
   onGridChange: (showGrid: boolean) => void;
@@ -47,7 +46,6 @@ export function SettingsPanel({
   onSpreadChange,
   onStartPageSideChange,
   status,
-  idPrefix = "",
   onNotationChange,
   onCompositionChange,
   onGridChange,
@@ -56,6 +54,7 @@ export function SettingsPanel({
     base: NovelCompositionSettings;
     value: NovelCompositionSettings;
   }> | null>(null);
+  const [detailsOpen, setDetailsOpen] = useState(false);
   const draft = pending?.base === savedComposition ? pending.value : null;
   const composition = draft ?? savedComposition;
   const fixed = NovelCompositionSettings.isFixedPaper(composition.appearance.paperSize);
@@ -67,6 +66,8 @@ export function SettingsPanel({
       onCompositionChange(result.output);
     } else {
       setPending({ base: savedComposition, value: candidate });
+      // 直すための入力欄は折りたたみの中にある
+      setDetailsOpen(true);
     }
   };
   const recenter = (candidate: NovelCompositionSettings) => {
@@ -93,38 +94,60 @@ export function SettingsPanel({
   };
   return (
     <div className="settings-panel">
-      <details className="settings-section">
-        <summary>記法</summary>
-        <fieldset className="notation-controls">
-          <legend className="visually-hidden">記法</legend>
-          {(
-            [
-              ["pixiv", "Pixiv"],
-              ["kakuyomu", "カクヨム"],
-            ] as const satisfies ReadonlyArray<readonly [ManuscriptNotation, string]>
-          ).map(([value, label]) => (
-            <label key={value} htmlFor={`${idPrefix}notation-${value}`}>
-              <input
-                id={`${idPrefix}notation-${value}`}
-                name={`${idPrefix}notation`}
-                type="radio"
-                checked={notation === value}
-                onChange={() => {
-                  onNotationChange(value);
-                }}
-              />
-              {label}
-            </label>
-          ))}
-        </fieldset>
-      </details>
-      <details className="settings-section">
-        <summary>表示</summary>
-        <fieldset className="notation-controls">
-          <legend className="visually-hidden">表示</legend>
-          <label htmlFor={`${idPrefix}show-grid`}>
+      <fieldset className="settings-group">
+        <legend className="visually-hidden">原稿の設定</legend>
+        <label className="select-control">
+          <span>記法</span>
+          <select
+            value={notation}
+            onChange={(event) => {
+              onNotationChange(event.currentTarget.value === "kakuyomu" ? "kakuyomu" : "pixiv");
+            }}
+          >
+            <option value="pixiv">Pixiv</option>
+            <option value="kakuyomu">カクヨム</option>
+          </select>
+        </label>
+        <label className="select-control">
+          <span>用紙</span>
+          <select
+            value={composition.appearance.paperSize}
+            onChange={(event) => {
+              const paperSize = event.currentTarget.value;
+              if (!PaperSizeId.is(paperSize)) return;
+              accept(NovelCompositionSettings.forPaper(paperSize, composition));
+            }}
+          >
+            {PaperSize.all.map((paper) => (
+              <option key={paper.id} value={paper.id}>
+                {paper.label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="select-control">
+          <span>書体</span>
+          <select
+            value={composition.appearance.fontPreset}
+            onChange={(event) => {
+              const fontPreset = event.currentTarget.value;
+              if (!FontPresetId.is(fontPreset)) return;
+              accept({
+                ...composition,
+                appearance: { ...composition.appearance, fontPreset },
+              });
+            }}
+          >
+            {FontPreset.all.map((font) => (
+              <option key={font.id} value={font.id}>
+                {font.label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <div className="toggle-controls">
+          <label>
             <input
-              id={`${idPrefix}show-grid`}
               type="checkbox"
               checked={showGrid}
               onChange={(event) => {
@@ -133,9 +156,8 @@ export function SettingsPanel({
             />
             マス目
           </label>
-          <label htmlFor={`${idPrefix}spread`}>
+          <label>
             <input
-              id={`${idPrefix}spread`}
               type="checkbox"
               checked={spread}
               onChange={(event) => {
@@ -144,26 +166,25 @@ export function SettingsPanel({
             />
             見開き表示
           </label>
-          <label htmlFor={`${idPrefix}start-page-side`}>
-            開始ページの位置
-            <select
-              id={`${idPrefix}start-page-side`}
-              value={startPageSide}
-              onChange={(event) => {
-                onStartPageSideChange(event.currentTarget.value === "left" ? "left" : "right");
-              }}
-            >
-              <option value="right">右</option>
-              <option value="left">左</option>
-            </select>
-          </label>
-        </fieldset>
-      </details>
-      <details className="settings-section">
-        <summary>用紙・組版・書体</summary>
+        </div>
+      </fieldset>
+      {draft !== null ? (
+        <p className="paper-warning" role="alert">
+          用紙に収まりません。「組版の詳細」で、字数・行数・段数・文字サイズ・空き行を調整してください。
+        </p>
+      ) : null}
+
+      <details
+        className="settings-section"
+        open={detailsOpen}
+        onToggle={(event) => {
+          setDetailsOpen(event.currentTarget.open);
+        }}
+      >
+        <summary>組版の詳細</summary>
         {fixed ? (
-          <details className="fixed-format">
-            <summary>{composition.appearance.paperSize.toUpperCase()}固定組版</summary>
+          <section className="fixed-format" aria-label="固定組版">
+            <p>{composition.appearance.paperSize.toUpperCase()}は決まった組み方で表示します。</p>
             <p>
               {composition.flow.lineLengthEm}字×{composition.flow.linesPerStage}行×
               {composition.flow.stagesPerPage}段、文字サイズ{composition.appearance.fontSizeQ}Q
@@ -177,10 +198,10 @@ export function SettingsPanel({
               天{composition.page.topMm}mm、地{composition.page.bottomMm}mm、ノド
               {composition.page.innerMm}mm、小口{composition.page.outerMm}mm
             </p>
-          </details>
+          </section>
         ) : (
-          <fieldset className="controls">
-            <legend>組版</legend>
+          <fieldset className="settings-group">
+            <legend>字数と行数</legend>
             {(
               [
                 ["lineLengthEm", "一行の字数"],
@@ -188,10 +209,9 @@ export function SettingsPanel({
                 ["stagesPerPage", "一頁の段数"],
               ] as const
             ).map(([key, label]) => (
-              <label key={key} className="control" htmlFor={`${idPrefix}${key}`}>
+              <label key={key} className="control">
                 <span>{label}</span>
                 <input
-                  id={`${idPrefix}${key}`}
                   type="number"
                   min={NovelFlowSettings.ranges[key].min}
                   max={NovelFlowSettings.ranges[key].max}
@@ -202,29 +222,6 @@ export function SettingsPanel({
                 />
               </label>
             ))}
-          </fieldset>
-        )}
-
-        <fieldset className="paper-controls">
-          <legend>用紙と書体</legend>
-          <label className="select-control">
-            <span>用紙</span>
-            <select
-              value={composition.appearance.paperSize}
-              onChange={(event) => {
-                const paperSize = event.currentTarget.value;
-                if (!PaperSizeId.is(paperSize)) return;
-                accept(NovelCompositionSettings.forPaper(paperSize, composition));
-              }}
-            >
-              {PaperSize.all.map((paper) => (
-                <option key={paper.id} value={paper.id}>
-                  {paper.label}
-                </option>
-              ))}
-            </select>
-          </label>
-          {!fixed ? (
             <label className="control">
               <span>文字サイズ（Q）</span>
               <input
@@ -243,64 +240,47 @@ export function SettingsPanel({
                 }}
               />
             </label>
-          ) : null}
-          <label className="select-control">
-            <span>書体</span>
-            <select
-              value={composition.appearance.fontPreset}
-              onChange={(event) => {
-                const fontPreset = event.currentTarget.value;
-                if (!FontPresetId.is(fontPreset)) return;
-                accept({
-                  ...composition,
-                  appearance: { ...composition.appearance, fontPreset },
-                });
-              }}
-            >
-              {FontPreset.all.map((font) => (
-                <option key={font.id} value={font.id}>
-                  {font.label}
-                </option>
-              ))}
-            </select>
-          </label>
-          {draft !== null ? (
-            <p className="paper-warning" role="alert">
-              用紙に収まりません。字数・行数・段数・文字サイズ・空き行を調整してください。
-            </p>
-          ) : null}
-        </fieldset>
-
-        <details className="settings-details">
-          <summary>空き行</summary>
-          <fieldset className="offset-controls">
-            <legend className="visually-hidden">空き行</legend>
-            {(
-              [
-                ["document", "原稿"],
-                ["page", "ページ"],
-                ["stage", "段"],
-              ] as const
-            ).flatMap(([scope, scopeLabel]) =>
-              (["leading", "trailing"] as const).map((edge) => (
-                <label key={`${scope}-${edge}`} className="control">
-                  <span>
-                    {scopeLabel}
-                    {edge === "leading" ? "先頭" : "末尾"}
-                  </span>
-                  <input
-                    type="number"
-                    min={0}
-                    value={composition.offsets[scope][edge]}
-                    onChange={(event) => {
-                      changeOffset(scope, edge, event.currentTarget.value);
-                    }}
-                  />
-                </label>
-              )),
-            )}
           </fieldset>
-        </details>
+        )}
+        <label className="select-control">
+          <span>開始ページの位置</span>
+          <select
+            value={startPageSide}
+            onChange={(event) => {
+              onStartPageSideChange(event.currentTarget.value === "left" ? "left" : "right");
+            }}
+          >
+            <option value="right">右</option>
+            <option value="left">左</option>
+          </select>
+        </label>
+        <fieldset className="settings-group">
+          <legend>空き行</legend>
+          {(
+            [
+              ["document", "原稿"],
+              ["page", "ページ"],
+              ["stage", "段"],
+            ] as const
+          ).flatMap(([scope, scopeLabel]) =>
+            (["leading", "trailing"] as const).map((edge) => (
+              <label key={`${scope}-${edge}`} className="control">
+                <span>
+                  {scopeLabel}
+                  {edge === "leading" ? "先頭" : "末尾"}
+                </span>
+                <input
+                  type="number"
+                  min={0}
+                  value={composition.offsets[scope][edge]}
+                  onChange={(event) => {
+                    changeOffset(scope, edge, event.currentTarget.value);
+                  }}
+                />
+              </label>
+            )),
+          )}
+        </fieldset>
       </details>
       {status ? (
         <p className="status" role="status">

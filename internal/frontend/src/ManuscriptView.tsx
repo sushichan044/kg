@@ -122,7 +122,7 @@ type ManuscriptViewProps = Readonly<{
   onFilesOpen: () => void;
   onDiagnosticSelect: (id: string) => void;
   onPreferenceAction: (action: ManuscriptAction) => void;
-  renderSettings: (idPrefix: string) => ReactNode;
+  settings: ReactNode;
 }>;
 
 export function ManuscriptView({
@@ -138,7 +138,7 @@ export function ManuscriptView({
   onFilesOpen,
   onDiagnosticSelect,
   onPreferenceAction,
-  renderSettings,
+  settings,
 }: ManuscriptViewProps) {
   const { source, imports, save } = useSyncExternalStore(draft.subscribe, draft.getSnapshot);
   const manuscriptState = useManuscript({
@@ -325,7 +325,8 @@ export function ManuscriptView({
               typography={output.typography}
               diagnostics={diagnostics}
               activeDiagnosticId={activeDiagnosticId}
-              zoom={{ value: zoom, ...ZOOM, onChange: setZoom }}
+              // step は合わせる倍率の刻み。ボタンの刻みを渡すと、紙が必要以上に小さくなる
+              zoom={{ value: zoom, min: ZOOM.min, max: ZOOM.max, step: 1, onChange: setZoom }}
               fit={manuscript.preferences.fit}
               spread={manuscript.preferences.spread}
               startPageSide={manuscript.preferences.startPageSide}
@@ -392,7 +393,7 @@ export function ManuscriptView({
           onZoomChange={changeZoom}
           onFitChange={enableFit}
         />
-        {renderSettings("mobile-")}
+        {settings}
       </Sheet>
     </>
   );

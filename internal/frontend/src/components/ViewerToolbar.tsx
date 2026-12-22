@@ -75,10 +75,10 @@ export function ViewerToolbar({
           <SaveStatus draft={draft} />
         </div>
         <div className="toolbar-actions">
-          <ZoomControls {...zoomProps} className={undefined} />
           <IconButton label="編集" aria-pressed={editorOpen} onClick={onEditorToggle}>
             <EditIcon aria-hidden="true" />
           </IconButton>
+          <ZoomControls {...zoomProps} className={undefined} />
           <IconButton
             label="PNGをZIPで出力"
             disabled={composed === null || exporting}
