@@ -24,7 +24,8 @@
     "packages/viewer/{dist/tiptap.d.mts,src/ManuscriptDiagnostics.ts,src/ManuscriptUpdate.ts,src/PlainText.ts,src/manuscript-document.ts}": [
       "unlisted"
     ],
-    "packages/viewer/src/{manuscript-engine,worker}.ts": ["unlisted"]
+    "packages/viewer/src/{manuscript-engine,worker}.ts": ["unlisted"],
+    "packages/core/src/composer/internal/hyphenation.ts": ["unlisted"]
   },
   "treatConfigHintsAsErrors": true,
   "treatTagHintsAsErrors": true,

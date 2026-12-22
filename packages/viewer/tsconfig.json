@@ -19,5 +19,5 @@
     "skipLibCheck": true,
     "types": ["vite-plus/client"]
   },
-  "include": ["src", "font-proof", "vite.config.ts"]
+  "include": ["src", "consumer", "font-proof", "vite.config.ts"]
 }

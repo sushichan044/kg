@@ -318,9 +318,6 @@ importers:
       get-east-asian-width:
         specifier: ^1.7.0
         version: 1.7.0
-      hyphen:
-        specifier: ^1.14.1
-        version: 1.14.1
       valibot:
         specifier: catalog:prod
         version: 1.5.0(typescript@7.0.2)
@@ -331,6 +328,9 @@ importers:
       '@types/hyphen':
         specifier: ^1.14.0
         version: 1.14.0
+      hyphen:
+        specifier: ^1.14.1
+        version: 1.14.1
       publint:
         specifier: catalog:dev
         version: 0.3.25
