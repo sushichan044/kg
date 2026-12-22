@@ -1,4 +1,4 @@
-import { tateChuYokoHorizontalText } from "../../internal/japanese-punctuation";
+import { tateChuYokoHorizontalText, verticalText } from "../../internal/japanese-punctuation";
 import { ManuscriptRange } from "../../range/manuscript-range";
 import type { CombinedGlyphUnit } from "../combined-glyph-unit";
 import type { InlineSpan } from "../inline-span";
@@ -126,11 +126,13 @@ function renderUnits(
       }
     } else {
       if (presentation === "tate-chu-yoko") return undefined;
+      const drawnText = presentation === "mixed" ? verticalText(common.value) : common.value;
       items.push({
         ...common,
         kind: "glyph",
         presentation,
         disposition: first.disposition,
+        ...(drawnText === common.value ? {} : { drawnText }),
         ...(first.atom.fallback ? { fallback: true as const } : {}),
       });
     }

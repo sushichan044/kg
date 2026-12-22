@@ -780,10 +780,10 @@ test("keeps partially overlapping diagnostics selectable in separate lanes", asy
 test("keeps a split diagnostic as one control with continuation bands", async ({
   renderViewer,
 }) => {
-  // 仮名 8 字、JLReq が仮名と数字の間に入れる四分、数字 1 字で全角 10 字分の行が埋まる。
-  // そのため、数字の連なりと、その上の診断は次の行へ続く。
+  // 全角の数字の途中では改行しないが、1 行（10 字）に収まらない長さなら分ける。
+  // そのため、12 字の数字と、その上の診断は次の行へ続く。
   const { diagnostics, screen } = await renderViewer({
-    text: `${"あ".repeat(8)}２０２６`,
+    text: "２０２６".repeat(3),
     flow,
   });
   const diagnostic = diagnostics.find(({ origin }) => origin.id === "kg/max-arabic-numeral-digits");

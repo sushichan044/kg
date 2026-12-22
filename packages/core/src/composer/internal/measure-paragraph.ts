@@ -1,6 +1,7 @@
 import {
   isSentenceEndingMark,
   tateChuYokoHorizontalText,
+  verticalText,
 } from "../../internal/japanese-punctuation";
 import { graphemeSegmenter } from "../../internal/segmenter";
 import type { ManuscriptAnnotation } from "../../parser/annotation/manuscript-annotation";
@@ -15,6 +16,7 @@ import type { MeasurementSession } from "./measurement-session";
 import { RubyAssociation } from "./ruby-association";
 import type { RubyLineSegment } from "./ruby-line-layout";
 import { SourceSpace } from "./source-space";
+import { StraightQuotes } from "./straight-quotes";
 
 const TYPESETTING_PROFILE = defaultJapaneseTypesettingProfile;
 
@@ -82,6 +84,7 @@ export function measureParagraph(
   const rubyAssociations = RubyAssociation.collect(annotations, sourceLine);
   const styles = annotations.filter(({ kind }) => kind === "bold" || kind === "italic");
   const atoms: MeasuredAtom[] = [];
+  const closingQuotes = StraightQuotes.closing(runs);
   let renderGroup = 0;
   for (const [runIndex, run] of runs.entries()) {
     const partialRuby =
@@ -97,7 +100,12 @@ export function measureParagraph(
       const text = group.members.map(({ value }) => value).join("");
       const style =
         group.style.weight === 400 && group.style.slant === "normal" ? undefined : group.style;
-      const pieces = measurements.pieces(text, "base", run.presentation, style);
+      const pieces = measurements.pieces(
+        run.presentation === "mixed" ? verticalText(text) : text,
+        "base",
+        run.presentation,
+        style,
+      );
       if (pieces === undefined) return undefined;
       const clusteredSideways =
         run.presentation === "sideways" &&
@@ -127,10 +135,12 @@ export function measureParagraph(
           );
           const characterClass = sentenceEndingMark
             ? "cl-04"
-            : TYPESETTING_PROFILE.classify({
-                value: grapheme.value,
-                presentation: run.presentation,
-              });
+            : closingQuotes.has(grapheme)
+              ? "cl-02"
+              : TYPESETTING_PROFILE.classify({
+                  value: grapheme.value,
+                  presentation: run.presentation,
+                });
           const metrics = TYPESETTING_PROFILE.boxMetrics(
             characterClass,
             sentenceEndingMark && !combineRun ? 1 : measuredAdvanceEm,
