@@ -1,40 +1,42 @@
 import type { NovelCompositionSettings } from "../composition-settings";
 import { LineOffset } from "../line-offset";
+import type { PlacedLine, PlacedParagraph } from "./composed-paragraph";
 
 /**
  * 段に置く行。`null` はオフセットやページの余りで空ける行を表す。
  */
-type LineSlot<Line> = Line | null;
-export type PageSlots<Line> = ReadonlyArray<ReadonlyArray<LineSlot<Line>>>;
+type LineSlot = PlacedLine | null;
+export type PageSlots = ReadonlyArray<readonly LineSlot[]>;
 
-function* documentLines<Line>(
-  content: Iterable<Line>,
+function* documentSlots(
+  paragraphs: readonly PlacedParagraph[],
   offset: LineOffset,
-): Generator<LineSlot<Line>> {
+): Generator<LineSlot> {
   for (let index = 0; index < offset.leading; index += 1) yield null;
-  yield* content;
+  for (const placed of paragraphs)
+    for (let index = 0; index < placed.paragraph.lineCount; index += 1) yield { placed, index };
   for (let index = 0; index < offset.trailing; index += 1) yield null;
 }
 
 /**
- * 行を順に段とページへ割り付ける。行の中身は見ない。
+ * 段落を順に段とページへ割り付ける。使うのは段落の行数だけで、行の中身は見ない。
  */
-export function paginateManuscript<Line>(
-  lines: Iterable<Line>,
+export function paginateManuscript(
+  paragraphs: readonly PlacedParagraph[],
   settings: NovelCompositionSettings,
-): Array<PageSlots<Line>> {
+): PageSlots[] {
   const { linesPerStage, stagesPerPage } = settings.flow;
   const { stage: stageOffset, page: pageOffset } = settings.offsets;
   const usablePerStage = linesPerStage - LineOffset.total(stageOffset);
   const usablePerPage = usablePerStage * stagesPerPage;
-  const pages: Array<PageSlots<Line>> = [];
-  const content = documentLines(lines, settings.offsets.document);
+  const pages: PageSlots[] = [];
+  const content = documentSlots(paragraphs, settings.offsets.document);
   let next = content.next();
 
   while (next.done !== true || pages.length === 0) {
-    const stages: Array<Array<LineSlot<Line>>> = [];
+    const stages: LineSlot[][] = [];
     for (let stageIndex = 0; stageIndex < stagesPerPage; stageIndex += 1) {
-      const slots: Array<LineSlot<Line>> = [];
+      const slots: LineSlot[] = [];
       for (let position = 0; position < linesPerStage; position += 1) {
         const usableIndex = stageIndex * usablePerStage + position - stageOffset.leading;
         const withinStage =

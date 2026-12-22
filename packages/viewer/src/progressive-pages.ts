@@ -8,7 +8,10 @@ import { useEffect, useState } from "react";
 type Pages = NovelComposedManuscript["layout"]["pages"];
 
 /**
- * ページに描く内容。`page` は最新の組版結果とは限らず、見た目が変わらないあいだは前のものを残す。
+ * ページに描く本文。`page` は最新の組版結果とは限らず、見た目が変わらないあいだは前のものを残す。
+ *
+ * ノンブルのように、本文が同じでも変わるものは入れない。入れると古い値が残るので、
+ * ページの並びから別に求めて描く。
  */
 export type PageContent = Readonly<{
   page: NovelPage;

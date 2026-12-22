@@ -3,13 +3,15 @@ import type { ParsedGrapheme } from "../../parser/parsed-grapheme";
 import type { ParsedManuscript } from "../../parser/parsed-manuscript";
 import { ManuscriptRange } from "../../range/manuscript-range";
 import type { RangeOffset } from "../../range/manuscript-range";
+import { LineSettings } from "./line-settings";
 
 /**
- * 原稿から切り出した 1 段落。`key` は、段落の中での位置に直した文字と注釈をすべて表す。
+ * 原稿から切り出した 1 段落。`key` は、行の設定と、段落の中での位置に直した文字と注釈をすべて表す。
  * 同じ `key` の段落は、原稿のどこにあっても同じ行に組める。
  */
 export type ParagraphSource = Readonly<{
   key: string;
+  lineSettings: LineSettings;
   origin: RangeOffset;
   graphemes: readonly ParsedGrapheme[];
   annotations: readonly ManuscriptAnnotation[];
@@ -120,7 +122,11 @@ function keyOf(
 }
 
 export const ParagraphSource = {
-  collect: ({ graphemes, annotations }: ParsedManuscript): ParagraphSource[] => {
+  collect: (
+    { graphemes, annotations }: ParsedManuscript,
+    lineSettings: LineSettings,
+  ): ParagraphSource[] => {
+    const settingsKey = LineSettings.keyOf(lineSettings);
     const paragraphs = paragraphBounds(graphemes);
     const covering = annotationsByParagraph(annotations, paragraphs);
     return paragraphs.map(({ start, end }, index) => {
@@ -135,7 +141,13 @@ export const ParagraphSource = {
               graphemes: first.range.graphemes.start,
             };
       const own = covering.get(index) ?? [];
-      return { key: keyOf(members, own, origin), origin, graphemes: members, annotations: own };
+      return {
+        key: `${settingsKey}\n${keyOf(members, own, origin)}`,
+        lineSettings,
+        origin,
+        graphemes: members,
+        annotations: own,
+      };
     });
   },
 

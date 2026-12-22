@@ -6,6 +6,8 @@ import { parseManuscript } from "../parser/parse-manuscript";
 import { ManuscriptRange } from "../range/manuscript-range";
 import { composeManuscript } from "./compose-manuscript";
 import { NovelCompositionSettings } from "./composition-settings";
+import { LineSettings } from "./internal/line-settings";
+import { ParagraphSource } from "./internal/paragraph-source";
 import { createManuscriptReceiver, createManuscriptSender } from "./manuscript-transfer";
 import { createNovelComposer } from "./novel-composer";
 import type { NovelComposedManuscript } from "./novel-composer";
@@ -95,6 +97,30 @@ describe("incremental composition", () => {
     const incremental = compose(source, a6);
 
     expect(incremental).toEqual(composerOf()(source, a6));
+  });
+
+  test("composes alternating manuscripts like fresh composers", ({ compose }) => {
+    const first = PARAGRAPHS.join("\n");
+    const second = PARAGRAPHS.toReversed().join("\n");
+
+    const alternated = [first, second, first].map((source) => compose(source));
+
+    expect(alternated).toEqual([first, second, first].map((source) => composerOf()(source)));
+  });
+
+  test("identifies a paragraph by its line settings as well as its content", () => {
+    const parsed = parseManuscript(PARAGRAPHS[0] ?? "", { parser: kakuyomuParser });
+    expect.assert(parsed.ok);
+    const line = LineSettings.of(SETTINGS);
+    const keyWith = (settings: LineSettings) =>
+      ParagraphSource.collect(parsed.value, settings).map(({ key }) => key);
+
+    const body = keyWith(line);
+
+    expect(keyWith({ ...line })).toEqual(body);
+    expect(keyWith({ ...line, fontSizeQ: line.fontSizeQ + 1 })).not.toEqual(body);
+    expect(keyWith({ ...line, lineLengthEm: line.lineLengthEm - 1 })).not.toEqual(body);
+    expect(keyWith({ ...line, additionalSentenceEndingMarks: "♪" })).not.toEqual(body);
   });
 
   test("keeps an annotation that spans paragraphs", () => {

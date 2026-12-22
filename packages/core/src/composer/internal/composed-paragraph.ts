@@ -15,6 +15,11 @@ export type ComposedParagraph = Readonly<{ lineCount: number; lines: readonly No
  */
 export type PlacedParagraph = Readonly<{ paragraph: ComposedParagraph; origin: RangeOffset }>;
 
+/**
+ * 置いた段落の `index` 番目の行。
+ */
+export type PlacedLine = Readonly<{ placed: PlacedParagraph; index: number }>;
+
 function placeSource(placement: SourcePlacement, origin: RangeOffset): SourcePlacement {
   return placement.kind === "exact"
     ? { ...placement, range: ManuscriptRange.shift(placement.range, origin) }

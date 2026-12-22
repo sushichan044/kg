@@ -11,6 +11,7 @@ import type { AssembledLayout } from "./internal/assemble-layout";
 import { composeParagraph } from "./internal/compose-paragraph";
 import { PlacedParagraph } from "./internal/composed-paragraph";
 import type { ComposedParagraph } from "./internal/composed-paragraph";
+import { LineSettings } from "./internal/line-settings";
 import { measureParagraph } from "./internal/measure-paragraph";
 import { MeasurementSession } from "./internal/measurement-session";
 import { NovelSourceContract } from "./internal/novel-source-contract";
@@ -26,45 +27,51 @@ const COMPOSER_ID = NamespacedId.of("kg/novel");
 export type NovelComposedManuscript = ComposedManuscript<NovelCompositionSettings, NovelLayout>;
 
 type Composition = Readonly<{
-  settings: NovelCompositionSettings;
-  measurements: MeasurementSession;
+  measurements: ReadonlyMap<string, MeasurementSession>;
   paragraphs: ReadonlyMap<string, ComposedParagraph>;
   assembled: AssembledLayout;
 }>;
 
 /**
- * 段落の改行と配置を決める設定。ページ割りだけを変える設定は含まない。
+ * 書体と文字サイズごとの測定結果。直前の組版で使ったものだけを引き継ぐ。
  */
-function sameLineSettings(
-  left: NovelCompositionSettings,
-  right: NovelCompositionSettings,
-): boolean {
-  return (
-    left.flow.lineLengthEm === right.flow.lineLengthEm &&
-    left.appearance.fontPreset === right.appearance.fontPreset &&
-    left.appearance.fontSizeQ === right.appearance.fontSizeQ &&
-    (left.additionalSentenceEndingMarks ?? "") === (right.additionalSentenceEndingMarks ?? "")
-  );
+function measurementsFor(
+  provider: RunMeasurer,
+  previous: ReadonlyMap<string, MeasurementSession> | undefined,
+) {
+  const used = new Map<string, MeasurementSession>();
+  return {
+    used,
+    of: ({ fontPreset, fontSizeQ }: LineSettings): MeasurementSession => {
+      const key = `${fontPreset}:${fontSizeQ}`;
+      const session =
+        used.get(key) ??
+        previous?.get(key) ??
+        MeasurementSession.create(provider, { fontPreset, fontSizeQ });
+      used.set(key, session);
+      return session;
+    },
+  };
 }
 
 function composeIsolated(
   source: ParagraphSource,
   displayText: string,
   measurements: MeasurementSession,
-  settings: NovelCompositionSettings,
 ): ManuscriptResult<ComposedParagraph, Rejection> {
+  const { lineLengthEm, additionalSentenceEndingMarks } = source.lineSettings;
   const isolated = ParagraphSource.isolate(source, displayText);
   const measured = measureParagraph(
     isolated.graphemes,
     isolated.annotations,
     measurements,
-    settings.additionalSentenceEndingMarks ?? "",
+    additionalSentenceEndingMarks,
   );
   if (measured === undefined)
     return ManuscriptResult.fail({
       reason: "run measurer returned invalid metrics or cluster mappings",
     });
-  const lines = composeParagraph(measured, isolated.annotations, settings.flow.lineLengthEm);
+  const lines = composeParagraph(measured, isolated.annotations, lineLengthEm);
   if (!lines.ok) return lines;
   const contained = isolated.annotations.filter(({ range }) =>
     withinParagraph(range, isolated.graphemes.length),
@@ -112,19 +119,19 @@ function createCompose(provider: RunMeasurer) {
     manuscript: ParsedManuscript,
     settings: NovelCompositionSettings,
   ): ManuscriptResult<NovelLayout, Rejection> => {
-    const reusable =
-      previous !== undefined && sameLineSettings(previous.settings, settings)
-        ? previous
-        : undefined;
-    const measurements = reusable?.measurements ?? MeasurementSession.create(provider, settings);
-    const sources = ParagraphSource.collect(manuscript);
+    const measurements = measurementsFor(provider, previous?.measurements);
+    const sources = ParagraphSource.collect(manuscript, LineSettings.of(settings));
     const paragraphs = new Map<string, ComposedParagraph>();
     const placed: PlacedParagraph[] = [];
     let characters = 0;
     for (const source of sources) {
-      let paragraph = paragraphs.get(source.key) ?? reusable?.paragraphs.get(source.key);
+      let paragraph = paragraphs.get(source.key) ?? previous?.paragraphs.get(source.key);
       if (paragraph === undefined) {
-        const composed = composeIsolated(source, manuscript.displayText, measurements, settings);
+        const composed = composeIsolated(
+          source,
+          manuscript.displayText,
+          measurements.of(source.lineSettings),
+        );
         if (!composed.ok) return composed;
         paragraph = composed.value;
       }
@@ -139,12 +146,19 @@ function createCompose(provider: RunMeasurer) {
     )
       return ManuscriptResult.fail(SOURCE_LOST);
 
-    const assembled = assembleLayout(placed, characters, settings, reusable?.assembled);
-    previous = { settings, measurements, paragraphs, assembled };
+    const assembled = assembleLayout(placed, characters, settings, previous?.assembled);
+    previous = { measurements: measurements.used, paragraphs, assembled };
     return ManuscriptResult.succeed(assembled.layout);
   };
 }
 
+/**
+ * 小説の組版をするコンポーザー。
+ *
+ * 編集のたびに変わった段落だけを組み直せるよう、直前に組んだ原稿を 1 つだけ覚える。複数の原稿を
+ * 繰り返し組むときは、原稿ごとに 1 つずつ作る。1 つを使い回しても結果は同じだが、互いの記録を
+ * 消し合うので毎回すべての段落を組み直す。
+ */
 export function createNovelComposer(
   options: Readonly<{ measurer: RunMeasurer }>,
 ): ManuscriptComposer<NovelCompositionSettings, NovelLayout> {

@@ -112,6 +112,10 @@ function decodeParagraph({ lineCount, lines }: EncodedParagraph): ComposedParagr
   };
 }
 
+/**
+ * 直前に送った原稿を 1 つだけ覚える。`createManuscriptReceiver` と対にして、原稿ごとに 1 組ずつ作る。
+ * 複数の原稿で共有しても正しく渡るが、毎回すべての段落を送る。
+ */
 export function createManuscriptSender(): ManuscriptSender {
   let sent: Readonly<{ id: number; indexes: ReadonlyMap<ComposedParagraph, number> }> | null = null;
   let nextId = 0;
@@ -163,6 +167,9 @@ export function createManuscriptSender(): ManuscriptSender {
   };
 }
 
+/**
+ * 最後に受け取った原稿を 1 つだけ覚える。対になる `createManuscriptSender` からのメッセージだけを渡す。
+ */
 export function createManuscriptReceiver(): ManuscriptReceiver {
   let received: Readonly<{
     id: number;

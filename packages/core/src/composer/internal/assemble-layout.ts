@@ -9,9 +9,7 @@ import { PlacedParagraph } from "./composed-paragraph";
 import { paginateManuscript } from "./paginate-manuscript";
 import type { PageSlots } from "./paginate-manuscript";
 
-type PlacedLine = Readonly<{ placed: PlacedParagraph; index: number }>;
-
-type AssembledPage = Readonly<{ slots: PageSlots<PlacedLine>; page: NovelPage }>;
+type AssembledPage = Readonly<{ slots: PageSlots; page: NovelPage }>;
 
 /**
  * 段落を並べた組版結果。次に組むとき、同じ位置に同じ行が並ぶページを使い回すために残す。
@@ -21,11 +19,6 @@ export type AssembledLayout = Readonly<{
   pages: readonly AssembledPage[];
   layout: NovelLayout;
 }>;
-
-function* placedLines(paragraphs: readonly PlacedParagraph[]): Generator<PlacedLine> {
-  for (const placed of paragraphs)
-    for (let index = 0; index < placed.paragraph.lineCount; index += 1) yield { placed, index };
-}
 
 function samePlacement(left: PlacedParagraph, right: PlacedParagraph): boolean {
   return (
@@ -37,7 +30,7 @@ function samePlacement(left: PlacedParagraph, right: PlacedParagraph): boolean {
   );
 }
 
-function sameSlots(left: PageSlots<PlacedLine>, right: PageSlots<PlacedLine>): boolean {
+function sameSlots(left: PageSlots, right: PageSlots): boolean {
   return (
     left.length === right.length &&
     left.every((stage, stageIndex) => {
@@ -62,7 +55,7 @@ function sameSlots(left: PageSlots<PlacedLine>, right: PageSlots<PlacedLine>): b
  * 10 万字の原稿では字ごとの位置だけで数十万個のオブジェクトになるが、編集のたびに読まれるのは
  * 表示中の数ページだけである。普通のプロパティとして列挙も複製もできる。
  */
-function pageOf(slots: PageSlots<PlacedLine>): NovelPage {
+function pageOf(slots: PageSlots): NovelPage {
   let range: ManuscriptRange | null | undefined;
   let stages: readonly NovelStage[] | undefined;
   return {
@@ -106,14 +99,12 @@ export function assembleLayout(
   settings: NovelCompositionSettings,
   previous?: AssembledLayout,
 ): AssembledLayout {
-  const pages = paginateManuscript(placedLines(paragraphs), settings).map(
-    (slots, index): AssembledPage => {
-      const reusable = previous?.pages[index];
-      return reusable !== undefined && sameSlots(reusable.slots, slots)
-        ? reusable
-        : { slots, page: pageOf(slots) };
-    },
-  );
+  const pages = paginateManuscript(paragraphs, settings).map((slots, index): AssembledPage => {
+    const reusable = previous?.pages[index];
+    return reusable !== undefined && sameSlots(reusable.slots, slots)
+      ? reusable
+      : { slots, page: pageOf(slots) };
+  });
   const assembled: AssembledLayout = {
     paragraphs,
     pages,
