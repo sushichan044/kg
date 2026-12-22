@@ -62,6 +62,13 @@ contains several segments. Shared group and jukugo interiors exclude ordinary
 pair spacing and line expansion independently of their break permission.
 Fittable groups stay whole; oversized groups retain the kg continuation policy.
 
+Classification follows the character lists in appendix A. Single-character unit
+marks such as `℃` and `㎝` are cl-13 there, so they bind to the preceding number
+and cannot start a line; cl-25 is reserved for units spelled with several Latin
+letters, which kg does not recognize yet. `～` (U+FF5E) is not listed but is
+treated as `〜`, and a Latin-script character that stands upright by itself, such
+as `Ⅳ`, takes cl-19 like an upright run.
+
 Boundary preparation distinguishes identical cl-08 characters from unlike marks.
 The upper/lower kana-repeat pairs `〳〵` and `〴〵` also bind. Supported dash
 variants `―`, `—`, and `─` remain distinct source characters: identical
@@ -141,6 +148,7 @@ concept outside the current body-text design.
 | [3.3.8][ruby-overhang], [B.2][spacing-notes]                  | Resolve permitted overhang from neighboring context and keep reading runs distinguishable | Partial: candidate-local overhang, adjusted half/quarter-space limits, authored ideographic spaces, and independent-reading clearance           | Boundary annotation constraints and candidate placement / kana versus kanji neighbors |
 | [3.3.9][emphasis]                                             | Position emphasis marks against their associated base text                                | Implemented for the logical profile: centered half-em marks, punctuation exclusions, and annotation clearance                                   | Positioned annotation / combining marks, combined units, ruby coexistence             |
 | [3.5.1–3.5.2][paragraphs]                                     | Keep paragraph-start indentation and continuation indentation explicit                    | Partial: source spaces and bracket scheme; every source newline starts a composition paragraph, with no semantic indent contract                | Paragraph context / authored indentation and continuation line                        |
+| [3.5.3][widow]                                                | Avoid a last line that holds a single character                                           | Policy: outranks a lightly shrunk line, but never adds a stretched, hanging, or tightly shrunk line; page-level cases excluded                  | Paragraph evaluation / one character plus closing punctuation                         |
 | [3.8.3][reduction], [D.1–D.2][reduction-table]                | Separate admissible reductions from the order selected by the book style                  | Partial + policy: explicit units with independent stages and costs; kg spends invisible line-end space before word spaces                       | Adjustment unit and policy / a line with both opportunities                           |
 | [3.8.4][expansion], [E.1–E.2][expansion-table]                | Distinguish bounded stages from the final expansion opportunities                         | Partial: finite stages and final-stage pair set for current classes                                                                             | Adjustment unit and policy / bounded word space and evenly distributed remainder      |
 | [3.9][classes], [A.1–A.30][class-list]                        | Derive contextual classes without erasing original character identity                     | Partial: lexical metrics plus cl-22/cl-23 boundary and overhang context; deferred semantic classes excluded                                     | Classification and association / cl-22 and cl-23 at ruby boundaries                   |
@@ -708,6 +716,7 @@ implemented behavior.
 [jukugo-ruby]: https://www.w3.org/TR/2020/NOTE-jlreq-20200811/#positioning_of_jukugoruby_with_respect_to_base_characters
 [ruby-overhang]: https://www.w3.org/TR/2020/NOTE-jlreq-20200811/#adjustments_of_ruby_with_length_longer_than_that_of_the_base_characters
 [emphasis]: https://www.w3.org/TR/2020/NOTE-jlreq-20200811/#composition_of_emphasis_dots
+[widow]: https://www.w3.org/TR/2020/NOTE-jlreq-20200811/#widow_adjustment_of_paragraphs
 [paragraphs]: https://www.w3.org/TR/2020/NOTE-jlreq-20200811/#paragraph_adjustment_rules
 [warichu]: https://www.w3.org/TR/2020/NOTE-jlreq-20200811/#inline_cutting_note
 [tabs]: https://www.w3.org/TR/2020/NOTE-jlreq-20200811/#tab_setting

@@ -733,6 +733,61 @@ describe("composeManuscript", () => {
     expect(contentLines(result.value).map(lineText)).toEqual(["「あいうえおかきく", "け。」"]);
   });
 
+  test.each(["〜", "～", "゠", "℃", "㎝", "㌔", "%", "!"])(
+    "never starts a turned-over line with %s",
+    (mark) => {
+      const source = `${"あ".repeat(10)}${mark}${"い".repeat(5)}`;
+
+      const result = composeManuscript(parsed(source), {
+        composer: novelComposer,
+        settings: settings(),
+      });
+
+      expect.assert(result.ok);
+      const lines = contentLines(result.value).map(lineText);
+      expect(lines.join("")).toBe(source);
+      expect(lines.length).toBeGreaterThan(1);
+      expect(lines.filter((line) => line.startsWith(mark))).toEqual([]);
+    },
+  );
+
+  test("sets a roman numeral that stands upright solid against its neighbours", () => {
+    const result = composeManuscript(parsed("第Ⅳ章"), {
+      composer: novelComposer,
+      settings: settings(),
+    });
+
+    expect.assert(result.ok);
+    const line = contentLines(result.value)[0];
+    expect.assert(line !== undefined);
+    expect(lineGlyphs(line).map(({ layoutSpan }) => layoutSpan.offsetEm)).toEqual([0, 1, 2]);
+  });
+
+  test("carries a second character to the last line when the line above is already open", () => {
+    // 始め括弧は行末に置けないので、1行目は「（」の手前で分割しても空ける処理が要る。
+    const source = `${"あ".repeat(18)}い（う）`;
+
+    const result = composeManuscript(parsed(source), {
+      composer: novelComposer,
+      settings: settings({ lineLengthEm: 20 }),
+    });
+
+    expect.assert(result.ok);
+    expect(contentLines(result.value).map(lineText)).toEqual(["あ".repeat(18), "い（う）"]);
+  });
+
+  test("keeps a solid line when only opening it up would fill the last line", () => {
+    const source = "あいうえおかきくけこさ。";
+
+    const result = composeManuscript(parsed(source), {
+      composer: novelComposer,
+      settings: settings(),
+    });
+
+    expect.assert(result.ok);
+    expect(contentLines(result.value).map(lineText)).toEqual(["あいうえおかきくけこ", "さ。"]);
+  });
+
   test("does not treat question marks as hanging punctuation", () => {
     const result = composeManuscript(parsed("「あいうえおかきくけ？」"), {
       composer: novelComposer,

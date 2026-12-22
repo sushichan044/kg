@@ -20,6 +20,36 @@ export type CandidateMetrics = Readonly<{
   extraSpacings: ReadonlyArray<Readonly<{ boundary: number; widthEm: number }>>;
 }>;
 
+/**
+ * 隣の字に付くだけで、最終行の字数には数えない約物のクラス。
+ */
+const UNCOUNTED_MARKS: ReadonlySet<JapaneseCharacterClass> = new Set([
+  "cl-01",
+  "cl-02",
+  "cl-04",
+  "cl-06",
+  "cl-07",
+]);
+
+/**
+ * JLReq 3.5.3 が避けるとする、段落の最終行が1字だけになる場合。
+ */
+function isIsolatedEnding(
+  characters: readonly JapaneseParagraphCharacter[],
+  start: number,
+  contentStart: number,
+): boolean {
+  if (start === 0) return false;
+  let count = 0;
+  for (let index = contentStart; index < characters.length; index += 1) {
+    const character = characters[index];
+    if (character === undefined || character.sourceGap) continue;
+    if (!UNCOUNTED_MARKS.has(character.characterClass)) count += 1;
+    if (count > 1) return false;
+  }
+  return true;
+}
+
 export const JapaneseParagraph = {
   prefixAdvances: (advancesEm: readonly number[]): number[] => {
     const prefix = [0];
@@ -122,7 +152,8 @@ export const JapaneseParagraph = {
             (sum, box) => sum + box.advanceEm - (characters[box.index]?.boxAdvanceEm ?? 0),
             0,
           ) ?? 0;
-        const line = CandidateLine.resolve(
+        const terminal = nextVisible[end] === characters.length;
+        const resolved = CandidateLine.resolve(
           {
             start,
             contentStart,
@@ -132,7 +163,7 @@ export const JapaneseParagraph = {
               (_, index) => start + index,
             ),
             boxesSizeEm: (prefixEm[end] ?? 0) - (prefixEm[contentStart] ?? 0) + extraBoxesEm,
-            terminal: nextVisible[end] === characters.length,
+            terminal,
             lastVisible,
             lastAdvance:
               lastVisible === undefined
@@ -147,6 +178,10 @@ export const JapaneseParagraph = {
           },
           lineLengthEm,
         );
+        const line =
+          terminal && isIsolatedEnding(characters, start, contentStart)
+            ? { ...resolved, isolatedEnding: true }
+            : resolved;
         return metrics === undefined ? line : { ...line, boxAdjustments: metrics.boxAdjustments };
       },
     };
