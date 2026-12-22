@@ -42,6 +42,8 @@ const WEIGHTS = {
   severity: { shrunk: 3, stretched: 16 },
   // JLReq 3.5.3。避けるために、自然に収まっていた行を空けたり、アキを詰め切ったりするほどではない。
   isolatedEnding: 1.75,
+  // 単語を分けると読みにくいので、行のアキが目に付くほど空くときだけ分ける。
+  hyphenated: 5,
   // 詰まった行と空いた行が隣り合うと、どちらの行の調整も目に付く。
   densityChange: 2,
 } as const;
@@ -99,6 +101,7 @@ function scoreFor(
       demerits:
         adjustmentDemerits(line) +
         (line.isolatedEnding === true ? WEIGHTS.isolatedEnding : 0) +
+        (line.hyphenAdvanceEm === undefined ? 0 : WEIGHTS.hyphenated) +
         (Math.abs(previousDensity - density) > 1 ? WEIGHTS.densityChange : 0),
     },
     density,

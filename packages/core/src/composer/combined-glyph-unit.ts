@@ -11,7 +11,12 @@ const combinedEntries = {
 
 const CombinedGlyphUnitSchema = v.pipe(
   v.variant("presentation", [
-    readonlyObject({ ...combinedEntries, presentation: v.literal("sideways") }),
+    readonlyObject({
+      ...combinedEntries,
+      presentation: v.literal("sideways"),
+      // 原稿の字（`value`）の代わりに描く字。行末で分けた英単語は、ハイフンを補って描く
+      drawnText: v.optional(v.pipe(v.string(), v.nonEmpty())),
+    }),
     readonlyObject({
       ...combinedEntries,
       presentation: v.literal("tate-chu-yoko"),

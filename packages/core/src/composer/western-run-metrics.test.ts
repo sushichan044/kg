@@ -102,7 +102,8 @@ describe("Western run metrics", () => {
     expect(unit.sources.map(({ layoutSpan }) => layoutSpan.offsetEm)).toEqual([
       0, 0.7, 1.2, 1.5, 2.1,
     ]);
-    expect(requests).toEqual(["water"]);
+    // 行末で分けるときに補うハイフンも測る
+    expect(requests).toEqual(["water", "-"]);
   });
 
   test("uses measured run width before choosing a paragraph break", () => {
@@ -122,10 +123,10 @@ describe("Western run metrics", () => {
       ),
     ).toBe(false);
     expect(
-      present(wide[1]).items.some(
-        (item) => item.kind === "combined-glyph" && item.value === "water",
-      ),
-    ).toBe(true);
+      wide
+        .flatMap(({ items }) => items)
+        .flatMap((item) => (item.kind === "combined-glyph" ? [item.value] : [])),
+    ).toEqual(["wa", "ter"]);
   });
 
   test("retains separate glyphs where a partial style would change the combined run", () => {

@@ -14,8 +14,11 @@ import type { ReadyTypography } from "./typography";
 
 import "./styles.css";
 
-test("draws vertical quotes over the authored characters", async () => {
-  const parsed = parseManuscript("漢“彼”漢");
+test.for([
+  { text: "漢“彼”漢", drawn: ["〝", "〟"], authored: ["“", "”"] },
+  { text: `${"漢".repeat(21)}international漢漢`, drawn: ["a-"], authored: ["a"] },
+])("draws $drawn over the authored characters", async ({ text, drawn, authored }) => {
+  const parsed = parseManuscript(text);
   expect.assert(parsed.ok);
   const composed = composeManuscript(parsed.value, {
     composer: novelComposer,
@@ -36,13 +39,12 @@ test("draws vertical quotes over the authored characters", async () => {
 
   const screen = await render(<NovelViewer composed={composed.value} typography={typography} />);
 
-  const drawn = [...screen.container.querySelectorAll<HTMLElement>(".kgv-glyph[data-text]")];
-  expect(drawn.map((glyph) => getComputedStyle(glyph, "::before").content)).toEqual([
-    '"〝"',
-    '"〟"',
-  ]);
-  expect(drawn.map(({ textContent }) => textContent)).toEqual(["“", "”"]);
-  for (const glyph of drawn) {
+  const glyphs = [...screen.container.querySelectorAll<HTMLElement>(".kgv-glyph[data-text]")];
+  expect(glyphs.map((glyph) => getComputedStyle(glyph, "::before").content)).toEqual(
+    drawn.map((value) => `"${value}"`),
+  );
+  expect(glyphs.map(({ textContent }) => textContent)).toEqual(authored);
+  for (const glyph of glyphs) {
     const source = glyph.querySelector(".kgv-glyph-source");
     expect.assert(source !== null);
     expect(getComputedStyle(source).color).toBe("rgba(0, 0, 0, 0)");

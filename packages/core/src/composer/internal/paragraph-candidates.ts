@@ -128,6 +128,7 @@ export function paragraphCandidates(
     return BoundaryRule.resolve(leftBase.effectiveClass, rightBase.effectiveClass, profile, {
       bindingSequence: bindsAsSequence(leftIndex, rightIndex),
       oversized: rightIndex === leftIndex + 1 && oversizedInteriors.has(rightIndex),
+      hyphenation: rightIndex === leftIndex + 1 && measured.hyphenAdvances.has(rightIndex),
       runInterior: left.runIndex === right.runIndex,
       rubyInterior: rubyInteriors.has(rightIndex),
       rubySpacingInterior,
@@ -156,6 +157,7 @@ export function paragraphCandidates(
     boundaries,
     profile,
     lineLengthEm,
+    measured.hyphenAdvances,
   );
   // ルビが親文字を広げうる幅の上限。読みの長さと、隣の読みとの間に空ける幅を超えることはない。
   const readingEm = characters.map(() => 0);

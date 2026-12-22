@@ -25,5 +25,9 @@ export type ParagraphLinePlan = Readonly<{
   inlineSizeEm: number;
   break: LineBreakResult;
   hangingIndex: number | null;
+  /**
+   * 英単語の途中で終わる行の、行末に補うハイフンの送り幅。
+   */
+  hyphenAdvanceEm?: number;
   boxAdjustments?: readonly BoxAdjustment[];
 }>;
