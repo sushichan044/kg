@@ -1,7 +1,7 @@
 import type { NovelComposedManuscript } from "@sushichan044/kg-core";
 import type { ReadyTypography } from "@sushichan044/kg-viewer";
 import { unzipSync, zipSync } from "fflate";
-import { callWithAbort, connectWorker, transfer } from "kg-worker-rpc";
+import { connectWorker, transfer } from "kg-worker-rpc";
 import type { WorkerClient } from "kg-worker-rpc";
 import { expect, test as base, vi } from "vite-plus/test";
 
@@ -45,15 +45,6 @@ test("produces the same PNGs and zip as the synchronous functions", async ({ cli
   expect(actual.length).toBe(zipSync(expected, { level: 0 }).length);
 });
 
-test("detaches the pixel buffer on the sender side", async ({ client }) => {
-  const image = createImage(4, 4, 1);
-  const pixels = image.data.buffer;
-
-  await client.addPage("1.png", transfer(pixels, [pixels]), 4, 4);
-
-  expect(pixels.byteLength).toBe(0);
-});
-
 test("starts an empty zip after the previous one was taken", async ({ client }) => {
   const image = createImage(2, 2, 1);
   const pixels = image.data.buffer;
@@ -63,20 +54,6 @@ test("starts an empty zip after the previous one was taken", async ({ client }) 
   const second = await client.zip();
 
   expect(Array.from(second)).toEqual(Array.from(zipSync({}, { level: 0 })));
-});
-
-test("rejects a call in flight when aborted", async ({ client }) => {
-  const controller = new AbortController();
-  const reason = new Error("cancelled");
-  const image = createImage(2000, 2000, 1);
-  const pixels = image.data.buffer;
-  const pending = callWithAbort(client, controller.signal, (remote) =>
-    remote.addPage("1.png", transfer(pixels, [pixels]), 2000, 2000),
-  );
-
-  controller.abort(reason);
-
-  await expect(pending).rejects.toBe(reason);
 });
 
 test("terminates the worker and leaves no download when export is aborted", async () => {

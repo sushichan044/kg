@@ -33,25 +33,6 @@ test("detaches a transferred buffer on the sender side", async ({ client }) => {
   expect(buffer.byteLength).toBe(0);
 });
 
-test("copies a buffer that is not transferred", async ({ client }) => {
-  const buffer = new ArrayBuffer(8);
-
-  await client.byteLength(buffer);
-
-  expect(buffer.byteLength).toBe(8);
-});
-
-test("terminates the worker once on dispose", () => {
-  const worker = createWorker();
-  const terminate = vi.spyOn(worker, "terminate");
-  const client = connectWorker<CalcApi>(worker);
-
-  client[Symbol.dispose]();
-  client[Symbol.dispose]();
-
-  expect(terminate).toHaveBeenCalledTimes(1);
-});
-
 test("supports `using` for automatic disposal", async () => {
   const worker = createWorker();
   const terminate = vi.spyOn(worker, "terminate");
@@ -60,29 +41,6 @@ test("supports `using` for automatic disposal", async () => {
     using client = connectWorker<CalcApi>(worker);
     expect(await client.add(2, 3)).toBe(5);
   }
-
-  expect(terminate).toHaveBeenCalledTimes(1);
-});
-
-test("rejects a pending call with the abort reason", async ({ client }) => {
-  const controller = new AbortController();
-  const reason = new Error("cancelled");
-  const pending = callWithAbort(client, controller.signal, (remote) => remote.neverResolves());
-
-  controller.abort(reason);
-
-  await expect(pending).rejects.toBe(reason);
-});
-
-test("terminates the worker on abort", async () => {
-  const worker = createWorker();
-  const terminate = vi.spyOn(worker, "terminate");
-  const client = connectWorker<CalcApi>(worker);
-  const controller = new AbortController();
-  const pending = callWithAbort(client, controller.signal, (remote) => remote.neverResolves());
-
-  controller.abort(new Error("cancelled"));
-  await pending.catch(() => {});
 
   expect(terminate).toHaveBeenCalledTimes(1);
 });

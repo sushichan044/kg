@@ -56,6 +56,15 @@ export const viewerTestProjects = [
       },
     },
   }),
+  // 配布するファイルを利用者の Vite で動かす。Node から起動したブラウザーで開くので、
+  // ブラウザーの入った環境で動かすよう `-browser` を付ける。
+  defineProject({
+    root: import.meta.dirname,
+    test: {
+      name: "viewer-consumer-browser",
+      include: ["consumer/**/*.test.ts"],
+    },
+  }),
 ];
 
 export default defineConfig({
@@ -107,7 +116,7 @@ export default defineConfig({
       },
       test: {
         command: "vp test",
-        dependsOn: [{ task: "build", from: "dependencies" }],
+        dependsOn: ["build"],
       },
     },
   },

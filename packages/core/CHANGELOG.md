@@ -1,5 +1,30 @@
 # Changelog
 
+## [0.15.0](https://github.com/sushichan044/kg/compare/kg-core-v0.14.0...kg-core-v0.15.0) (2026-12-22)
+
+
+### Features
+
+* **core:** hyphenate English words at line ends ([06025d6](https://github.com/sushichan044/kg/commit/06025d67f4d1d0c853ec5ae5a82a50cc33a3e68e))
+* **core:** keep symbols with half-width numbers and names ([91c3a18](https://github.com/sushichan044/kg/commit/91c3a180afd70a6fb231b50a618234b36f2062a4))
+* **core:** set a half-width number with separators as one unit ([937893e](https://github.com/sushichan044/kg/commit/937893eac8975da6ed1007061797c182a915a5b1))
+* **core:** set numeral punctuation solid and break oversized units ([edfccec](https://github.com/sushichan044/kg/commit/edfccec0edd1d88786876f888bd50c2686531f28))
+* **core:** set quotes and full-width numbers for vertical text ([52b14a3](https://github.com/sushichan044/kg/commit/52b14a32224944fc21fe238b6c1bfc122e577306))
+* **typesetting:** avoid leaving one character on the last line of a paragraph ([017cbb0](https://github.com/sushichan044/kg/commit/017cbb04587e854be1e1497d20c6a94853e9f592))
+* **typesetting:** choose line breaks by the total strain across a paragraph ([2b999a3](https://github.com/sushichan044/kg/commit/2b999a3d0c2845b5b8df9eb8707fb38cbf509a0e))
+
+
+### Bug Fixes
+
+* **typesetting:** align character classes with JLReq appendix A ([d53b79c](https://github.com/sushichan044/kg/commit/d53b79c8d5cfcbf90d5f64b6e25462ebb6567e6d))
+* **viewer:** 全角の「！？」の縦中横を半角の字形で描く ([c93aaba](https://github.com/sushichan044/kg/commit/c93aabae82f2c0f6e2be158a98362e123567ba63))
+
+
+### Performance Improvements
+
+* **core:** recompose only the paragraphs that changed ([6862746](https://github.com/sushichan044/kg/commit/6862746f218042a58f1e53e2136bd2ce298c43bb))
+* **core:** release line candidates once their line start is done ([71459ce](https://github.com/sushichan044/kg/commit/71459ce5c6bd30f6a173630c14052f3c01fce51d))
+
 ## [0.14.0](https://github.com/sushichan044/kg/compare/kg-core-v0.13.0...kg-core-v0.14.0) (2026-11-17)
 
 
