@@ -125,6 +125,74 @@ func TestWatcher_KeepsRescanningAfterRootIsRemoved(t *testing.T) {
 	}, 3*time.Second, 20*time.Millisecond)
 }
 
+func TestWatcher_WatchesRecreatedDirectory(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name   string
+		remove func(t *testing.T, dir string)
+	}{
+		{
+			name: "removed",
+			remove: func(t *testing.T, dir string) {
+				t.Helper()
+				require.NoError(t, os.RemoveAll(dir))
+			},
+		},
+		{
+			name: "renamed",
+			remove: func(t *testing.T, dir string) {
+				t.Helper()
+				require.NoError(t, os.Rename(dir, filepath.Join(t.TempDir(), "moved")))
+			},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			base := t.TempDir()
+			parent := filepath.Join(base, "part")
+			nested := filepath.Join(parent, "chapter")
+			require.NoError(t, os.MkdirAll(nested, 0o755))
+			writeFile(t, filepath.Join(nested, "a.txt"), "x")
+			srv := newRunningServer(t, base, base)
+
+			tt.remove(t, parent)
+			// Recreate the directories before the delayed rescan runs.
+			time.Sleep(50 * time.Millisecond)
+			require.NoError(t, os.MkdirAll(nested, 0o755))
+			writeFile(t, filepath.Join(nested, "b.txt"), "x")
+			require.EventuallyWithT(t, func(c *assert.CollectT) {
+				assert.Equal(c, []string{"part/chapter/b.txt"}, relPaths(srv.Files()))
+			}, 3*time.Second, 20*time.Millisecond)
+
+			writeFile(t, filepath.Join(nested, "c.txt"), "x")
+
+			assert.EventuallyWithT(t, func(c *assert.CollectT) {
+				assert.Equal(c, []string{"part/chapter/b.txt", "part/chapter/c.txt"}, relPaths(srv.Files()))
+			}, 3*time.Second, 20*time.Millisecond)
+		})
+	}
+}
+
+func TestWatcher_RescansDuringContinuousEvents(t *testing.T) {
+	t.Parallel()
+
+	dir := t.TempDir()
+	srv := newRunningServer(t, dir, dir)
+	writeFile(t, filepath.Join(dir, "a.txt"), "x")
+	tmp := filepath.Join(dir, "busy.tmp")
+
+	assert.EventuallyWithT(t, func(c *assert.CollectT) {
+		// Each check makes new events well within the quiet period.
+		assert.NoError(c, os.WriteFile(tmp, nil, 0o600))
+		assert.NoError(c, os.Remove(tmp))
+		assert.Equal(c, []string{"a.txt"}, relPaths(srv.Files()))
+	}, 3*time.Second, 20*time.Millisecond)
+}
+
 type sseEvent struct {
 	name string
 	data string

@@ -6,7 +6,9 @@ import (
 	"fmt"
 	"log/slog"
 	"os"
+	"path/filepath"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -22,6 +24,9 @@ const fileChangeDebounce = 200 * time.Millisecond
 // the delay the catalog would briefly lose that file, and the browser would
 // switch to another one.
 const rescanDebounce = 200 * time.Millisecond
+
+// maxRescanDelay bounds how long a steady stream of events can postpone a rescan.
+const maxRescanDelay = time.Second
 
 // Watcher is the single filesystem watcher. It keeps the Server catalog in sync
 // with the roots and emits SSE notifications on change. Directories are watched
@@ -73,12 +78,15 @@ func (w *Watcher) Run(ctx context.Context) {
 	rescanTimer := time.NewTimer(rescanDebounce)
 	rescanTimer.Stop()
 	defer rescanTimer.Stop()
+	// rescanDeadline is zero while no rescan is pending.
+	var rescanDeadline time.Time
 
 	for {
 		select {
 		case <-ctx.Done():
 			return
 		case <-rescanTimer.C:
+			rescanDeadline = time.Time{}
 			w.rescan(ctx)
 		case err, ok := <-w.fsw.Errors:
 			if !ok {
@@ -90,7 +98,10 @@ func (w *Watcher) Run(ctx context.Context) {
 				return
 			}
 			if w.handleEvent(ev) {
-				rescanTimer.Reset(rescanDebounce)
+				if rescanDeadline.IsZero() {
+					rescanDeadline = time.Now().Add(maxRescanDelay)
+				}
+				rescanTimer.Reset(min(rescanDebounce, time.Until(rescanDeadline)))
 			}
 		}
 	}
@@ -102,6 +113,9 @@ func (w *Watcher) handleEvent(ev fsnotify.Event) bool {
 	// Replacing a file with a new one arrives as a create, not as a write.
 	if (ev.Op.Has(fsnotify.Write) || ev.Op.Has(fsnotify.Create)) && isTxt(ev.Name) {
 		w.scheduleFileChanged(ev.Name)
+	}
+	if ev.Op.Has(fsnotify.Remove) || ev.Op.Has(fsnotify.Rename) {
+		w.forgetWatches(ev.Name)
 	}
 
 	return ev.Op.Has(fsnotify.Create) || ev.Op.Has(fsnotify.Remove) || ev.Op.Has(fsnotify.Rename)
@@ -182,6 +196,23 @@ func (w *Watcher) reconcileWatches(ctx context.Context, dirs []string) {
 		if err := w.fsw.Remove(dir); err != nil && !errors.Is(err, fsnotify.ErrNonExistentWatch) {
 			w.logger.WarnContext(ctx, "remove watch", "dir", dir, "error", err)
 		}
+		delete(w.watched, dir)
+	}
+}
+
+// forgetWatches drops the watches at and below a path that went away. Another
+// directory may take its place before the next rescan, and reconcileWatches only
+// adds a watch for a directory that is not recorded as watched.
+func (w *Watcher) forgetWatches(path string) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+
+	for dir := range w.watched {
+		if dir != path && !strings.HasPrefix(dir, path+string(filepath.Separator)) {
+			continue
+		}
+		// fsnotify usually dropped the watch already, so an error is expected.
+		_ = w.fsw.Remove(dir)
 		delete(w.watched, dir)
 	}
 }
