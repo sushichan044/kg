@@ -1,14 +1,12 @@
-import type { DiagnosticSeverity, ManuscriptDiagnostic } from "@sushichan044/kg-core";
+import type { ComposedOpening, ManuscriptDiagnostic } from "@sushichan044/kg-core";
 import { memo } from "react";
 import type { CSSProperties, RefCallback, RefObject } from "react";
 
-import { annotationsForRange, decorationStyle, renderRuby, wrapAnnotations } from "./annotations";
-import type { PositionedStyle } from "./annotations";
-import { DiagnosticHover } from "./DiagnosticHover";
 import { DiagnosticMarker } from "./DiagnosticMarker";
-import { renderGlyph } from "./glyphs";
+import { renderLineContent } from "./line-content";
+import { Opening } from "./Opening";
 import type { PageContent } from "./progressive-pages";
-import { renderPage } from "./rendered-page";
+import { linesText, renderPage } from "./rendered-page";
 import type { DiagnosticBand, RenderedPage } from "./rendered-page";
 
 type BandStyle = CSSProperties & {
@@ -17,13 +15,6 @@ type BandStyle = CSSProperties & {
   "--kgv-band-length": number;
   "--kgv-band-offset": number;
 };
-
-function graphemeSeverity(
-  diagnostics: readonly ManuscriptDiagnostic[],
-): DiagnosticSeverity | undefined {
-  if (diagnostics.length === 0) return undefined;
-  return diagnostics.some(({ severity }) => severity === "error") ? "error" : "warning";
-}
 
 // React Compiler はフックの戻り値を変更されない値として扱う。フックを通さないと、
 // ページの内容を作る処理が描画のスコープにまとめられ、選択中の診断が変わるたびに作り直される。
@@ -38,6 +29,11 @@ type NovelPageProps = Readonly<{
   pageIndex: number;
   pageCount: number;
   pageSide: "left" | "right";
+  // 本では、柱とノンブルを版面からの距離で並べて置く
+  kind: "manuscript" | "book";
+  runningHead: string | null;
+  folio: string | null;
+  opening: ComposedOpening | null;
   gridRow: number | undefined;
   showGrid: boolean;
   ruleCellCount: number;
@@ -75,6 +71,10 @@ const PageBody = memo(function PageBody({
   pageIndex,
   pageCount,
   pageSide,
+  kind,
+  runningHead,
+  folio,
+  opening,
   gridRow,
   showGrid,
   ruleCellCount,
@@ -131,6 +131,9 @@ const PageBody = memo(function PageBody({
     );
   };
 
+  const folioElement =
+    folio === null ? null : <span className="kgv-folio" aria-hidden="true" data-text={folio} />;
+
   return (
     <section
       ref={(element) => {
@@ -145,14 +148,35 @@ const PageBody = memo(function PageBody({
       aria-busy={rendered === null ? true : undefined}
       data-offscreen={pageIndex > 0 ? "" : undefined}
     >
-      <p className="kgv-visually-hidden kgv-page-text" data-text={rendered?.text ?? ""} />
-      <span className="kgv-folio" aria-hidden="true" data-text={pageIndex + 1} />
+      <p
+        className="kgv-visually-hidden kgv-page-text"
+        data-text={
+          opening === null
+            ? (rendered?.text ?? "")
+            : [linesText(opening.lines.map(({ line }) => line)), rendered?.text ?? ""].join("\n")
+        }
+      />
+      {kind === "book" ? (
+        <div className="kgv-page-header" aria-hidden="true">
+          {folioElement}
+          {runningHead === null ? null : (
+            <span className="kgv-running-head" data-text={runningHead} />
+          )}
+        </div>
+      ) : (
+        folioElement
+      )}
+      {opening === null ? null : <Opening opening={opening} container={container} />}
       <div className="kgv-page-grid">
         {rendered?.stages.map(({ id: stageId, lines }) => (
           <div key={stageId} className="kgv-stage">
-            {lines.map(({ id: lineId, bands, cells, marks, line }) => {
-              // 前の段落が伸び縮みしても同じ要素を使えるよう、キーは行の中の位置にする
-              const lineStart = line.range?.graphemes.start ?? 0;
+            {lines.map((rendered, lineIndex) => {
+              const { id: lineId, bands, line } = rendered;
+              // 段抜きの題の下に、本文の罫線を通さない
+              const underOpening =
+                opening !== null &&
+                lineIndex >= opening.reserved.start &&
+                lineIndex < opening.reserved.end;
               return (
                 <div
                   key={lineId}
@@ -161,87 +185,12 @@ const PageBody = memo(function PageBody({
                   data-padding={line.padding === true ? "" : undefined}
                   data-paragraph-end={line.paragraphEnd === true ? "" : undefined}
                 >
-                  {showGrid ? (
+                  {showGrid && !underOpening ? (
                     <span className="kgv-line-rules" aria-hidden="true">
                       {ruleCells}
                     </span>
                   ) : null}
-                  <span className="kgv-line-text" aria-hidden="true">
-                    {cells.map((cell) => {
-                      if (cell.kind === "space") {
-                        return (
-                          <span
-                            key={cell.range.graphemes.start - lineStart}
-                            className="kgv-space"
-                            data-suppressed={cell.suppressed ? "" : undefined}
-                            style={
-                              {
-                                "--kgv-item-offset": cell.offsetEm,
-                                "--kgv-item-advance": cell.advanceEm,
-                              } as PositionedStyle
-                            }
-                          >
-                            <span className="kgv-space-text">{cell.value}</span>
-                          </span>
-                        );
-                      }
-                      const found = cell.diagnostics;
-                      const active = found.some(({ id }) => id === activeDiagnosticId);
-                      const content = (
-                        <span
-                          key={cell.range.graphemes.start - lineStart}
-                          className="kgv-cell"
-                          data-disposition={cell.disposition}
-                          data-presentation={cell.presentation}
-                          data-diagnostic={found.length > 0 ? "" : undefined}
-                          data-diagnostic-active={active ? "" : undefined}
-                          data-diagnostic-severity={graphemeSeverity(found)}
-                          style={
-                            {
-                              "--kgv-item-offset": cell.offsetEm,
-                              "--kgv-item-advance": cell.advanceEm,
-                            } as PositionedStyle
-                          }
-                        >
-                          {wrapAnnotations(
-                            annotationsForRange(line, cell.range),
-                            renderGlyph(cell),
-                          )}
-                        </span>
-                      );
-                      return found.length > 0 ? (
-                        <DiagnosticHover
-                          key={cell.range.graphemes.start - lineStart}
-                          diagnostics={found}
-                          container={container}
-                        >
-                          {content}
-                        </DiagnosticHover>
-                      ) : (
-                        content
-                      );
-                    })}
-                  </span>
-                  <span className="kgv-line-ruby" aria-hidden="true">
-                    {line.annotations
-                      .filter((annotation) => annotation.kind === "ruby")
-                      .map(renderRuby)}
-                  </span>
-                  {marks.length > 0 ? (
-                    <span className="kgv-line-emphasis" aria-hidden="true">
-                      <span className="kgv-emphasis">
-                        {marks.map(({ key, mark, placement }) => (
-                          <span
-                            key={key}
-                            className="kgv-emphasis-mark"
-                            data-side={placement.side}
-                            style={decorationStyle(placement)}
-                            data-text={mark}
-                          />
-                        ))}
-                      </span>
-                    </span>
-                  ) : null}
+                  {renderLineContent(rendered, activeDiagnosticId, container)}
                   {bands.length > 0 ? (
                     <span className="kgv-line-diagnostics">{bands.map(renderBand)}</span>
                   ) : null}

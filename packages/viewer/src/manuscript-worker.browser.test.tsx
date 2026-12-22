@@ -4,8 +4,8 @@ import { expect, test as base, vi } from "vite-plus/test";
 import { renderHook } from "vitest-browser-react";
 
 import { createMainThreadEngine, createWorkerEngine } from "./manuscript-engine";
-import type { ManuscriptEngine } from "./manuscript-engine";
-import type { ManuscriptInput } from "./manuscript-pipeline";
+import type { Engine, ManuscriptEngine } from "./manuscript-engine";
+import type { ManuscriptInput, ProcessedManuscript } from "./manuscript-pipeline";
 import type { ManuscriptOutput } from "./manuscript-session";
 import { ManuscriptSession } from "./manuscript-session";
 import { useManuscript } from "./use-manuscript";
@@ -139,7 +139,7 @@ test("computes only the first and the latest of rapid inputs in the worker", asy
   workerEngine,
 }) => {
   const processed: string[] = [];
-  const counting: ManuscriptEngine = {
+  const counting: Engine<ManuscriptInput, ProcessedManuscript> = {
     process: (request) => {
       processed.push(request.source);
       return workerEngine.process(request);

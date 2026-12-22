@@ -5,7 +5,6 @@ import type {
   ComposedAnnotationFragment,
   ManuscriptDiagnostic,
   NovelLine,
-  NovelPage,
   PresentationKind,
 } from "@sushichan044/kg-core";
 
@@ -51,7 +50,7 @@ type EmphasisMark = Readonly<{
   placement: AnnotationPlacement;
 }>;
 
-type RenderedLine = Readonly<{
+export type RenderedLine = Readonly<{
   id: string;
   line: NovelLine;
   bands: readonly DiagnosticBand[];
@@ -65,20 +64,18 @@ export type RenderedPage = Readonly<{
   stages: ReadonlyArray<Readonly<{ id: string; lines: readonly RenderedLine[] }>>;
 }>;
 
-function pageText(page: NovelPage): string {
-  return page.stages
-    .flatMap(({ lines }) =>
-      lines.map(({ items }) =>
-        items
-          .flatMap((item) =>
-            item.kind === "glyph" ||
-            item.kind === "combined-glyph" ||
-            (item.kind === "glue" && item.origin === "source")
-              ? [item.value]
-              : [],
-          )
-          .join(""),
-      ),
+export function linesText(lines: readonly NovelLine[]): string {
+  return lines
+    .map(({ items }) =>
+      items
+        .flatMap((item) =>
+          item.kind === "glyph" ||
+          item.kind === "combined-glyph" ||
+          (item.kind === "glue" && item.origin === "source")
+            ? [item.value]
+            : [],
+        )
+        .join(""),
     )
     .join("\n");
 }
@@ -253,6 +250,14 @@ function lineDiagnostics(
   return { bands: assignBandLanes(placed), cells };
 }
 
+export function renderLine(
+  line: NovelLine,
+  id: string,
+  diagnostics: readonly ManuscriptDiagnostic[],
+): RenderedLine {
+  return { id, line, ...lineDiagnostics(line, diagnostics), marks: emphasisMarks(line) };
+}
+
 /**
  * 組版結果の 1 ページを、描く要素の並びに直す。
  */
@@ -262,10 +267,10 @@ export function renderPage({ page, diagnostics }: PageContent): RenderedPage {
   const stages = page.stages.map((stage, stageIndex) => ({
     id: `stage:${stageIndex}`,
     lines: stage.lines.map((line, lineIndex) => {
-      const { bands, cells } = lineDiagnostics(line, own);
-      for (const { diagnostic } of bands) diagnosticIds.add(diagnostic.id);
-      return { id: `line:${lineIndex}`, line, bands, cells, marks: emphasisMarks(line) };
+      const rendered = renderLine(line, `line:${lineIndex}`, own);
+      for (const { diagnostic } of rendered.bands) diagnosticIds.add(diagnostic.id);
+      return rendered;
     }),
   }));
-  return { text: pageText(page), diagnosticIds, stages };
+  return { text: linesText(page.stages.flatMap(({ lines }) => lines)), diagnosticIds, stages };
 }

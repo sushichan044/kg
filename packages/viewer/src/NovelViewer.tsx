@@ -1,5 +1,9 @@
 import { composeManuscript, FontPreset } from "@sushichan044/kg-core";
-import type { ManuscriptDiagnostic, NovelComposedManuscript } from "@sushichan044/kg-core";
+import type {
+  ComposedBook,
+  ManuscriptDiagnostic,
+  NovelComposedManuscript,
+} from "@sushichan044/kg-core";
 import {
   Suspense,
   use,
@@ -21,6 +25,8 @@ import { cssFontFeatures } from "./typography-profile";
 import { TypographyContext, TypographyProvider } from "./TypographyProvider";
 import { TypographyLoading, TypographyStatus } from "./TypographyStatus";
 import { useTypography } from "./use-typography";
+import { isBook, viewerPagesOf } from "./viewer-pages";
+import type { ViewerDiagnostic } from "./viewer-pages";
 
 const NO_DIAGNOSTICS: readonly ManuscriptDiagnostic[] = [];
 const DEFAULT_ZOOM = { value: 100, min: 1, max: Number.MAX_SAFE_INTEGER, step: 1 } satisfies Omit<
@@ -28,13 +34,11 @@ const DEFAULT_ZOOM = { value: 100, min: 1, max: Number.MAX_SAFE_INTEGER, step: 1
   "onChange"
 >;
 
-export type NovelViewerProps = Readonly<{
-  composed: NovelComposedManuscript;
+type CommonProps = Readonly<{
   /**
-   * 組版に使った書体 省略すると書体を読み込み、その実測値で組版し直す
+   * 本では、`part` を持つ診断をその部分だけに描く
    */
-  typography?: RenderTypography;
-  diagnostics?: readonly ManuscriptDiagnostic[];
+  diagnostics?: readonly ViewerDiagnostic[];
   /**
    * 選択中の診断 変わるとその位置までスクロールする
    */
@@ -55,10 +59,6 @@ export type NovelViewerProps = Readonly<{
    * 見開きで並べる
    */
   spread?: boolean;
-  /**
-   * 1 ページ目を置く側 既定は `"right"`
-   */
-  startPageSide?: "left" | "right";
   ariaLabel?: string;
   /**
    * ルート要素 `.kgv-viewer` に足すクラス
@@ -68,6 +68,34 @@ export type NovelViewerProps = Readonly<{
   onDiagnosticSelect?: (diagnostic: ManuscriptDiagnostic) => void;
   ref?: Ref<NovelViewHandle>;
 }>;
+
+export type NovelViewerProps = CommonProps &
+  Readonly<{
+    composed: NovelComposedManuscript;
+    /**
+     * 組版に使った書体 省略すると書体を読み込み、その実測値で組版し直す
+     */
+    typography?: RenderTypography;
+    /**
+     * 1 ページ目を置く側 既定は `"right"`
+     */
+    startPageSide?: "left" | "right";
+  }>;
+
+export type BookViewerProps = CommonProps &
+  Readonly<{
+    composed: ComposedBook;
+    /**
+     * 組版に使った書体
+     */
+    typography: RenderTypography;
+    /**
+     * 本では、ページの左右は番号で決まる
+     */
+    startPageSide?: never;
+  }>;
+
+type ViewerProps = NovelViewerProps | BookViewerProps;
 
 export type NovelViewerZoom = Readonly<{
   value: number;
@@ -133,6 +161,13 @@ function scrollPageIntoView(
   }
 }
 
+// 組版結果が変わらないあいだ同じ値を保つよう、フックの戻り値として描画のスコープと分ける
+function useViewerPages(...args: Parameters<typeof viewerPagesOf>) {
+  "use memo";
+  const [composed, diagnostics, startPageSide] = args;
+  return viewerPagesOf(composed, diagnostics, startPageSide);
+}
+
 function NovelViewerRenderer({
   ref,
   composed,
@@ -148,8 +183,17 @@ function NovelViewerRenderer({
   className,
   onViewEvent,
   onDiagnosticSelect,
-}: NovelViewerProps) {
-  const { pages, geometry } = composed.layout;
+}: ViewerProps) {
+  const {
+    kind,
+    settings,
+    geometry,
+    source: pages,
+    contents: sources,
+    frames,
+  } = useViewerPages(composed, diagnostics, startPageSide);
+  const pageCount = sources.length;
+  const firstSide = frames[0]?.side ?? startPageSide;
   const rootRef = useRef<HTMLDivElement>(null);
   const viewportRef = useRef<HTMLDivElement>(null);
   const pageRefs = useRef<Array<HTMLElement | null>>([]);
@@ -163,7 +207,7 @@ function NovelViewerRenderer({
   const { max, min, step } = zoom ?? DEFAULT_ZOOM;
   const value = zoom?.value ?? uncontrolledZoom;
   const onChange = zoom?.onChange ?? setUncontrolledZoom;
-  const selectedFont = FontPreset.of(composed.settings.appearance.fontPreset);
+  const selectedFont = FontPreset.of(settings.appearance.fontPreset);
   const usesTypography = typography !== undefined;
   const fontFamily = usesTypography ? typography.fontFamily : selectedFont.family;
   const onFitChange = useEffectEvent((percent: number) => {
@@ -173,7 +217,7 @@ function NovelViewerRenderer({
     onViewEvent?.(event);
   });
 
-  const contents = useProgressivePages(pages, diagnostics, visiblePage);
+  const contents = useProgressivePages(sources, visiblePage);
   // 利用者が毎回新しい関数を渡しても、すべてのページを描き直さない
   const latestSelect = useRef(onDiagnosticSelect);
   useEffect(() => {
@@ -193,9 +237,13 @@ function NovelViewerRenderer({
     }
     const target = diagnostics.find((diagnostic) => diagnostic.id === id);
     if (target === undefined) return;
-    const page = pages.findIndex((candidate) => pageDiagnostics(candidate, [target]).length > 0);
+    const page = sources.findIndex(
+      (candidate) =>
+        candidate.diagnostics.includes(target) &&
+        pageDiagnostics(candidate.page, [target]).length > 0,
+    );
     // 描いてあっても帯が無い診断は、待っても現れない
-    if (page === -1 || contents[page]?.content?.diagnostics === diagnostics) return;
+    if (page === -1 || contents[page]?.content?.diagnostics === sources[page]?.diagnostics) return;
     pendingDiagnosticRef.current = id;
     setVisiblePage(page);
   });
@@ -206,7 +254,7 @@ function NovelViewerRenderer({
       scrollToPage: (index: number) => {
         scrollPageIntoView(
           index,
-          pages.length,
+          pageCount,
           { pages: pageRefs, pending: pendingPageRef, visible: visiblePageRef },
           setVisiblePage,
         );
@@ -217,7 +265,7 @@ function NovelViewerRenderer({
       },
       getVisiblePage: () => visiblePageRef.current,
     }),
-    [pages.length],
+    [pageCount],
   );
 
   useEffect(() => {
@@ -259,11 +307,11 @@ function NovelViewerRenderer({
     if (pending === null) return;
     scrollPageIntoView(
       pending,
-      pages.length,
+      pageCount,
       { pages: pageRefs, pending: pendingPageRef, visible: visiblePageRef },
       setVisiblePage,
     );
-  }, [pages]);
+  }, [pages, pageCount]);
 
   useEffect(() => {
     const viewport = viewportRef.current;
@@ -317,7 +365,7 @@ function NovelViewerRenderer({
   const style: NovelStyle = {
     "--kgv-cell-size": `${geometry.cellSizeMm * (value / 100)}mm`,
     "--kgv-line-gap": `${geometry.lineGapMm * (value / 100)}mm`,
-    "--kgv-line-length": composed.settings.flow.lineLengthEm,
+    "--kgv-line-length": settings.flow.lineLengthEm,
     "--kgv-stage-gap": `${geometry.stageGapMm * (value / 100)}mm`,
     "--kgv-margin-top": `${geometry.topMm * (value / 100)}mm`,
     "--kgv-margin-bottom": `${geometry.bottomMm * (value / 100)}mm`,
@@ -332,7 +380,7 @@ function NovelViewerRenderer({
     "--kgv-page-width": `${geometry.paperWidthMm * (value / 100)}mm`,
     "--kgv-folio-top": `${10 * (value / 100)}mm`,
   };
-  const ruleCellCount = Math.ceil(composed.settings.flow.lineLengthEm);
+  const ruleCellCount = Math.ceil(settings.flow.lineLengthEm);
   const registerPage = (pageIndex: number, element: HTMLElement | null) => {
     pageRefs.current[pageIndex] = element;
   };
@@ -357,13 +405,15 @@ function NovelViewerRenderer({
                 key={id}
                 content={content}
                 pageIndex={pageIndex}
-                pageCount={pages.length}
-                pageSide={
-                  pageIndex % 2 === 0 ? startPageSide : startPageSide === "right" ? "left" : "right"
-                }
+                pageCount={pageCount}
+                kind={kind}
+                pageSide={frames[pageIndex]?.side ?? firstSide}
+                runningHead={frames[pageIndex]?.runningHead ?? null}
+                folio={frames[pageIndex]?.folio ?? null}
+                opening={frames[pageIndex]?.opening ?? null}
                 gridRow={
                   spread
-                    ? Math.floor((pageIndex + (startPageSide === "left" ? 1 : 0)) / 2) + 1
+                    ? Math.floor((pageIndex + (firstSide === "left" ? 1 : 0)) / 2) + 1
                     : undefined
                 }
                 showGrid={showGrid}
@@ -444,10 +494,16 @@ function AutomaticNovelViewer(props: NovelViewerProps) {
   );
 }
 
-export function NovelViewer(props: NovelViewerProps) {
-  const fontPreset = props.composed.settings.appearance.fontPreset;
-  if (props.typography !== undefined && props.typography.fontPreset !== fontPreset)
+function showsBook(props: ViewerProps): props is BookViewerProps {
+  return isBook(props.composed);
+}
+
+export function NovelViewer(props: ViewerProps) {
+  const { appearance } = showsBook(props)
+    ? props.composed.settings.composition
+    : props.composed.settings;
+  if (props.typography !== undefined && props.typography.fontPreset !== appearance.fontPreset)
     return <p role="alert">書体と組版設定が一致しません。</p>;
-  if (props.typography !== undefined) return <NovelViewerRenderer {...props} />;
+  if (showsBook(props) || props.typography !== undefined) return <NovelViewerRenderer {...props} />;
   return <AutomaticNovelViewer {...props} />;
 }
