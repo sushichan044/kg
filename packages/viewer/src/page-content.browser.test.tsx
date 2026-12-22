@@ -20,17 +20,17 @@ import type { RenderTypography } from "./typography";
 
 import "./styles.css";
 
-const settings = NovelCompositionSettings.defaults;
+const defaults = NovelCompositionSettings.defaults;
 const typography: RenderTypography = {
   fontFaces: [],
-  fontPreset: settings.appearance.fontPreset,
-  fontFamily: FontPreset.of(settings.appearance.fontPreset).family,
+  fontPreset: defaults.appearance.fontPreset,
+  fontFamily: FontPreset.of(defaults.appearance.fontPreset).family,
   dispose: () => {},
 };
 
 const PARAGRAPHS = Array.from({ length: 400 }, (_, index) => `　第${index}段落である。`);
 
-function process(paragraphs: readonly string[]) {
+function process(paragraphs: readonly string[], settings: NovelCompositionSettings = defaults) {
   const parsed = parseManuscript(paragraphs.join("\n"), { parser: kakuyomuParser });
   expect.assert(parsed.ok);
   const composed = composeManuscript(parsed.value, { composer: novelComposer, settings });
@@ -164,4 +164,28 @@ test("moves to a diagnostic on a page that is not drawn yet", async ({ viewer })
       return top >= 0 && top < 600;
     })
     .toBe(true);
+});
+
+test("moves to a diagnostic that a distant page drew before the pages in view", async ({
+  viewer,
+}) => {
+  const ref = createRef<NovelViewHandle>();
+  const before = process(PARAGRAPHS, NovelCompositionSettings.forPaper("a6", defaults));
+  const after = process(PARAGRAPHS, NovelCompositionSettings.forPaper("a5", defaults));
+  const pageOf = ({ composed }: typeof before, { range }: ManuscriptDiagnostic) =>
+    composed.layout.pages.findIndex(
+      (page) => page.range !== null && range.graphemes.start < page.range.graphemes.end,
+    );
+  const target = after.diagnostics.find(
+    (diagnostic) => pageOf(before, diagnostic) > 2 && pageOf(after, diagnostic) === 2,
+  );
+  expect.assert(target !== undefined);
+  viewer.show({ ...before, ref });
+  await viewer.drawn();
+
+  viewer.show({ ...after, ref });
+  await expect.poll(() => textOf(viewer.pages().at(-1))).toContain("第399段落である。");
+  ref.current?.scrollToDiagnostic(target.id);
+
+  await expect.poll(() => ref.current?.getVisiblePage()).toBe(2);
 });

@@ -24,6 +24,16 @@
   min-inline-size: 0;
   min-block-size: 0;
   block-size: 100%;
+}
+
+/* ManuscriptPage の根元。ビューアーの外に、紙と同じ大きさで置く。 */
+.kgv-sheet {
+  inline-size: var(--kgv-page-width);
+  block-size: var(--kgv-page-height);
+}
+
+.kgv-viewer,
+.kgv-sheet {
   font-style: normal;
   font-weight: 400;
 }
@@ -118,7 +128,7 @@
 }
 
 @supports (content-visibility: auto) {
-  .kgv-page[data-offscreen] {
+  .kgv-stack > .kgv-page[data-offscreen] {
     content-visibility: auto;
     contain-intrinsic-size: auto 60rem;
   }
@@ -488,13 +498,13 @@
 }
 
 /* 準備ができた測定器の固定ピッチのフォントプロファイルに合わせる。 */
-.kgv-viewer[data-typography] :is(.kgv-glyph, .kgv-ruby, .kgv-emphasis) {
+:is(.kgv-viewer, .kgv-sheet)[data-typography] :is(.kgv-glyph, .kgv-ruby, .kgv-emphasis) {
   font-feature-settings: var(--kgv-font-features);
   font-kerning: none;
   font-synthesis: var(--kgv-font-synthesis);
   font-size-adjust: none;
   text-rendering: geometricPrecision;
 }
-.kgv-viewer[data-typography] :is(.kgv-glyph-sideways, .kgv-glyph-tate-chu-yoko) {
+:is(.kgv-viewer, .kgv-sheet)[data-typography] :is(.kgv-glyph-sideways, .kgv-glyph-tate-chu-yoko) {
   font-kerning: var(--kgv-western-kerning);
 }
