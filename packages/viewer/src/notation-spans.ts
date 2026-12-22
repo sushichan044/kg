@@ -19,9 +19,6 @@ const PATTERNS: Record<ManuscriptNotation, RegExp> = {
     /\[\[rb:\s*(?<base>[^[\]>]*?)\s*>\s?(?<reading>[^[\]>]*?)\s*\]\]|\[\[emphasismark:\s*(?<emphasis>[^[\]>]*?)\s*>[^[\]>]*\]\]/dgu,
 };
 
-/**
- * @internal
- */
 export function findNotations(line: string, notation: ManuscriptNotation): NotationSpan[] {
   return Array.from(line.matchAll(PATTERNS[notation])).flatMap((match): NotationSpan[] => {
     const groups = match.indices?.groups ?? {};

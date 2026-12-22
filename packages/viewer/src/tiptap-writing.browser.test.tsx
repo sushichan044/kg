@@ -257,3 +257,46 @@ test("refuses text that cannot take the notation", ({ createEditor }) => {
   expect(refused).toEqual([false, false]);
   expect(getManuscriptSource(editor)).toBe("山《やま》\n脈");
 });
+
+function markers(editor: Editor): Array<string | null> {
+  return [...editor.view.dom.querySelectorAll(".kgv-editor-notation")].map(
+    ({ textContent }) => textContent,
+  );
+}
+
+const DimmedNotation = ManuscriptNotation.configure({ dimMarkers: true });
+
+test("dims the markers and follows edits and the notation", ({ createEditor }) => {
+  const editor = createEditor("｜山《やま》\n[[rb:海 > うみ]]", [DimmedNotation]);
+  const kakuyomu = markers(editor);
+
+  editor.commands.deleteRange({ from: 1, to: 2 });
+  editor.commands.insertContentAt(1, "《《あ》》");
+  const edited = markers(editor);
+  editor.commands.setManuscriptNotation("pixiv");
+
+  expect(kakuyomu).toEqual(["｜", "《", "》"]);
+  expect(edited).toEqual(["《《", "》》", "《", "》"]);
+  expect(markers(editor)).toEqual(["[[rb:", " > ", "]]"]);
+});
+
+test("leaves the markers alone by default", ({ createEditor }) => {
+  const editor = createEditor("｜山《やま》", [ManuscriptNotation]);
+
+  editor.commands.setManuscriptNotation("kakuyomu");
+
+  expect(markers(editor)).toEqual([]);
+});
+
+test("dims new markers after the IME composition", async ({ createEditor }) => {
+  const editor = createEditor("", [DimmedNotation]);
+
+  editor.view.dom.dispatchEvent(new CompositionEvent("compositionstart", { bubbles: true }));
+  document.execCommand("insertText", false, "山《やま》");
+  await expect.poll(() => getManuscriptSource(editor)).toBe("山《やま》");
+  const composing = markers(editor);
+  editor.view.dom.dispatchEvent(new CompositionEvent("compositionend", { bubbles: true }));
+
+  expect(composing).toEqual([]);
+  await expect.poll(() => markers(editor)).toEqual(["《", "》"]);
+});
