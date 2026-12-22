@@ -15,6 +15,9 @@ export default defineConfig({
     {
       attw: { level: "error", profile: "esm-only" },
       clean: true,
+      // CommonJS なので、利用者の Vite の開発サーバーはそのままでは読み込めない。
+      // 使わない言語の辞書も入っているので、英語の分だけを取り込む
+      deps: { onlyBundle: ["hyphen"] },
       dts: {
         generator: "tsgo",
       },
