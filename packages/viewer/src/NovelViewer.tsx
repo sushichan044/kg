@@ -9,6 +9,7 @@ import type { ManuscriptDiagnostic, NovelComposedManuscript } from "@sushichan04
 import {
   Suspense,
   use,
+  useCallback,
   useEffect,
   useEffectEvent,
   useImperativeHandle,
@@ -20,10 +21,13 @@ import type { Ref } from "react";
 
 import { joinClassNames } from "./class-names";
 import { fitZoom } from "./fit-zoom";
+import type { SourcePosition } from "./manuscript-document";
 import { NovelPage } from "./NovelPage";
 import { pageDiagnostics, usePageContents } from "./page-content";
 import { pageSideAt, pageStyle } from "./page-style";
 import { copyManuscriptText } from "./selection-text";
+import { locateSource } from "./source-point";
+import type { PagePoint } from "./source-point";
 import type { ReadyTypography, RenderTypography } from "./typography";
 import { TypographyContext, TypographyProvider } from "./TypographyProvider";
 import { TypographyLoading, TypographyStatus } from "./TypographyStatus";
@@ -99,6 +103,11 @@ export type NovelViewEvent = Readonly<{ kind: "visible-page.change"; page: numbe
 export type NovelViewHandle = Readonly<{
   scrollToPage: (index: number) => void;
   scrollToDiagnostic: (id: string) => void;
+  /**
+   * 原稿の位置が見えるように動かす すでに見えていれば動かさない
+   * 組版結果がまだ別の本文のものなら、その本文の結果が届くのを待って動かす
+   */
+  scrollToSource: (position: SourcePosition) => void;
   getVisiblePage: () => number;
 }>;
 
@@ -129,6 +138,28 @@ function measureReadingPosition(
   return null;
 }
 
+/**
+ * ページの中の位置が見えるように動かし、縦に動かしたかどうかを返す
+ */
+function revealPoint(
+  viewport: HTMLElement,
+  pageElement: HTMLElement,
+  { xMm, yMm }: PagePoint,
+  paperWidthMm: number,
+): boolean {
+  const view = viewport.getBoundingClientRect();
+  const page = pageElement.getBoundingClientRect();
+  const scale = page.width / paperWidthMm;
+  const x = page.left + xMm * scale;
+  const y = page.top + yMm * scale;
+  if (x < view.left || x > view.right) viewport.scrollLeft += x - (view.left + view.width / 2);
+  if (y >= view.top && y <= view.bottom) return false;
+  // ページが収まるなら、カーソルが進むたびに動かなくて済むよう、ページごと見せる
+  const target = page.height <= view.height ? page.top + page.height / 2 : y;
+  viewport.scrollTop += target - (view.top + view.height / 2);
+  return true;
+}
+
 function NovelViewerRenderer({
   ref,
   composed,
@@ -153,6 +184,7 @@ function NovelViewerRenderer({
   // 描き直しを待つページには前の診断が残り、同じ診断の要素が 2 つのページにあることがある
   const diagnosticRefs = useRef(new Map<string, HTMLElement>());
   const pendingDiagnosticRef = useRef<string | null>(null);
+  const pendingSourceRef = useRef<SourcePosition | null>(null);
   const [diagnosticRequests, setDiagnosticRequests] = useState(0);
   const visiblePageRef = useRef(0);
   const readingPositionRef = useRef<ReadingPosition | null>(null);
@@ -198,6 +230,22 @@ function NovelViewerRenderer({
     setVisiblePage(page);
   });
 
+  // 編集した本文の組版結果は遅れて届くので、届くまで移動先を残しておく
+  const showPendingSource = useCallback(() => {
+    if (viewportRef.current === null || pendingSourceRef.current === null) return;
+    const point = locateSource(composed, pendingSourceRef.current, (index) =>
+      pageSideAt(index, startPageSide),
+    );
+    if (point === null) return;
+    pendingSourceRef.current = null;
+    const page = pageRefs.current.get(point.pageIndex);
+    if (page === undefined) return;
+    if (revealPoint(viewportRef.current, page, point, composed.layout.geometry.paperWidthMm)) {
+      visiblePageRef.current = point.pageIndex;
+      setVisiblePage(point.pageIndex);
+    }
+  }, [composed, startPageSide]);
+
   useImperativeHandle(
     ref,
     () => ({
@@ -212,9 +260,13 @@ function NovelViewerRenderer({
         pendingDiagnosticRef.current = id;
         setDiagnosticRequests((count) => count + 1);
       },
+      scrollToSource: (position: SourcePosition) => {
+        pendingSourceRef.current = position;
+        showPendingSource();
+      },
       getVisiblePage: () => visiblePageRef.current,
     }),
-    [pages.length],
+    [pages.length, showPendingSource],
   );
 
   // 紙の大きさが変わるとスクロール量の指す場所がずれるので、描画の前に読んでいた場所へ戻す
@@ -313,6 +365,10 @@ function NovelViewerRenderer({
   useEffect(() => {
     if (pendingDiagnosticRef.current !== null) showDiagnostic(pendingDiagnosticRef.current);
   }, [activeDiagnosticId, pages, contents, diagnosticRequests]);
+
+  useEffect(() => {
+    showPendingSource();
+  }, [showPendingSource]);
 
   const ruleCellCount = Math.ceil(composed.settings.flow.lineLengthEm);
   const registerPage = (pageIndex: number, element: HTMLElement) => {

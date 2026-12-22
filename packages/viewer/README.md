@@ -158,6 +158,22 @@ optimizeDeps: {
 
 See [TipTap extensions](#tiptap-extensions) for the commands and helpers.
 
+### Follow the caret
+
+Pass the caret to the viewer, and the preview moves to the text being written:
+
+```tsx
+const viewerRef = useRef<NovelViewHandle>(null);
+
+ManuscriptUpdate.configure({
+  onSourceChange: setSource,
+  onCaretChange: (caret) => viewerRef.current?.scrollToSource(caret),
+});
+```
+
+The preview does not move while the caret's line is in view. After an edit, it moves
+once the edited text has been composed.
+
 ### Plain text
 
 A manuscript is plain text: each line is a paragraph, and blank lines matter. TipTap
@@ -378,7 +394,7 @@ Only `composed` is required.
 | `onViewEvent`        | Called with `{ kind: "visible-page.change", page }` on scroll                                                                                                  |
 | `ariaLabel`          | Accessible name                                                                                                                                                |
 | `className`          | Class added to `.kgv-viewer`                                                                                                                                   |
-| `ref`                | `scrollToPage(index)`, `scrollToDiagnostic(id)`, and `getVisiblePage()`                                                                                        |
+| `ref`                | `scrollToPage(index)`, `scrollToDiagnostic(id)`, `scrollToSource({ source, offset })`, and `getVisiblePage()`                                                  |
 
 ### `ManuscriptPage`
 
@@ -433,6 +449,7 @@ from `@sushichan044/kg-viewer`.
 | `selectManuscriptDiagnostic(id)`                    | Command. Selects the text of a diagnostic and scrolls to it                                                      |
 | `onHover`                                           | Option of `ManuscriptDiagnostics`. Called with `{ anchor, diagnostics }`, or `null` when the pointer leaves      |
 | `onSourceChange`                                    | Option of `ManuscriptUpdate`. Called with the edited text                                                        |
+| `onCaretChange`                                     | Option of `ManuscriptUpdate`. Called with `{ source, offset }` when the writer moves the caret or edits          |
 | `setManuscriptNotation(notation)`                   | Command. Switches the notation, `"kakuyomu"` or `"pixiv"`                                                        |
 | `setManuscriptRuby({ reading })`                    | Command. Same as the ruby key. With `reading`, also fills it in                                                  |
 | `toggleManuscriptEmphasis()`                        | Command. Same as the emphasis key                                                                                |

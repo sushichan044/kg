@@ -10,6 +10,7 @@ import { page, userEvent } from "vite-plus/test/browser";
 import { render, renderHook } from "vitest-browser-react";
 
 import { DiagnosticPopover } from "./DiagnosticPopover";
+import type { SourcePosition } from "./manuscript-document";
 import {
   getManuscriptSource,
   ManuscriptDiagnostics,
@@ -109,6 +110,23 @@ test("withholds the source until the IME composition is committed", async ({ cre
 
   expect(callsWhileComposing).toBe(0);
   await expect.poll(() => onSourceChange.mock.lastCall?.[0]).toBe("かな");
+});
+
+test("reports the caret when the writer moves it or edits", async ({ createEditor }) => {
+  const onCaretChange = vi.fn<(caret: SourcePosition) => void>();
+  const editor = createEditor("前半\n\n後半", [ManuscriptUpdate.configure({ onCaretChange })]);
+  editor.commands.setTextSelection(1);
+  expect(onCaretChange).not.toHaveBeenCalled();
+  editor.view.focus();
+
+  editor.commands.setTextSelection(editor.state.doc.content.size - 1);
+  const moved = onCaretChange.mock.lastCall?.[0];
+  await userEvent.keyboard("。");
+
+  expect(moved).toEqual({ source: "前半\n\n後半", offset: 6 });
+  await expect
+    .poll(() => onCaretChange.mock.lastCall?.[0])
+    .toEqual({ source: "前半\n\n後半。", offset: 7 });
 });
 
 test("pastes only the plain text and keeps blank lines", ({ createEditor }) => {

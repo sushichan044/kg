@@ -985,6 +985,43 @@ test("switches files with Command K and Ctrl K and restores focus on Escape", as
     .toBe("testdata/novel.txt");
 });
 
+test("follows the caret with the preview, and stays put while it is in view", async ({
+  novelSource,
+  renderApp,
+}) => {
+  novelSource.current = "一行の本文です。\n".repeat(300);
+  await page.viewport(1280, 800);
+  const screen = await renderApp();
+  await waitFor(() => {
+    expect(screen.container.querySelectorAll(".kgv-page").length).toBeGreaterThan(5);
+  });
+  const viewport = screen.container.querySelector(".kgv-viewport");
+  expect.assert(viewport !== null);
+  const editor = screen.getByRole("textbox", { name: "原稿本文" });
+
+  const loaded = viewport.scrollTop;
+  await editor.click({ position: { x: 100, y: 50 } });
+  await userEvent.keyboard("冒頭");
+  await waitFor(() => {
+    expect(screen.container.querySelector(".kgv-page-text")?.getAttribute("data-text")).toContain(
+      "冒頭",
+    );
+  });
+  const atStart = viewport.scrollTop;
+  await userEvent.keyboard("{Control>}{End}{/Control}末尾の追記");
+
+  expect(atStart).toBe(loaded);
+  await waitFor(() => {
+    const last = [...screen.container.querySelectorAll(".kgv-page")].at(-1);
+    expect.assert(last !== undefined);
+    expect(last.querySelector(".kgv-page-text")?.getAttribute("data-text")).toContain("末尾の追記");
+    const { top, bottom } = last.getBoundingClientRect();
+    const view = viewport.getBoundingClientRect();
+    expect(top).toBeGreaterThanOrEqual(view.top);
+    expect(bottom).toBeLessThanOrEqual(view.bottom);
+  });
+});
+
 test("fits a whole page in the preview pane until the user picks a zoom", async ({ renderApp }) => {
   await page.viewport(1440, 900);
   const screen = await renderApp();

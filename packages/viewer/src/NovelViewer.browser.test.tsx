@@ -22,7 +22,7 @@ import {
   MeasurementTextRange,
   NamespacedId,
 } from "@sushichan044/kg-core/plugin";
-import { useState } from "react";
+import { createRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, test as base } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
@@ -30,7 +30,9 @@ import { render } from "vitest-browser-react";
 
 import { fitZoom } from "./fit-zoom";
 import { NovelViewer } from "./NovelViewer";
-import type { NovelViewerProps } from "./NovelViewer";
+import type { NovelViewerProps, NovelViewHandle } from "./NovelViewer";
+import { pageSideAt } from "./page-style";
+import { locateSource } from "./source-point";
 import type { ReadyTypography } from "./typography";
 
 import "./styles.css";
@@ -896,6 +898,90 @@ for (const [from, to] of [
     expect(position()).toBeCloseTo(0.25, 1);
   });
 }
+
+// 最後の空行は組版されないので、本文のある行で終える
+const sourceLines = Array.from({ length: 59 }, (_, index) =>
+  index % 7 === 3 ? "" : `${index}行目の本文です。`,
+);
+
+for (const [name, lineBreak] of [
+  ["LF", "\n"],
+  ["CRLF", "\r\n"],
+] as const) {
+  test(`locates every line where it is drawn, with ${name} line breaks`, async ({
+    renderViewer,
+  }) => {
+    const { screen, composed } = await renderViewer({ text: sourceLines.join(lineBreak), flow });
+    const viewport = screen.container.querySelector<HTMLElement>(".kgv-viewport");
+    expect.assert(viewport !== null);
+    const pageElements = [...screen.container.querySelectorAll<HTMLElement>(".kgv-page")];
+    await expect
+      .poll(() => screen.container.querySelectorAll('.kgv-page[aria-busy="true"]').length)
+      .toBe(0);
+    const drawn = [
+      ...screen.container.querySelectorAll<HTMLElement>(".kgv-line:not([data-padding])"),
+    ];
+    const source = sourceLines.join("\n");
+    let offset = 0;
+
+    for (const [index, line] of sourceLines.entries()) {
+      const point = locateSource(composed, { source, offset }, (page) => pageSideAt(page, "right"));
+      expect.assert(point !== null);
+      const page = pageElements[point.pageIndex]?.getBoundingClientRect();
+      expect.assert(page !== undefined);
+      const scale = page.width / composed.layout.geometry.paperWidthMm;
+      const box = drawn[index]?.getBoundingClientRect();
+      expect.assert(box !== undefined);
+
+      expect(page.left + point.xMm * scale).toBeCloseTo((box.left + box.right) / 2, 0);
+      expect(page.top + point.yMm * scale).toBeCloseTo(box.top, 0);
+      offset += line.length + 1;
+    }
+    expect(pageElements.length).toBeGreaterThan(1);
+  });
+}
+
+test("scrolls to a source position only when it is out of view", async ({ renderViewer }) => {
+  const ref = createRef<NovelViewHandle>();
+  const { screen, composed } = await renderViewer({ text: sourceLines.join("\n"), flow }, { ref });
+  screen.container.style.height = "600px";
+  const viewport = screen.container.querySelector<HTMLElement>(".kgv-viewport");
+  expect.assert(viewport !== null);
+  const { source } = composed.parsed;
+
+  ref.current?.scrollToSource({ source, offset: 1 });
+  await new Promise(requestAnimationFrame);
+  const atVisibleLine = viewport.scrollTop;
+  ref.current?.scrollToSource({ source, offset: source.length });
+
+  expect(atVisibleLine).toBe(0);
+  await expect.poll(() => viewport.scrollTop).toBeGreaterThan(0);
+  expect(ref.current?.getVisiblePage()).toBe(composed.layout.pages.length - 1);
+});
+
+test("waits for the result of the edited text before scrolling to it", async ({ renderViewer }) => {
+  const ref = createRef<NovelViewHandle>();
+  const { screen, typography } = await renderViewer({ text: "短い本文", flow }, { ref });
+  screen.container.style.height = "600px";
+  const viewport = screen.container.querySelector<HTMLElement>(".kgv-viewport");
+  expect.assert(viewport !== null);
+  const source = sourceLines.join("\n");
+  const parsed = parseManuscript(source);
+  expect.assert(parsed.ok);
+  const edited = composeManuscript(parsed.value, {
+    composer: novelComposer,
+    settings: NovelCompositionSettings.defaults,
+  });
+  expect.assert(edited.ok);
+
+  ref.current?.scrollToSource({ source, offset: source.length });
+  await new Promise(requestAnimationFrame);
+  const beforeResult = viewport.scrollTop;
+  await screen.rerender(<NovelViewer ref={ref} composed={edited.value} typography={typography} />);
+
+  expect(beforeResult).toBe(0);
+  await expect.poll(() => viewport.scrollTop).toBeGreaterThan(0);
+});
 
 test("selects manuscript characters natively without a break between each glyph", async ({
   renderViewer,

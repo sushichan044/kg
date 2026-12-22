@@ -1,5 +1,5 @@
 import { DiagnosticPopover } from "@sushichan044/kg-viewer";
-import type { ManuscriptResults } from "@sushichan044/kg-viewer";
+import type { ManuscriptResults, SourcePosition } from "@sushichan044/kg-viewer";
 import {
   LineNumbers,
   ManuscriptDiagnostics,
@@ -69,6 +69,10 @@ type ManuscriptEditorProps = Readonly<{
   results: ManuscriptResults;
   notation: Notation;
   editable: boolean;
+  /**
+   * エディタを作るときに一度だけ読む
+   */
+  onCaretChange: (caret: SourcePosition) => void;
   ref?: Ref<ManuscriptEditorHandle>;
 }>;
 
@@ -77,6 +81,7 @@ export function ManuscriptEditor({
   results,
   notation,
   editable,
+  onCaretChange,
   ref,
 }: ManuscriptEditorProps) {
   const [hovered, setHovered] = useState<HoveredDiagnostics | null>(null);
@@ -90,7 +95,7 @@ export function ManuscriptEditor({
     LineNumbers,
     ParagraphIndent,
     ManuscriptNotation.configure({ notation, dimMarkers: true }),
-    ManuscriptUpdate.configure({ onSourceChange: draft.edit }),
+    ManuscriptUpdate.configure({ onSourceChange: draft.edit, onCaretChange }),
     ManuscriptDiagnostics.configure({ results, onHover: setHovered }),
   ]);
   const [content] = useState(() => toManuscriptContent(draft.source));
