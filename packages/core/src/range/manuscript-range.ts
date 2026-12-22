@@ -24,6 +24,20 @@ type ManuscriptRangeInput = Readonly<{
   graphemes: Bounds;
 }>;
 
+/**
+ * 範囲を動かす量。座標系ごとに異なるのは、記法の文字がソースにしか無いからである。
+ */
+export type RangeOffset = Readonly<{ source: number; display: number; graphemes: number }>;
+
+function extend(target: { start: number; end: number }, bounds: Bounds): void {
+  target.start = Math.min(target.start, bounds.start);
+  target.end = Math.max(target.end, bounds.end);
+}
+
+function brand(range: ManuscriptRangeInput): ManuscriptRange {
+  return range as ManuscriptRange;
+}
+
 export const ManuscriptRange = {
   schema: ManuscriptRangeSchema,
 
@@ -34,25 +48,47 @@ export const ManuscriptRange = {
    */
   of: (input: ManuscriptRangeInput): ManuscriptRange => v.parse(ManuscriptRangeSchema, input),
 
+  /**
+   * 検証済みの範囲だけから計算した範囲にブランドを付ける。字ごとに呼ばれる箇所で、
+   * スキーマを通す時間を省くために使う。
+   */
+  derive: brand,
+
   merge: (ranges: ReadonlyArray<ManuscriptRange | null>): ManuscriptRange | null => {
     const present = ranges.filter((range) => range !== null);
-    if (present.length === 0) return null;
+    const [first] = present;
+    if (first === undefined) return null;
+    if (present.length === 1) return first;
 
-    return ManuscriptRange.of({
+    const source = { start: first.source.start, end: first.source.end };
+    const display = { start: first.display.start, end: first.display.end };
+    const graphemes = { start: first.graphemes.start, end: first.graphemes.end };
+    for (const range of present) {
+      extend(source, range.source);
+      extend(display, range.display);
+      extend(graphemes, range.graphemes);
+    }
+    return brand({ source, display, graphemes });
+  },
+
+  /**
+   * 段落の中での位置と原稿の中での位置を行き来するために、範囲を平行に動かす。
+   */
+  shift: (range: ManuscriptRange, offset: RangeOffset): ManuscriptRange =>
+    brand({
       source: {
-        start: Math.min(...present.map(({ source }) => source.start)),
-        end: Math.max(...present.map(({ source }) => source.end)),
+        start: range.source.start + offset.source,
+        end: range.source.end + offset.source,
       },
       display: {
-        start: Math.min(...present.map(({ display }) => display.start)),
-        end: Math.max(...present.map(({ display }) => display.end)),
+        start: range.display.start + offset.display,
+        end: range.display.end + offset.display,
       },
       graphemes: {
-        start: Math.min(...present.map(({ graphemes }) => graphemes.start)),
-        end: Math.max(...present.map(({ graphemes }) => graphemes.end)),
+        start: range.graphemes.start + offset.graphemes,
+        end: range.graphemes.end + offset.graphemes,
       },
-    });
-  },
+    }),
 
   overlaps: (range: ManuscriptRange, other: ManuscriptRange): boolean =>
     range.graphemes.start < other.graphemes.end && range.graphemes.end > other.graphemes.start,

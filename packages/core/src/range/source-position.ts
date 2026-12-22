@@ -13,6 +13,20 @@ const SourcePositionSchema = readonlyObject({
  */
 export type SourcePosition = v.InferOutput<typeof SourcePositionSchema>;
 
+/**
+ * 直前に調べたソースの行頭。診断は同じソースについて続けて作られるので、1 件ごとに先頭から数え直さない。
+ */
+let latest: Readonly<{ source: string; starts: readonly number[] }> = { source: "", starts: [0] };
+
+function lineStartsOf(source: string): readonly number[] {
+  if (latest.source === source) return latest.starts;
+  const starts = [0];
+  for (const { index, 0: lineBreak } of source.matchAll(/\r\n|\r|\n/gu))
+    starts.push(index + lineBreak.length);
+  latest = { source, starts };
+  return starts;
+}
+
 export const SourcePosition = {
   schema: SourcePositionSchema,
 
@@ -20,23 +34,15 @@ export const SourcePosition = {
    * CRLF、CR、LF をそれぞれ 1 つの改行として数える。列は行頭からの UTF-16 コード単位数。
    */
   at: (source: string, offset: number): SourcePosition => {
-    let line = 1;
-    let lineStart = 0;
-    let index = 0;
-    while (index < offset) {
-      if (source[index] === "\r") {
-        index += source[index + 1] === "\n" ? 2 : 1;
-        line += 1;
-        lineStart = index;
-      } else if (source[index] === "\n") {
-        index += 1;
-        line += 1;
-        lineStart = index;
-      } else {
-        index += 1;
-      }
+    const starts = lineStartsOf(source);
+    let low = 0;
+    let high = starts.length;
+    while (low < high) {
+      const middle = Math.floor((low + high) / 2);
+      if ((starts[middle] ?? Infinity) <= offset) low = middle + 1;
+      else high = middle;
     }
 
-    return { offset, line, column: offset - lineStart + 1 };
+    return { offset, line: low, column: offset - (starts[low - 1] ?? 0) + 1 };
   },
 } as const;

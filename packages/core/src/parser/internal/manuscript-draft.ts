@@ -1,13 +1,15 @@
 import * as v from "valibot";
 
+import { readonlyArray } from "../../internal/schema";
 import { graphemeSegmenter } from "../../internal/segmenter";
-import type { ManuscriptAnnotation } from "../annotation/manuscript-annotation";
+import { ManuscriptAnnotation } from "../annotation/manuscript-annotation";
 import type { ParsedGrapheme } from "../parsed-grapheme";
 import { ParsedManuscript } from "../parsed-manuscript";
 
 /**
  * ドラフトはスキーマの_入力_型である。DTO と同じ形だが、可変でブランドが付かない。
- * パーサーがその場で値を伸ばしていき、`build` が一度のパースで木全体にブランドを付けられる。
+ * パーサーがその場で値を伸ばしていき、`build` がまとめてブランドを付ける。書記素はこのファイルの
+ * 計算だけから作るので、スキーマを通さない。注釈は各パーサーが組み立てるので、ここで検証する。
  */
 type GraphemeDraft = v.InferInput<typeof ParsedGrapheme.schema>;
 type AnnotationDraft = v.InferInput<typeof ManuscriptAnnotation.schema>;
@@ -21,6 +23,8 @@ type ManuscriptDraft = Readonly<{
   annotate: (annotation: AnnotationDraft) => void;
   build: () => ParsedManuscript;
 }>;
+
+const annotationsSchema = readonlyArray(ManuscriptAnnotation.schema);
 
 /**
  * 別々の呼び出しで追加したテキストが、1 つの書記素になることもある（基底文字に結合文字が続く
@@ -83,11 +87,11 @@ export function createManuscriptDraft(source: string): ManuscriptDraft {
     },
 
     build: () =>
-      v.parse(ParsedManuscript.schema, {
+      ParsedManuscript.trust({
         source,
         displayText: displayParts.join(""),
-        graphemes,
-        annotations,
+        graphemes: graphemes as ParsedGrapheme[],
+        annotations: v.parse(annotationsSchema, annotations),
       }),
   };
 }
