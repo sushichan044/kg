@@ -1,6 +1,6 @@
 # kg
 
-`kg` previews Japanese novels in vertical writing. It reads `.txt` manuscripts,
+`kg` edits and previews Japanese novels in vertical writing. It reads `.txt` manuscripts,
 including Kakuyomu and pixiv notation, typesets them into pages, and points out
 common writing mistakes.
 
@@ -14,7 +14,9 @@ go install github.com/sushichan044/kg@latest
 kg path/to/novel.txt
 ```
 
-Your browser opens the preview, which updates when you save the file. The server
+Your browser opens the manuscript next to its preview. What you write there is saved
+to the file, and what you save in another editor shows up there too. If both changed,
+kg asks which one to keep. The server
 keeps running in the background. Stop it with `kg --shutdown`. Run `kg --help` for
 all options.
 

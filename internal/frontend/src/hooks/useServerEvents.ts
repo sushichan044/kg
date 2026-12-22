@@ -6,6 +6,8 @@ type ServerEventHandlers = Readonly<{
   onCatalogChanged: () => void;
   // onFileChanged は、内容が変わったファイルの ID を渡して呼ばれる。
   onFileChanged: (id: string) => void;
+  // onServerReplaced は、サーバープロセスが入れ替わったときに呼ばれる。
+  onServerReplaced: () => void;
 }>;
 
 const StartedEventSchema = v.object({ pid: v.number() });
@@ -28,14 +30,16 @@ function parseEvent<TSchema extends v.GenericSchema>(
 }
 
 // useServerEvents はサーバーの SSE ストリームを購読する。
-// サーバープロセスが入れ替わると（`started` イベントの PID が新しくなると）ページを再読み込みする。
-// これにより、バイナリーを再ビルドするとブラウザーが自動で更新される。
+// サーバープロセスの入れ替わりは、`started` イベントの PID が新しくなったことで分かる。
 export function useServerEvents(handlers: ServerEventHandlers): void {
   const onCatalogChanged = useEffectEvent(() => {
     handlers.onCatalogChanged();
   });
   const onFileChanged = useEffectEvent((id: string) => {
     handlers.onFileChanged(id);
+  });
+  const onServerReplaced = useEffectEvent(() => {
+    handlers.onServerReplaced();
   });
 
   useEffect(() => {
@@ -46,12 +50,9 @@ export function useServerEvents(handlers: ServerEventHandlers): void {
       const started = parseEvent(StartedEventSchema, e.data);
       if (started === undefined) return;
       const id = String(started.pid);
-      if (knownPID !== null && knownPID !== id) {
-        window.location.reload();
-
-        return;
-      }
+      const replaced = knownPID !== null && knownPID !== id;
       knownPID = id;
+      if (replaced) onServerReplaced();
     });
 
     source.addEventListener("update", () => {

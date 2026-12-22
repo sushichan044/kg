@@ -101,7 +101,7 @@ export function App() {
     <>
       <div className="app" data-sidebar={sidebarOpen ? "open" : "closed"}>
         <a className="skip-link visually-hidden" href="#preview">
-          プレビューへスキップ
+          原稿へスキップ
         </a>
         <Sidebar files={workspace.files} selectedPath={highlightedPath} onSelect={clearDiagnostic}>
           {renderSettings("desktop-")}
@@ -111,7 +111,7 @@ export function App() {
           id="preview"
           className="preview"
           tabIndex={-1}
-          aria-label="プレビュー"
+          aria-label="原稿"
           aria-busy={pending}
           data-pending={pending ? "" : undefined}
         >
@@ -138,7 +138,7 @@ export function App() {
           ) : (
             <ManuscriptView
               file={workspace.document.file}
-              source={workspace.document.source}
+              draft={workspace.document.draft}
               manuscript={manuscript}
               composition={composition}
               notation={notation}
