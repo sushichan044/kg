@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.13.1](https://github.com/sushichan044/kg/compare/v0.13.0...v0.13.1) (2026-12-22)
+
+
+### Features
+
+* **viewer:** dim notation markers in TipTap editors ([3f3ebc9](https://github.com/sushichan044/kg/commit/3f3ebc98e22bf1c3c0aec3cd31525a02efa4842d))
+* **viewer:** 最初の組版が終わるまで白いページを表示できるようにする ([291f63c](https://github.com/sushichan044/kg/commit/291f63c7a686f6690b48141e0500e07f286aeb1a))
+
+
+### Bug Fixes
+
+* **core:** bundle hyphen so Vite development servers start ([f783c82](https://github.com/sushichan044/kg/commit/f783c82dd665c947fe319b157b9305217d05ed6a))
+
 ## [0.13.0](https://github.com/sushichan044/kg/compare/v0.12.0...v0.13.0) (2026-12-22)
 
 
