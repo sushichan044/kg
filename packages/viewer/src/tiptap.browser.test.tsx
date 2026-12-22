@@ -1,4 +1,9 @@
-import { parseManuscript } from "@sushichan044/kg-core";
+import {
+  composeManuscript,
+  novelComposer,
+  NovelCompositionSettings,
+  parseManuscript,
+} from "@sushichan044/kg-core";
 import { createDefaultProofreadingRules, proofreadManuscript } from "@sushichan044/kg-core/lint";
 import { Editor } from "@tiptap/core";
 import type { Extensions } from "@tiptap/core";
@@ -15,6 +20,7 @@ import {
   ManuscriptUpdate,
   PlainText,
   toManuscriptContent,
+  useManuscriptDiagnostics,
 } from "./tiptap";
 import type { HoveredDiagnostics } from "./tiptap";
 
@@ -280,4 +286,39 @@ test("explains every diagnostic under the pointer", async ({ createEditor }) => 
   expect(onClose).toHaveBeenCalledOnce();
   editor.commands.insertContentAt(1, "追記");
   expect(onHover).toHaveBeenLastCalledWith(null);
+});
+
+test("shows the diagnostics of each result in the editor", async ({ createEditor }) => {
+  const outputFor = (source: string) => {
+    const parsed = parseManuscript(source);
+    expect.assert(parsed.ok);
+    const composed = composeManuscript(parsed.value, {
+      composer: novelComposer,
+      settings: NovelCompositionSettings.defaults,
+    });
+    expect.assert(composed.ok);
+    return { composed: composed.value, diagnostics: proofread(source).diagnostics };
+  };
+  type Props = Readonly<{
+    editor: Editor | null;
+    output: ReturnType<typeof outputFor> | null;
+  }>;
+  const Host = ({ editor, output }: Props) => {
+    useManuscriptDiagnostics(editor, output);
+    return null;
+  };
+  const editor = createEditor("修正する。", [ManuscriptDiagnostics]);
+  const marks = () => editor.view.dom.querySelectorAll(".kgv-editor-diagnostic").length;
+  const first = outputFor("修正する。");
+
+  // 結果が先に届き、エディタがあとからできる場合
+  const screen = await render(<Host editor={null} output={null} />);
+  await screen.rerender(<Host editor={null} output={first} />);
+  await screen.rerender(<Host editor={editor} output={first} />);
+  const marksOfFirst = marks();
+  editor.commands.setContent(toManuscriptContent("　直した。"));
+  await screen.rerender(<Host editor={editor} output={outputFor("　直した。")} />);
+
+  expect(marksOfFirst).toBeGreaterThan(0);
+  expect(marks()).toBe(0);
 });

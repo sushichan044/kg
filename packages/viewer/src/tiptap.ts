@@ -8,3 +8,4 @@ export type {
 export { ManuscriptUpdate } from "./ManuscriptUpdate";
 export type { ManuscriptUpdateOptions } from "./ManuscriptUpdate";
 export { PlainText } from "./PlainText";
+export { useManuscriptDiagnostics } from "./use-manuscript-diagnostics";

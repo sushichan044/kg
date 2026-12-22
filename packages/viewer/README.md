@@ -81,11 +81,12 @@ import {
   ManuscriptUpdate,
   PlainText,
   toManuscriptContent,
+  useManuscriptDiagnostics,
 } from "@sushichan044/kg-viewer/tiptap";
 import type { HoveredDiagnostics } from "@sushichan044/kg-viewer/tiptap";
 import { EditorContent, useEditor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
 function Workspace({ initialSource }: { initialSource: string }) {
   const [source, setSource] = useState(initialSource);
@@ -106,13 +107,7 @@ function Workspace({ initialSource }: { initialSource: string }) {
     worker: createWorker, // from the quick start
   });
 
-  useEffect(() => {
-    if (output === null) return;
-    editor?.commands.setManuscriptDiagnostics({
-      source: output.composed.parsed.source,
-      diagnostics: output.diagnostics,
-    });
-  }, [editor, output]);
+  useManuscriptDiagnostics(editor, output);
 
   return (
     <>
@@ -323,7 +318,8 @@ from `@sushichan044/kg-viewer`.
 
 | Name                                                | Description                                                                                                      |
 | --------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| `setManuscriptDiagnostics({ source, diagnostics })` | Command. Highlights `diagnostics`, which were computed from `source`                                             |
+| `useManuscriptDiagnostics(editor, output)`          | Hook. Highlights the diagnostics of each `useManuscript` result                                                  |
+| `setManuscriptDiagnostics({ source, diagnostics })` | Command. The same without the hook. Highlights `diagnostics`, which were computed from `source`                  |
 | `clearManuscriptDiagnostics()`                      | Command. Removes the highlights                                                                                  |
 | `selectManuscriptDiagnostic(id)`                    | Command. Selects the text of a diagnostic and scrolls to it                                                      |
 | `onHover`                                           | Option of `ManuscriptDiagnostics`. Called with `{ anchor, diagnostics }`, or `null` when the pointer leaves      |
@@ -332,8 +328,8 @@ from `@sushichan044/kg-viewer`.
 | `getManuscriptSource(editor)`                       | Editor content to text, with LF line breaks                                                                      |
 | `DiagnosticPopover`                                 | Shows `diagnostics` next to `anchor`. Calls `onClose` on Escape. Inherits CSS variables from where you render it |
 
-- While you type, highlights move with the text. `setManuscriptDiagnostics` does
-  nothing if `source` is not the current text, so outdated results are safe to pass.
+- While you type, highlights move with the text. Results for a text that is no longer
+  the current one are ignored, so outdated results are safe to pass.
 - Each text block is a line. Other nodes are read with their TipTap `renderText`,
   so a custom node can stand for notation such as ruby.
 - TipTap reads options once, when the editor is created. Pass functions that stay
