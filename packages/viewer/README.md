@@ -357,8 +357,8 @@ Takes `source`, `notation`, `settings`, and `worker`, and returns:
 ### `NovelViewer`
 
 Pages near the visible one are drawn at once, and the rest shortly after, nearest
-first. A page that is not drawn yet has `aria-busy="true"`. To capture every page,
-wait until no `.kgv-page[aria-busy]` remains, or render one page at a time.
+first. A page that is not drawn yet has `aria-busy="true"`. To capture pages as
+images, use [`ManuscriptPage`](#manuscriptpage).
 
 Only `composed` is required.
 
@@ -379,6 +379,36 @@ Only `composed` is required.
 | `ariaLabel`          | Accessible name                                                                     |
 | `className`          | Class added to `.kgv-viewer`                                                        |
 | `ref`                | `scrollToPage(index)`, `scrollToDiagnostic(id)`, and `getVisiblePage()`             |
+
+### `ManuscriptPage`
+
+Draws one page at once, without scrolling, zoom, or a shadow. Use it to turn pages
+into images:
+
+```tsx
+const paper = createRef<HTMLDivElement>();
+flushSync(() => {
+  root.render(
+    <ManuscriptPage
+      composed={output.composed}
+      typography={output.typography}
+      index={0}
+      showGrid={false}
+      ref={paper}
+    />,
+  );
+});
+// Pass paper.current to your image library.
+```
+
+| Prop            | Description                                                                              |
+| --------------- | ---------------------------------------------------------------------------------------- |
+| `composed`      | The whole typeset manuscript. The page number and the margins follow from the page in it |
+| `typography`    | The fonts used to typeset it                                                             |
+| `index`         | The page to draw, from 0. Nothing is drawn if there is no such page                      |
+| `startPageSide` | Side of the first page, `"left"` or `"right"`. Default: `"right"`                        |
+| `showGrid`      | Draw grid lines. Default: `true`                                                         |
+| `ref`           | The element of the paper                                                                 |
 
 ### `DiagnosticList`
 

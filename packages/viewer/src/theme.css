@@ -34,6 +34,12 @@
   background: var(--kgv-surface);
 }
 
+.kgv-sheet {
+  --kgv-page-shadow: none;
+  color-scheme: light;
+  color: var(--kgv-text);
+}
+
 .kgv-page {
   background: var(--kgv-paper);
   box-shadow: var(--kgv-page-shadow);

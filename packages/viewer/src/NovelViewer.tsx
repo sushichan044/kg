@@ -16,15 +16,15 @@ import {
   useRef,
   useState,
 } from "react";
-import type { CSSProperties, Ref } from "react";
+import type { Ref } from "react";
 
 import { joinClassNames } from "./class-names";
 import { fitZoom } from "./fit-zoom";
 import { NovelPage } from "./NovelPage";
 import { pageDiagnostics, usePageContents } from "./page-content";
+import { pageSideAt, pageStyle } from "./page-style";
 import { copyManuscriptText } from "./selection-text";
 import type { ReadyTypography, RenderTypography } from "./typography";
-import { cssFontFeatures } from "./typography-profile";
 import { TypographyContext, TypographyProvider } from "./TypographyProvider";
 import { TypographyLoading, TypographyStatus } from "./TypographyStatus";
 import { useTypography } from "./use-typography";
@@ -101,32 +101,6 @@ export type NovelViewHandle = Readonly<{
   scrollToDiagnostic: (id: string) => void;
   getVisiblePage: () => number;
 }>;
-
-type NovelStyle = CSSProperties & {
-  "--kgv-cell-size": string;
-  "--kgv-line-gap": string;
-  "--kgv-line-length": number;
-  "--kgv-stage-gap": string;
-  "--kgv-margin-top": string;
-  "--kgv-margin-bottom": string;
-  "--kgv-margin-inner": string;
-  "--kgv-margin-outer": string;
-  "--kgv-manuscript-font": string;
-  "--kgv-fallback-font": string;
-  "--kgv-font-features": string;
-  "--kgv-western-kerning": string;
-  "--kgv-font-synthesis": string;
-  "--kgv-page-height": string;
-  "--kgv-page-width": string;
-  "--kgv-folio-top": string;
-};
-
-// 同梱フォントに無い字は、先頭のフォントを除いた並びで描く
-// 同梱フォントと代替フォントが同じ行に混ざると、縦組ではベースラインの合わせ方の差が左右のずれになる
-function fallbackFontFamily(family: string): string {
-  const separator = family.indexOf(",");
-  return separator === -1 ? family : family.slice(separator + 1).trim();
-}
 
 function diagnosticKey(pageIndex: number, id: string): string {
   return `${pageIndex}:${id}`;
@@ -302,24 +276,6 @@ function NovelViewerRenderer({
     if (pendingDiagnosticRef.current !== null) showDiagnostic(pendingDiagnosticRef.current);
   }, [activeDiagnosticId, pages, contents, diagnosticRequests]);
 
-  const style: NovelStyle = {
-    "--kgv-cell-size": `${geometry.cellSizeMm * (value / 100)}mm`,
-    "--kgv-line-gap": `${geometry.lineGapMm * (value / 100)}mm`,
-    "--kgv-line-length": composed.settings.flow.lineLengthEm,
-    "--kgv-stage-gap": `${geometry.stageGapMm * (value / 100)}mm`,
-    "--kgv-margin-top": `${geometry.topMm * (value / 100)}mm`,
-    "--kgv-margin-bottom": `${geometry.bottomMm * (value / 100)}mm`,
-    "--kgv-margin-inner": `${geometry.innerMm * (value / 100)}mm`,
-    "--kgv-margin-outer": `${geometry.outerMm * (value / 100)}mm`,
-    "--kgv-manuscript-font": fontFamily,
-    "--kgv-fallback-font": fallbackFontFamily(fontFamily),
-    "--kgv-font-features": cssFontFeatures(selectedFont),
-    "--kgv-western-kerning": selectedFont.rendering.westernKerning,
-    "--kgv-font-synthesis": selectedFont.rendering.synthesis,
-    "--kgv-page-height": `${geometry.paperHeightMm * (value / 100)}mm`,
-    "--kgv-page-width": `${geometry.paperWidthMm * (value / 100)}mm`,
-    "--kgv-folio-top": `${10 * (value / 100)}mm`,
-  };
   const ruleCellCount = Math.ceil(composed.settings.flow.lineLengthEm);
   const registerPage = (pageIndex: number, element: HTMLElement) => {
     pageRefs.current.set(pageIndex, element);
@@ -345,7 +301,11 @@ function NovelViewerRenderer({
       data-typography={usesTypography ? selectedFont.id : undefined}
     >
       <div ref={viewportRef} className="kgv-viewport">
-        <div className="kgv-stack" data-spread={spread ? "" : undefined} style={style}>
+        <div
+          className="kgv-stack"
+          data-spread={spread ? "" : undefined}
+          style={pageStyle(composed, fontFamily, value)}
+        >
           {contents.map(({ id, content }, pageIndex) => {
             return (
               <NovelPage
@@ -353,9 +313,7 @@ function NovelViewerRenderer({
                 content={content}
                 pageIndex={pageIndex}
                 pageCount={pages.length}
-                pageSide={
-                  pageIndex % 2 === 0 ? startPageSide : startPageSide === "right" ? "left" : "right"
-                }
+                pageSide={pageSideAt(pageIndex, startPageSide)}
                 gridRow={
                   spread
                     ? Math.floor((pageIndex + (startPageSide === "left" ? 1 : 0)) / 2) + 1
