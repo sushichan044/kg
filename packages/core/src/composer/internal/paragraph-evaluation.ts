@@ -1,7 +1,21 @@
 import type { CandidateLine } from "./candidate-line";
 
 const EPSILON = 1e-9;
-export type Score = readonly [number, number, number, number, number, number, number, number];
+/**
+ * 詰める調整可能量のうち、この割合を超えて使った行は、アキの詰まりが目に付くとみなす。
+ */
+const TIGHT_SHRINK_RATIO = 0.5;
+export type Score = readonly [
+  number,
+  number,
+  number,
+  number,
+  number,
+  number,
+  number,
+  number,
+  number,
+];
 export type ParagraphEvaluation = Readonly<{
   scoreFor: (
     line: CandidateLine,
@@ -25,6 +39,7 @@ function scoreFor(
     // 自然な行と同じ詰まり具合に見える。
     shrunk: mode === "shrunk" && line.deformationCost > EPSILON ? 1 : 0,
   };
+  const tight = modeCounts.shrunk === 1 && line.deformationRatio > TIGHT_SHRINK_RATIO + EPSILON;
   return {
     score: [
       modeCounts.forced,
@@ -33,6 +48,9 @@ function scoreFor(
       line.finalExpansionBadness,
       modeCounts.stretched,
       modeCounts.hanging,
+      // 1字だけの最終行（JLReq 3.5.3）を避けるために、空けた行やぶら下げた行を増やすことはしない。
+      // きつく詰めた行と同じ重さにして、約物のアキを詰め切ってまで追い込むことも避ける。
+      (line.isolatedEnding === true ? 1 : 0) + (tight ? 1 : 0),
       modeCounts.shrunk,
       line.deformationCost,
       line.deformationRatio ** 3,
@@ -52,6 +70,7 @@ export function addScore(left: Score, right: Score): Score {
     left[5] + right[5],
     left[6] + right[6],
     left[7] + right[7],
+    left[8] + right[8],
   ];
 }
 

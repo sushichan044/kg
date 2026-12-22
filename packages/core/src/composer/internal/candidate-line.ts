@@ -11,6 +11,10 @@ export type CandidateLine = ParagraphLinePlan &
     deformationRatio: number;
     deformationCost: number;
     finalExpansionBadness: number;
+    /**
+     * 折り返した段落の最終行に、約物を除いて1字しか残らないかどうか。
+     */
+    isolatedEnding?: boolean;
     nextCursor?: number;
   }>;
 type CandidateLineContext = Readonly<{
