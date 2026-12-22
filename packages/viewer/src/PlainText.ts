@@ -22,12 +22,24 @@ function writeSelection(view: EditorView, event: ClipboardEvent): boolean {
  */
 export const PlainText = Extension.create({
   name: "kgvPlainText",
+  // StarterKit の改行のキーより先に受け取る
+  priority: 1000,
 
   onBeforeCreate() {
     // 利用者が使う規則を選んでいるときは、それに従う
     const { options } = this.editor;
     if (options.enableInputRules === true) options.enableInputRules = false;
     if (options.enablePasteRules === true) options.enablePasteRules = false;
+  },
+
+  // 段落の中の改行は 1 行 1 段落の対応を崩すので、改行のキーはすべて段落を分ける
+  addKeyboardShortcuts() {
+    const enter = () => {
+      const { view } = this.editor;
+      const event = new KeyboardEvent("keydown", { key: "Enter" });
+      return view.someProp("handleKeyDown", (handle) => handle(view, event)) ?? false;
+    };
+    return { "Shift-Enter": enter, "Mod-Enter": enter };
   },
 
   addProseMirrorPlugins: () => [

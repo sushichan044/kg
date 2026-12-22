@@ -8,3 +8,8 @@ export type {
 export { ManuscriptUpdate } from "./ManuscriptUpdate";
 export type { ManuscriptUpdateOptions } from "./ManuscriptUpdate";
 export { PlainText } from "./PlainText";
+export { LineNumbers } from "./LineNumbers";
+export { ManuscriptNotation } from "./ManuscriptNotation";
+export type { ManuscriptNotationOptions } from "./ManuscriptNotation";
+export { ParagraphIndent } from "./ParagraphIndent";
+export type { ParagraphIndentOptions } from "./ParagraphIndent";
