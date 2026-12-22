@@ -61,7 +61,7 @@ export const DEFAULT_MANUSCRIPT_PREFERENCES: ManuscriptPreferences = {
   spread: false,
   startPageSide: "right",
   zoom: 100,
-  fit: false,
+  fit: true,
 };
 
 function readJson(key: string): unknown {

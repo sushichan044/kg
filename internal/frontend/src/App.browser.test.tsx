@@ -567,18 +567,11 @@ test("toggles the decorative grid without changing composition settings", async 
   novelSource.current = "あいう";
   await page.viewport(1280, 800);
   const screen = await renderApp();
-  await screen
-    .getByRole("complementary", { name: "ワークスペース" })
-    .getByText("表示", { exact: true })
-    .first()
-    .click();
 
   await waitFor(() => {
     expect(screen.container.querySelectorAll(".kgv-rule-cell").length).toBeGreaterThan(0);
   });
-  const toggle = screen.container.querySelector<HTMLInputElement>("#desktop-show-grid");
-  expect.assert(toggle !== null, "grid visibility setting did not render");
-  toggle.click();
+  await screen.getByRole("checkbox", { name: "マス目" }).click();
 
   await waitFor(() => {
     expect(screen.container.querySelectorAll(".kgv-rule-cell")).toHaveLength(0);
@@ -597,20 +590,13 @@ test("switches the persisted notation parser without auto-detecting source", asy
   novelSource.current = kakuyomuSource;
   await page.viewport(1280, 800);
   const screen = await renderApp();
-  await screen
-    .getByRole("complementary", { name: "ワークスペース" })
-    .getByText("記法", { exact: true })
-    .first()
-    .click();
 
   await waitFor(() => {
     expect(screen.container.querySelector(".kgv-viewer")).not.toBeNull();
     expect(screen.container.querySelectorAll("[data-annotation]")).toHaveLength(0);
   });
 
-  const kakuyomu = screen.container.querySelector<HTMLInputElement>("#desktop-notation-kakuyomu");
-  expect.assert(kakuyomu !== null, "Kakuyomu notation choice did not render");
-  kakuyomu.click();
+  await screen.getByRole("combobox", { name: "記法" }).selectOptions("kakuyomu");
 
   await waitFor(() => {
     expect(screen.container.querySelectorAll('[data-annotation="ruby"]')).toHaveLength(1);
@@ -626,25 +612,21 @@ test("shows fixed A5 dimensions and restores them after editing another paper fo
 }) => {
   await page.viewport(1280, 900);
   const screen = await renderApp();
-  await screen
-    .getByRole("complementary", { name: "ワークスペース" })
-    .getByText("用紙・組版・書体", { exact: true })
-    .first()
-    .click();
+  await screen.getByText("組版の詳細", { exact: true }).click();
   const settings = screen.getByRole("complementary");
 
-  await settings.getByText("A5固定組版", { exact: true }).click();
   await expect
     .element(settings.getByText("27字×23行×2段、文字サイズ12.7Q", { exact: true }))
     .toBeVisible();
-  expect(screen.container.querySelector('input[id="lineLengthEm"]')).toBeNull();
+  await expect
+    .element(settings.getByRole("spinbutton", { name: "一行の字数" }))
+    .not.toBeInTheDocument();
 
   await settings.getByRole("combobox", { name: "用紙" }).selectOptions("a4");
   await settings.getByRole("spinbutton", { name: "一行の字数" }).fill("30");
   await settings.getByRole("spinbutton", { name: "文字サイズ（Q）" }).fill("13");
 
   await settings.getByRole("combobox", { name: "用紙" }).selectOptions("a5");
-  await settings.getByText("A5固定組版", { exact: true }).click();
 
   await expect
     .element(settings.getByText("27字×23行×2段、文字サイズ12.7Q", { exact: true }))
@@ -671,11 +653,6 @@ test("lets a user correct an oversized format without saving invalid settings", 
 }) => {
   await page.viewport(1280, 900);
   const screen = await renderApp();
-  await screen
-    .getByRole("complementary", { name: "ワークスペース" })
-    .getByText("用紙・組版・書体", { exact: true })
-    .first()
-    .click();
   await expect.element(screen.getByRole("combobox", { name: "用紙" })).toBeVisible();
 
   await screen.getByRole("combobox", { name: "用紙" }).selectOptions("shinsho");
@@ -696,15 +673,10 @@ test("lets a user correct an oversized format without saving invalid settings", 
 test("selects the fixed A6 composition from the paper control", async ({ renderApp }) => {
   await page.viewport(1280, 900);
   const screen = await renderApp();
-  await screen
-    .getByRole("complementary", { name: "ワークスペース" })
-    .getByText("用紙・組版・書体", { exact: true })
-    .first()
-    .click();
+  await screen.getByText("組版の詳細", { exact: true }).click();
   const settings = screen.getByRole("complementary");
 
   await settings.getByRole("combobox", { name: "用紙" }).selectOptions("a6");
-  await settings.getByText("A6固定組版", { exact: true }).click();
 
   await expect
     .element(settings.getByText("41字×17行×1段、文字サイズ12Q", { exact: true }))
@@ -712,7 +684,9 @@ test("selects the fixed A6 composition from the paper control", async ({ renderA
   await expect
     .element(settings.getByText("行間7H、行送り19H、段間0mm", { exact: true }))
     .toBeVisible();
-  expect(screen.container.querySelector('input[id="lineLengthEm"]')).toBeNull();
+  await expect
+    .element(settings.getByRole("spinbutton", { name: "一行の字数" }))
+    .not.toBeInTheDocument();
   expect(JSON.parse(localStorage.getItem("kg.manuscript.preferences.v7") ?? "null")).toMatchObject({
     composition: {
       flow: { lineLengthEm: 41, linesPerStage: 17, stagesPerPage: 1 },
@@ -809,11 +783,6 @@ test("combines kana with dakuten only in the typefaces that need it", async ({
 }) => {
   novelSource.current = "あ゛ん゛";
   const screen = await renderApp();
-  await screen
-    .getByRole("complementary", { name: "ワークスペース" })
-    .getByText("用紙・組版・書体", { exact: true })
-    .first()
-    .click();
   await expect.element(screen.getByRole("combobox", { name: "書体" })).toBeVisible();
   await waitFor(() => {
     expect(screen.container.querySelector('[data-typography="mincho"]')).not.toBeNull();
@@ -846,11 +815,6 @@ test("keeps the previous preview while another font loads", async ({
 }) => {
   await page.viewport(1280, 800);
   const screen = await renderApp();
-  await screen
-    .getByRole("complementary", { name: "ワークスペース" })
-    .getByText("用紙・組版・書体", { exact: true })
-    .first()
-    .click();
   const preview = screen.getByRole("main");
   const exportButton = screen.getByRole("button", { name: "PNGをZIPで出力" }).first();
   await waitFor(() => {
@@ -882,11 +846,6 @@ test("switches back to an already loaded font without showing the loading text",
 }) => {
   await page.viewport(1280, 800);
   const screen = await renderApp();
-  await screen
-    .getByRole("complementary", { name: "ワークスペース" })
-    .getByText("用紙・組版・書体", { exact: true })
-    .first()
-    .click();
   await waitFor(() => {
     expect(screen.container.querySelector('[data-typography="mincho"]')).not.toBeNull();
   });
@@ -910,11 +869,6 @@ test("keeps settings available after font loading fails and recovers with anothe
 }) => {
   fontRequest.failure = true;
   const screen = await renderApp();
-  await screen
-    .getByRole("complementary", { name: "ワークスペース" })
-    .getByText("用紙・組版・書体", { exact: true })
-    .first()
-    .click();
   await expect.element(screen.getByRole("alert")).toBeVisible();
   await expect.element(screen.getByRole("combobox", { name: "書体" })).toBeVisible();
 
@@ -934,11 +888,7 @@ test("switches spread layout and chooses the starting page side", async ({
   novelSource.current = "あ".repeat(27 * 23 * 2 + 1);
   await page.viewport(1280, 800);
   const screen = await renderApp();
-  await screen
-    .getByRole("complementary", { name: "ワークスペース" })
-    .getByText("表示", { exact: true })
-    .first()
-    .click();
+  await screen.getByText("組版の詳細", { exact: true }).click();
   const toggle = screen.getByRole("checkbox", { name: "見開き表示" });
   const side = screen.getByRole("combobox", { name: "開始ページの位置" });
   await expect.element(toggle).not.toBeChecked();
@@ -960,11 +910,7 @@ test("switches spread layout and chooses the starting page side", async ({
   });
   await screen.unmount();
   const restored = await renderApp();
-  await restored
-    .getByRole("complementary", { name: "ワークスペース" })
-    .getByText("表示", { exact: true })
-    .first()
-    .click();
+  await restored.getByText("組版の詳細", { exact: true }).click();
 
   await expect.element(restored.getByRole("checkbox", { name: "見開き表示" })).toBeChecked();
   await expect
@@ -981,7 +927,9 @@ test("switches spread layout and chooses the starting page side", async ({
   });
 });
 
-test("keeps settings folded and restores the sidebar after hiding it", async ({ renderApp }) => {
+test("keeps typesetting details folded and restores the sidebar after hiding it", async ({
+  renderApp,
+}) => {
   await page.viewport(1440, 900);
   const screen = await renderApp();
   await expect
@@ -999,11 +947,6 @@ test("keeps settings folded and restores the sidebar after hiding it", async ({ 
     .toHaveAttribute("aria-expanded", "false");
   expect(preview.clientWidth).toBeGreaterThan(initialWidth);
   await screen.getByRole("button", { name: "サイドバー", exact: true }).click();
-  await screen
-    .getByRole("complementary", { name: "ワークスペース" })
-    .getByText("用紙・組版・書体", { exact: true })
-    .first()
-    .click();
   await expect.element(screen.getByRole("combobox", { name: "用紙" })).toBeVisible();
 });
 
@@ -1042,14 +985,40 @@ test("switches files with Command K and Ctrl K and restores focus on Escape", as
     .toBe("testdata/novel.txt");
 });
 
-test("allows zoom from 25 to 400 percent and persists manual zoom", async ({ renderApp }) => {
-  await page.viewport(1600, 900);
+test("fits a whole page in the preview pane until the user picks a zoom", async ({ renderApp }) => {
+  await page.viewport(1440, 900);
+  const screen = await renderApp();
+  const fit = screen.getByRole("button", { name: "ページに合わせる", exact: true });
+  await expect.element(fit).toHaveAttribute("aria-pressed", "true");
+  await expect.poll(() => screen.container.querySelector(".kgv-line")).not.toBeNull();
+  const viewport = screen.container.querySelector(".kgv-viewer");
+  const firstPage = screen.container.querySelector(".kgv-page");
+  expect.assert(viewport !== null && firstPage !== null);
+
+  const pane = viewport.getBoundingClientRect();
+  const paper = firstPage.getBoundingClientRect();
+
+  expect(paper.width).toBeLessThanOrEqual(pane.width);
+  expect(paper.height).toBeLessThanOrEqual(pane.height);
+  // 上下の余白を除いて、いっぱいに広げる
+  expect(paper.height).toBeGreaterThan(pane.height * 0.85);
+});
+
+test("moves from a fitted zoom to the nearest step, and persists manual zoom", async ({
+  renderApp,
+}) => {
+  await page.viewport(1440, 900);
   const screen = await renderApp();
   const zoom = screen.getByRole("main").getByLabelText("現在のズーム");
-  await expect.element(zoom).toHaveTextContent("100%");
+  const fit = screen.getByRole("button", { name: "ページに合わせる", exact: true });
+  await expect.element(fit).toHaveAttribute("aria-pressed", "true");
+  await expect.poll(() => zoom.element().textContent).toMatch(/^9\d%$/);
 
-  await screen.getByRole("button", { name: "縮小", exact: true }).click({ clickCount: 3 });
+  await screen.getByRole("button", { name: "縮小", exact: true }).click();
 
+  await expect.element(zoom).toHaveTextContent("75%");
+  await expect.element(fit).toHaveAttribute("aria-pressed", "false");
+  await screen.getByRole("button", { name: "縮小", exact: true }).click({ clickCount: 2 });
   await expect.element(zoom).toHaveTextContent("25%");
   await expect.element(screen.getByRole("button", { name: "縮小", exact: true })).toBeDisabled();
   await screen.getByRole("button", { name: "拡大", exact: true }).click({ clickCount: 15 });
@@ -1059,10 +1028,9 @@ test("allows zoom from 25 to 400 percent and persists manual zoom", async ({ ren
     zoom: 400,
     fit: false,
   });
-  await screen.getByRole("button", { name: "ページに合わせる", exact: true }).click();
-  await expect
-    .element(screen.getByRole("button", { name: "ページに合わせる", exact: true }))
-    .toHaveAttribute("aria-pressed", "true");
+  await fit.click();
+  await expect.element(fit).toHaveAttribute("aria-pressed", "true");
+  await expect.poll(() => zoom.element().textContent).toMatch(/^9\d%$/);
 });
 
 test("closes only the file palette when Escape is pressed over the settings dialog", async ({
@@ -1346,11 +1314,6 @@ test("disables the export while the viewer keeps a result made with other settin
     await expect.element(exportButton).toBeEnabled();
     workers[0]?.dispatchEvent(new ErrorEvent("error", { message: "boom" }));
 
-    await screen
-      .getByRole("complementary", { name: "ワークスペース" })
-      .getByText("用紙・組版・書体", { exact: true })
-      .first()
-      .click();
     await screen.getByRole("combobox", { name: "用紙" }).selectOptions("a4");
 
     await expect
