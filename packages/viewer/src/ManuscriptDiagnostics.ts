@@ -117,7 +117,8 @@ function diagnosticsAt(state: EditorState, position: number): ManuscriptDiagnost
 type ManuscriptDiagnosticsStorage = {
   composition: CompositionTracker | null;
   // 変換中に届いた指摘 変換中に DOM を作り替えると IME の変換が途切れるので、確定まで待たせる
-  waiting: SourceDiagnostics | null;
+  // 古い原稿への指摘があとから届いても、確定後の原稿に合うものを使えるよう、すべて残す
+  waiting: readonly SourceDiagnostics[];
 };
 
 /**
@@ -130,7 +131,7 @@ export const ManuscriptDiagnostics = Extension.create<
 >({
   name: "kgvManuscriptDiagnostics",
   addOptions: () => ({ onHover: () => {} }),
-  addStorage: () => ({ composition: null, waiting: null }),
+  addStorage: () => ({ composition: null, waiting: [] }),
 
   addCommands() {
     return {
@@ -138,7 +139,7 @@ export const ManuscriptDiagnostics = Extension.create<
         (next) =>
         ({ tr, dispatch }) => {
           if (this.storage.composition?.isActive() === true) {
-            if (dispatch) this.storage.waiting = next;
+            if (dispatch) this.storage.waiting = [...this.storage.waiting, next];
             return true;
           }
           const marks = marksFor(tr.doc, next);
@@ -150,7 +151,7 @@ export const ManuscriptDiagnostics = Extension.create<
         () =>
         ({ tr, dispatch }) => {
           if (dispatch) {
-            this.storage.waiting = null;
+            this.storage.waiting = [];
             replaceMarks(tr, NO_MARKS);
           }
           return true;
@@ -172,8 +173,8 @@ export const ManuscriptDiagnostics = Extension.create<
   addProseMirrorPlugins() {
     const composition = trackComposition(() => {
       const { waiting } = this.storage;
-      this.storage.waiting = null;
-      if (waiting !== null) this.editor.commands.setManuscriptDiagnostics(waiting);
+      this.storage.waiting = [];
+      for (const next of waiting) this.editor.commands.setManuscriptDiagnostics(next);
     });
     this.storage.composition = composition;
 

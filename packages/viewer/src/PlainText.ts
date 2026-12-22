@@ -1,5 +1,5 @@
 import { Extension } from "@tiptap/core";
-import { Plugin } from "@tiptap/pm/state";
+import { Plugin, TextSelection } from "@tiptap/pm/state";
 import type { EditorView } from "@tiptap/pm/view";
 
 import { readManuscript, sourceSlice } from "./manuscript-document";
@@ -62,11 +62,20 @@ export const PlainText = Extension.create({
           const source = event.dataTransfer?.getData("text/plain") ?? "";
           const target = view.posAtCoords({ left: event.clientX, top: event.clientY });
           if (moved || source === "" || target === null) return false;
-          view.dispatch(
-            view.state.tr
-              .replace(target.pos, target.pos, sourceSlice(source, view.state.schema))
-              .setMeta("uiEvent", "drop"),
+          const { tr, schema } = view.state;
+          tr.replace(target.pos, target.pos, sourceSlice(source, schema)).setMeta(
+            "uiEvent",
+            "drop",
           );
+          // ProseMirror の既定のドロップと同じく、入れた文字を選択する
+          tr.setSelection(
+            TextSelection.between(
+              tr.doc.resolve(target.pos),
+              tr.doc.resolve(tr.mapping.map(target.pos)),
+            ),
+          );
+          view.dispatch(tr);
+          view.focus();
           return true;
         },
       },

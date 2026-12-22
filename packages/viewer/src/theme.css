@@ -152,6 +152,7 @@
 /* 文字の無い位置への指摘。前後の文字を動かさないよう、幅を打ち消す。 */
 .kgv-editor-point {
   display: inline-block;
+  box-sizing: border-box;
   inline-size: 0.65em;
   block-size: 1em;
   margin-inline-end: -0.65em;

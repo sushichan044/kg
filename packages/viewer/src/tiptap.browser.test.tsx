@@ -136,6 +136,27 @@ test("copies the selected lines as plain text only", ({ createEditor }) => {
   expect(copy.clipboardData?.getData("text/plain")).toBe(source);
 });
 
+test("inserts dropped text and selects it", ({ createEditor }) => {
+  const editor = createEditor("前半", [PlainText]);
+  const end = editor.view.coordsAtPos(3);
+  const dataTransfer = new DataTransfer();
+  dataTransfer.setData("text/plain", "後\n\n半");
+
+  editor.view.dom.dispatchEvent(
+    new DragEvent("drop", {
+      bubbles: true,
+      cancelable: true,
+      clientX: end.left,
+      clientY: (end.top + end.bottom) / 2,
+      dataTransfer,
+    }),
+  );
+  editor.commands.insertContent("続き");
+
+  expect(getManuscriptSource(editor)).toBe("前半続き");
+  expect(editor.isFocused).toBe(true);
+});
+
 test("cuts the selected lines", ({ createEditor }) => {
   const editor = createEditor("前半\n\n後半", [PlainText]);
   editor.view.focus();
@@ -206,6 +227,7 @@ test("waits for the IME composition before marking", async ({ createEditor }) =>
   compose(editor, result.source);
   await expect.poll(() => editor.getText()).toBe(result.source);
   editor.commands.setManuscriptDiagnostics(result);
+  editor.commands.setManuscriptDiagnostics(proofread("古い原稿。"));
   const marksWhileComposing = markedTexts(editor);
   commit(editor, result.source);
 
