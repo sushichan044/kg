@@ -1,8 +1,7 @@
 import * as v from "valibot";
 
-import { A5_PAGE_FORMAT } from "../appearance/a5-page-format";
-import { A6_PAGE_FORMAT } from "../appearance/a6-page-format";
 import { ManuscriptAppearanceSettings } from "../appearance/appearance-settings";
+import { FixedPageFormat } from "../appearance/fixed-page-format";
 import type { PaperSizeId } from "../appearance/paper-size-id";
 import { validAdditionalSentenceEndingMarks } from "../internal/japanese-punctuation";
 import { readonlyObject } from "../internal/schema";
@@ -42,12 +41,7 @@ const NovelCompositionSettingsSchema = v.pipe(
     "line gap must leave room for half-size annotations",
   ),
   v.check(({ flow, appearance, page }) => {
-    const format =
-      appearance.paperSize === "a5"
-        ? A5_PAGE_FORMAT
-        : appearance.paperSize === "a6"
-          ? A6_PAGE_FORMAT
-          : null;
+    const format = FixedPageFormat.of(appearance.paperSize);
     return (
       format === null ||
       (appearance.fontSizeQ === format.fontSizeQ &&
@@ -80,6 +74,11 @@ export const NovelCompositionSettings = {
   } as const satisfies NovelCompositionSettings,
 
   /**
+   * `flow`、`page`、`fontSizeQ` を変えられない用紙サイズかどうか。
+   */
+  isFixedPaper: (paperSize: PaperSizeId): boolean => FixedPageFormat.of(paperSize) !== null,
+
+  /**
    * 決まった判型の A5 判か A6 判を選ぶか、それ以外の用紙サイズに現在のグリッドを中央そろえで置く。
    */
   forPaper: (
@@ -87,7 +86,7 @@ export const NovelCompositionSettings = {
     settings: NovelCompositionSettings,
   ): NovelCompositionSettings => {
     const appearance = { ...settings.appearance, paperSize };
-    const format = paperSize === "a5" ? A5_PAGE_FORMAT : paperSize === "a6" ? A6_PAGE_FORMAT : null;
+    const format = FixedPageFormat.of(paperSize);
     if (format !== null)
       return {
         ...settings,

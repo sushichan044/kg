@@ -8,8 +8,8 @@ import {
 } from "react-router";
 
 import { FileSwitcher } from "./components/FileSwitcher";
+import { SettingsPanel } from "./components/SettingsPanel";
 import { Sidebar } from "./components/Sidebar";
-import { SettingsPanel } from "./components/ViewerControls";
 import { loadManuscriptPreferences, saveManuscriptPreferences } from "./lib/storage";
 import { manuscriptReducer } from "./manuscript";
 import type { ManuscriptAction, ManuscriptState } from "./manuscript";
