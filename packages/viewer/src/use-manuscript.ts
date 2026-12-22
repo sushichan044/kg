@@ -4,7 +4,7 @@ import { createMainThreadEngine, createWorkerEngine } from "./manuscript-engine"
 import type { ManuscriptWorkerSource } from "./manuscript-engine";
 import type { ManuscriptInput } from "./manuscript-pipeline";
 import { ManuscriptSession } from "./manuscript-session";
-import type { ManuscriptSnapshot } from "./manuscript-session";
+import type { ManuscriptResults, ManuscriptSnapshot } from "./manuscript-session";
 
 export type UseManuscriptOptions = ManuscriptInput &
   Readonly<{
@@ -15,7 +15,14 @@ export type UseManuscriptOptions = ManuscriptInput &
     worker?: ManuscriptWorkerSource;
   }>;
 
-export type ManuscriptState = ManuscriptSnapshot & Readonly<{ retry: () => void }>;
+export type ManuscriptState = ManuscriptSnapshot &
+  Readonly<{
+    retry: () => void;
+    /**
+     * 同じ結果を React の外で購読するためのストア 再レンダーしても同じものを返す
+     */
+    results: ManuscriptResults;
+  }>;
 
 /**
  * 原稿を parse から校正まで処理し、組版結果と診断を返す
@@ -41,5 +48,9 @@ export function useManuscript({ source, notation, settings, worker }: UseManuscr
     session.request({ source, notation, settings });
   }, [session, source, notation, settings]);
 
-  return { ...snapshot, retry: session.retry.bind(session) } satisfies ManuscriptState;
+  return {
+    ...snapshot,
+    retry: session.retry.bind(session),
+    results: session,
+  } satisfies ManuscriptState;
 }
