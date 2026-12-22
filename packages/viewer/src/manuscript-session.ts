@@ -36,6 +36,17 @@ export type ManuscriptSnapshot = Readonly<{
   failure: ManuscriptFailure | null;
 }>;
 
+/**
+ * 組版と校正の結果を React の外から読むためのストア
+ */
+export type ManuscriptResults = Readonly<{
+  /**
+   * 結果が変わるたびに listener を呼ぶ 戻り値で購読をやめる
+   */
+  subscribe: (listener: () => void) => () => void;
+  getSnapshot: () => ManuscriptSnapshot;
+}>;
+
 type RenderFontLoader = (fontPreset: FontPresetId) => ReturnType<typeof loadRenderTypography>;
 
 export type ManuscriptSessionDeps = Readonly<{ loadRenderTypography?: RenderFontLoader }>;
@@ -51,7 +62,7 @@ function keyOf({ source, notation, settings }: ManuscriptInput): string {
  * 処理中に届いた入力は最新の 1 件だけを待たせ、古いものは計算を始める前に捨てる
  * 結果を待つあいだは直前の output を残す
  */
-export class ManuscriptSession {
+export class ManuscriptSession implements ManuscriptResults {
   readonly #deps: ManuscriptSessionDeps;
   readonly #listeners = new Set<() => void>();
   #snapshot: ManuscriptSnapshot = INITIAL;

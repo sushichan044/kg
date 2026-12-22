@@ -1,0 +1,84 @@
+import { Extension } from "@tiptap/core";
+import { Plugin, TextSelection } from "@tiptap/pm/state";
+import type { EditorView } from "@tiptap/pm/view";
+
+import { readManuscript, sourceSlice } from "./manuscript-document";
+
+function writeSelection(view: EditorView, event: ClipboardEvent): boolean {
+  if (view.state.selection.empty || event.clipboardData === null) return false;
+  const { text } = view.serializeForClipboard(view.state.selection.content());
+  event.preventDefault();
+  event.clipboardData.clearData();
+  event.clipboardData.setData("text/plain", text);
+  return true;
+}
+
+/**
+ * エディタの内容をプレーンテキストとして扱う TipTap の拡張
+ *
+ * 1 段落を 1 行とし、入力、コピー、貼り付け、ドロップのどれでも文字と改行をそのまま保つ
+ * TipTap の既定は書式付きの文章を前提にしている
+ * 記号の入力を見出しやリストに変え、コピーでは段落の間に空行を足し、貼り付けでは続く改行を 1 つの区切りにまとめる
+ */
+export const PlainText = Extension.create({
+  name: "kgvPlainText",
+
+  onBeforeCreate() {
+    // 利用者が使う規則を選んでいるときは、それに従う
+    const { options } = this.editor;
+    if (options.enableInputRules === true) options.enableInputRules = false;
+    if (options.enablePasteRules === true) options.enablePasteRules = false;
+  },
+
+  addProseMirrorPlugins: () => [
+    new Plugin({
+      props: {
+        clipboardTextSerializer: ({ content }, { state }) =>
+          readManuscript(state.schema.topNodeType.create(null, content)).source,
+        handleDOMEvents: {
+          copy: writeSelection,
+          cut(view, event) {
+            if (!view.editable || !writeSelection(view, event)) return false;
+            view.dispatch(
+              view.state.tr.deleteSelection().scrollIntoView().setMeta("uiEvent", "cut"),
+            );
+            return true;
+          },
+        },
+        // 書式付きの内容が来ても、同時に渡されるプレーンテキストだけを使う
+        handlePaste(view, event) {
+          const source = event.clipboardData?.getData("text/plain") ?? "";
+          if (source === "") return false;
+          view.dispatch(
+            view.state.tr
+              .replaceSelection(sourceSlice(source, view.state.schema))
+              .setMeta("paste", true)
+              .setMeta("uiEvent", "paste")
+              .scrollIntoView(),
+          );
+          return true;
+        },
+        handleDrop(view, event, _slice, moved) {
+          const source = event.dataTransfer?.getData("text/plain") ?? "";
+          const target = view.posAtCoords({ left: event.clientX, top: event.clientY });
+          if (moved || source === "" || target === null) return false;
+          const { tr, schema } = view.state;
+          tr.replace(target.pos, target.pos, sourceSlice(source, schema)).setMeta(
+            "uiEvent",
+            "drop",
+          );
+          // ProseMirror の既定のドロップと同じく、入れた文字を選択する
+          tr.setSelection(
+            TextSelection.between(
+              tr.doc.resolve(target.pos),
+              tr.doc.resolve(tr.mapping.map(target.pos)),
+            ),
+          );
+          view.dispatch(tr);
+          view.focus();
+          return true;
+        },
+      },
+    }),
+  ],
+});

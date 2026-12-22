@@ -1,5 +1,7 @@
 export { DiagnosticList } from "./DiagnosticList";
 export type { DiagnosticListProps } from "./DiagnosticList";
+export { DiagnosticPopover } from "./DiagnosticPopover";
+export type { DiagnosticPopoverProps } from "./DiagnosticPopover";
 export { NovelViewer } from "./NovelViewer";
 export type {
   NovelViewerProps,
@@ -19,5 +21,5 @@ export type {
   ManuscriptNotation,
   ProcessedManuscript,
 } from "./manuscript-pipeline";
-export type { ManuscriptOutput } from "./manuscript-session";
+export type { ManuscriptOutput, ManuscriptResults, ManuscriptSnapshot } from "./manuscript-session";
 export type { ManuscriptWorkerSource } from "./manuscript-engine";
