@@ -23,6 +23,7 @@ import {
   NamespacedId,
 } from "@sushichan044/kg-core/plugin";
 import { useState } from "react";
+import { createRoot } from "react-dom/client";
 import { expect, test as base } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 import { render } from "vitest-browser-react";
@@ -1032,4 +1033,40 @@ test("shows a blank page until the first result, and keeps the zoom", async () =
   expect(screen.container.querySelector(".kgv-page")?.getBoundingClientRect().toJSON()).toEqual(
     size,
   );
+});
+
+test("fits a page of another paper size before it is painted", async ({ onTestFinished }) => {
+  const viewer = (paper: "a5" | "a6") => (
+    <NovelViewer
+      composed={null}
+      settings={NovelCompositionSettings.forPaper(paper, NovelCompositionSettings.defaults)}
+      fit
+    />
+  );
+  const container = document.createElement("div");
+  container.style.width = "600px";
+  container.style.height = "400px";
+  document.body.append(container);
+  const root = createRoot(container);
+  onTestFinished(() => {
+    root.unmount();
+    container.remove();
+  });
+  const pageHeight = () => container.querySelector(".kgv-page")?.getBoundingClientRect().height;
+  root.render(viewer("a6"));
+  await expect.poll(pageHeight).toBeLessThan(400);
+  // 描画より前に呼ばれるので、画面に出る大きさだけを見られる
+  const heights: Array<number | undefined> = [];
+  const observer = new MutationObserver(() => {
+    heights.push(pageHeight());
+  });
+  observer.observe(container, { attributes: true, subtree: true });
+  onTestFinished(() => {
+    observer.disconnect();
+  });
+
+  root.render(viewer("a5"));
+  await expect.poll(() => heights.length).toBeGreaterThan(0);
+
+  expect(Math.max(...heights.map((height) => height ?? Infinity))).toBeLessThan(400);
 });
