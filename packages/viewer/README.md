@@ -55,6 +55,9 @@ export function Preview({ source }: { source: string }) {
 `output` is `null` until the first result. `NovelViewer` then shows a blank page in the
 paper size of `settings`. An empty manuscript is a blank page too.
 
+Pass `source` on every edit, without a debounce. `useManuscript` skips outdated input itself,
+and with a long manuscript, a state update from a timer can wait until every page is drawn.
+
 `NovelViewer` fills the height of its parent, so give the parent a height.
 
 With Vite, add this to `vite.config.ts`:
@@ -354,8 +357,8 @@ Takes `source`, `notation`, `settings`, and `worker`, and returns:
 ### `NovelViewer`
 
 Pages near the visible one are drawn at once, and the rest shortly after, nearest
-first. A page that is not drawn yet has `aria-busy="true"`. To capture every page,
-wait until no `.kgv-page[aria-busy]` remains, or render one page at a time.
+first. A page that is not drawn yet has `aria-busy="true"`. To capture pages as
+images, use [`ManuscriptPage`](#manuscriptpage).
 
 Only `composed` is required.
 
@@ -376,6 +379,36 @@ Only `composed` is required.
 | `ariaLabel`          | Accessible name                                                                     |
 | `className`          | Class added to `.kgv-viewer`                                                        |
 | `ref`                | `scrollToPage(index)`, `scrollToDiagnostic(id)`, and `getVisiblePage()`             |
+
+### `ManuscriptPage`
+
+Draws one page at once, without scrolling, zoom, or a shadow. Use it to turn pages
+into images:
+
+```tsx
+const paper = createRef<HTMLDivElement>();
+flushSync(() => {
+  root.render(
+    <ManuscriptPage
+      composed={output.composed}
+      typography={output.typography}
+      index={0}
+      showGrid={false}
+      ref={paper}
+    />,
+  );
+});
+// Pass paper.current to your image library.
+```
+
+| Prop            | Description                                                                              |
+| --------------- | ---------------------------------------------------------------------------------------- |
+| `composed`      | The whole typeset manuscript. The page number and the margins follow from the page in it |
+| `typography`    | The fonts used to typeset it                                                             |
+| `index`         | The page to draw, from 0. Nothing is drawn if there is no such page                      |
+| `startPageSide` | Side of the first page, `"left"` or `"right"`. Default: `"right"`                        |
+| `showGrid`      | Draw grid lines. Default: `true`                                                         |
+| `ref`           | The element of the paper                                                                 |
 
 ### `DiagnosticList`
 

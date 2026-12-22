@@ -12,7 +12,7 @@ import {
 import type { Api } from "./export-encoder.worker";
 
 export async function exportPages(
-  host: HTMLElement,
+  drawPage: (index: number) => HTMLElement | null,
   composed: NovelComposedManuscript,
   typography: RenderTypography,
   filename: string,
@@ -20,18 +20,8 @@ export async function exportPages(
 ): Promise<void> {
   await document.fonts.ready;
   signal.throwIfAborted();
-  // ビューアーは離れたページを後から描くので、すべて描き終わるまで待つ
-  while (host.querySelector(".kgv-page[aria-busy]") !== null) {
-    // eslint-disable-next-line no-await-in-loop
-    await new Promise((resolve) => {
-      setTimeout(resolve, 50);
-    });
-    signal.throwIfAborted();
-  }
-  const pages = Array.from(host.querySelectorAll<HTMLElement>(".kgv-page"));
-  if (pages.length !== composed.layout.pages.length)
-    throw new Error("ページを準備できませんでした");
-  const digits = Math.max(3, String(pages.length).length);
+  const pageCount = composed.layout.pages.length;
+  const digits = Math.max(3, String(pageCount).length);
   const { paperWidthMm, paperHeightMm } = composed.layout.geometry;
   const width = Math.round((paperWidthMm * 600) / 25.4);
   const height = Math.round((paperHeightMm * 600) / 25.4);
@@ -42,10 +32,10 @@ export async function exportPages(
   // そのため try/finally で、終了時（成功・失敗・中断）に必ず Worker を止める
   let bytes: Uint8Array<ArrayBuffer>;
   try {
-    for (const [index, page] of pages.entries()) {
+    for (let index = 0; index < pageCount; index += 1) {
       signal.throwIfAborted();
-      page.style.contentVisibility = "visible";
-      page.style.boxShadow = "none";
+      const page = drawPage(index);
+      if (page === null) throw new Error("ページを準備できませんでした");
       // 1 ページずつ描画すると、600 dpi で必要になるキャンバスのメモリを抑えられる。
       // eslint-disable-next-line no-await-in-loop
       const canvas = await snapdom.toCanvas(page, {
