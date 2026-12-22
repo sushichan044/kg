@@ -149,12 +149,20 @@ and React DOM remain peer dependencies.
 processing results from the viewer's `useManuscript`. It also owns:
 
 - file catalog and content requests;
+- the editor, and drafts that save themselves to the file;
 - server-sent file events;
 - selected document and diagnostic state;
 - composition settings, grid visibility, and zoom;
 - PNG export, encoded in a worker of its own;
 - desktop and mobile shells; and
 - local and session persistence.
+
+A `Draft` holds the text being edited and the revision on disk it is based on. It
+saves shortly after typing stops. A change made outside kg is brought into the
+editor when there is no unsaved edit. Otherwise nothing is saved until the user
+chooses which text to keep. Drafts outlive a switch to another file, so an edit that
+could not be saved stays available. The editor connects the viewer's TipTap
+extensions; core and viewer know nothing about files.
 
 Processing failures replace the preview with an explicit error instead of
 showing a stale composed snapshot. The pipeline runs in a worker. After an edit,
@@ -193,7 +201,7 @@ from outside the type system.
 
 ## Non-goals
 
-The architecture does not provide print-accurate typesetting, source editing,
-automatic correction, or generic annotations. The optional ruling is not a promise that the layout
+The architecture does not provide print-accurate typesetting, automatic
+correction, or generic annotations. The optional ruling is not a promise that the layout
 behaves like manuscript paper. Those capabilities require concrete use cases
 before their contracts are added.

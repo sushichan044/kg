@@ -1,14 +1,18 @@
 import { Buffer } from "node:buffer";
-import { readFile, readdir } from "node:fs/promises";
+import { createHash } from "node:crypto";
+import { readFile, readdir, writeFile } from "node:fs/promises";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { join, relative, resolve, sep } from "node:path";
 import process from "node:process";
+import { text } from "node:stream/consumers";
 
 import type { Plugin } from "vite-plus";
 
 import type { FileEntry } from "../src/lib/api";
 
 const fileId = (path: string) => Buffer.from(path).toString("base64url");
+
+const revisionOf = (content: string) => `"${createHash("sha256").update(content).digest("hex")}"`;
 
 async function catalog(root: string): Promise<FileEntry[]> {
   const entries = await readdir(root, { recursive: true, withFileTypes: true });
@@ -31,8 +35,10 @@ export function mockFrontend(directory = join(import.meta.dirname, "manuscripts"
   let stopWatching = () => {};
 
   async function respond(request: IncomingMessage, response: ServerResponse, pathname: string) {
-    if (request.method !== "GET") {
-      response.writeHead(405, { Allow: "GET" }).end();
+    const id = /^\/_\/api\/files\/([^/]+)\/content$/.exec(pathname)?.[1];
+    const methods = id === undefined ? ["GET"] : ["GET", "PUT"];
+    if (request.method === undefined || !methods.includes(request.method)) {
+      response.writeHead(405, { Allow: methods.join(", ") }).end();
       return;
     }
     if (pathname === "/_/events") {
@@ -52,14 +58,26 @@ export function mockFrontend(directory = join(import.meta.dirname, "manuscripts"
       response.end(JSON.stringify(files));
       return;
     }
-    const id = /^\/_\/api\/files\/([^/]+)\/content$/.exec(pathname)?.[1];
     const file = files.find((entry) => entry.id === id);
     if (file === undefined) {
       response.writeHead(404).end();
       return;
     }
     const content = await readFile(join(root, file.path), "utf8");
-    response.writeHead(200, { "Content-Type": "text/plain; charset=utf-8" });
+    if (request.method === "PUT") {
+      if (request.headers["if-match"] !== revisionOf(content)) {
+        response.writeHead(412).end();
+        return;
+      }
+      const next = await text(request);
+      await writeFile(join(root, file.path), next);
+      response.writeHead(204, { ETag: revisionOf(next) }).end();
+      return;
+    }
+    response.writeHead(200, {
+      "Content-Type": "text/plain; charset=utf-8",
+      ETag: revisionOf(content),
+    });
     response.end(content);
   }
 

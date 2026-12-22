@@ -64,6 +64,26 @@ test("returns an empty catalog when the fixture directory has no manuscripts", a
   expect(await response.json()).toEqual([]);
 });
 
+test("saves a manuscript only from its current revision", async ({ mock }) => {
+  const files: FileEntry[] = await (await fetch(`${mock.origin}/_/api/files`)).json();
+  const file = files[0];
+  expect.assert(file !== undefined);
+  const url = `${mock.origin}/_/api/files/${file.id}/content`;
+  const revision = (await fetch(url)).headers.get("etag");
+  expect.assert(revision !== null);
+  const save = (body: string) =>
+    fetch(url, { method: "PUT", headers: { "If-Match": revision }, body });
+
+  const saved = await save("　書き直した。\n");
+  const stale = await save("　古い版への編集。\n");
+
+  expect(saved.status).toBe(204);
+  expect(stale.status).toBe(412);
+  const content = await fetch(url);
+  expect(await content.text()).toBe("　書き直した。\n");
+  expect(content.headers.get("etag")).toBe(saved.headers.get("etag"));
+});
+
 test("rejects unknown manuscripts and writes to the mock API", async ({ mock }) => {
   const missing = await fetch(`${mock.origin}/_/api/files/missing/content`);
   const write = await fetch(`${mock.origin}/_/api/files`, { method: "POST" });

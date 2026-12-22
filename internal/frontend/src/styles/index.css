@@ -136,18 +136,77 @@ select {
 .preview {
   min-inline-size: 0;
   min-block-size: 0;
-  display: grid;
-  grid-template-rows: auto minmax(0, 1fr);
+  display: flex;
+  flex-direction: column;
   overflow: clip;
+}
+
+.panes {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  min-block-size: 0;
+}
+
+.panes[data-editor="closed"] {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.panes[data-editor="closed"] .pane-editor {
+  display: none;
+}
+
+.pane-editor,
+.pane-preview {
+  min-inline-size: 0;
+  min-block-size: 0;
+}
+
+.pane-editor {
+  overflow: auto;
+  border-inline-end: 1px solid rgb(0 0 0 / 14%);
+  scrollbar-gutter: stable;
+}
+
+.pane-preview {
+  display: grid;
+}
+
+/* 本文が短くても、余白のどこを押しても書き始められるようにする */
+:where(.pane-editor, .manuscript-editor-surface, .manuscript-editor-surface > :first-child) {
+  display: flex;
+  flex-direction: column;
+}
+
+:where(.manuscript-editor-surface, .manuscript-editor-surface > :first-child) {
+  flex: 1 0 auto;
+}
+
+.manuscript-editor {
+  flex: 1 0 auto;
+  padding: 2rem;
+  /* 行番号を置く幅を残す */
+  padding-inline-start: 4rem;
+  outline: none;
+  font-family: "Hiragino Mincho ProN", "Yu Mincho", serif;
+  font-size: 1.0625rem;
+  line-height: 2;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.manuscript-editor p {
+  margin: 0;
 }
 
 .preview__loading {
   place-self: center;
 }
 
-.preview[data-pending] > .kgv-viewer {
+/* 書いているあいだの短い組み直しでは、ちらつかないよう薄くしない */
+.preview[data-pending] .kgv-viewer {
   opacity: 0.6;
-  transition: opacity 150ms ease-out;
+  transition: opacity 150ms ease-out 500ms;
 }
 
 .toolbar-container {
@@ -380,9 +439,8 @@ select {
   color: var(--accent);
 }
 
-/* ツールバーの行が無いので、プレビューの全体の中央に置く */
 .preview__failure--content {
-  grid-row: 1 / -1;
+  margin: auto;
 }
 
 @container toolbar (inline-size < 36rem) {
@@ -526,6 +584,19 @@ select {
   .preview {
     block-size: 100dvb;
   }
+
+  .panes {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .panes[data-editor="open"] .pane-preview {
+    display: none;
+  }
+
+  .manuscript-editor {
+    padding: 1.25rem;
+    padding-inline-start: 3.5rem;
+  }
 }
 
 @media (pointer: coarse) {
@@ -545,7 +616,7 @@ select {
 }
 
 /* 紙面に色を付けずに、原稿のキャンバスをコントロールと見分けられるようにする。 */
-.preview > .kgv-viewer {
+.pane-preview > .kgv-viewer {
   --kgv-surface: #f2f3f4;
   --kgv-padding: 1.5rem;
 }
@@ -612,7 +683,8 @@ select {
   font-size: 0.9rem;
 }
 
-.toolbar-summary {
+.toolbar-summary,
+.save-status {
   font-family: inherit;
   font-size: 0.8rem;
   font-variant-numeric: tabular-nums;

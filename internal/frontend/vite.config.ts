@@ -116,6 +116,8 @@ export default defineConfig(({ mode }) => ({
             "/_/": {
               target: GO_SERVER,
               changeOrigin: true,
+              // サーバーは、自分の Origin 以外からの書き込みを断る
+              headers: { Origin: GO_SERVER },
             },
           },
   },

@@ -2,16 +2,22 @@ import type { NovelComposedManuscript } from "@sushichan044/kg-core";
 import DownloadIcon from "~icons/lucide/download";
 import DiagnosticsIcon from "~icons/lucide/message-square-warning";
 import PanelLeftIcon from "~icons/lucide/panel-left";
+import EditIcon from "~icons/lucide/pencil";
 import SearchIcon from "~icons/lucide/search";
 
+import type { Draft } from "../draft";
 import { classNames } from "./class-names";
 import { IconButton } from "./IconButton";
+import { SaveStatus } from "./SaveStatus";
 import { ZoomControls } from "./ZoomControls";
 import type { ZoomControlsProps } from "./ZoomControls";
 
 type ViewerToolbarProps = ZoomControlsProps &
   Readonly<{
     documentLabel: string;
+    draft: Draft;
+    editorOpen: boolean;
+    onEditorToggle: () => void;
     composed: NovelComposedManuscript | null;
     diagnosticCount: number;
     onDiagnosticsOpen: () => void;
@@ -24,6 +30,9 @@ type ViewerToolbarProps = ZoomControlsProps &
 
 export function ViewerToolbar({
   documentLabel,
+  draft,
+  editorOpen,
+  onEditorToggle,
   composed,
   diagnosticCount,
   onDiagnosticsOpen,
@@ -63,9 +72,13 @@ export function ViewerToolbar({
               {composed.layout.stats.chars}字・{composed.layout.stats.pages}ページ
             </span>
           ) : null}
+          <SaveStatus draft={draft} />
         </div>
         <div className="toolbar-actions">
           <ZoomControls {...zoomProps} className={undefined} />
+          <IconButton label="編集" aria-pressed={editorOpen} onClick={onEditorToggle}>
+            <EditIcon aria-hidden="true" />
+          </IconButton>
           <IconButton
             label="PNGをZIPで出力"
             disabled={composed === null || exporting}

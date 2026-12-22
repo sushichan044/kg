@@ -11,6 +11,7 @@ export type ManuscriptState = Readonly<{
 export type ManuscriptAction =
   | Readonly<{ kind: "composition.replace"; composition: NovelCompositionSettings }>
   | Readonly<{ kind: "grid-visibility.replace"; showGrid: boolean }>
+  | Readonly<{ kind: "editor-visibility.replace"; editor: boolean }>
   | Readonly<{ kind: "spread.replace"; spread: boolean }>
   | Readonly<{
       kind: "start-page-side.replace";
@@ -44,6 +45,9 @@ export function manuscriptReducer(
         ...state,
         preferences: { ...state.preferences, showGrid: action.showGrid },
       };
+    }
+    case "editor-visibility.replace": {
+      return { ...state, preferences: { ...state.preferences, editor: action.editor } };
     }
     case "spread.replace": {
       return { ...state, preferences: { ...state.preferences, spread: action.spread } };

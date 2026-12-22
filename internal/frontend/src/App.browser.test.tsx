@@ -54,6 +54,8 @@ class FakeEventSource {
 
 type FileEntry = (typeof files)[number];
 
+const revisionOf = (content: string) => `"${encodeURIComponent(content)}"`;
+
 // ビューアーは読み上げ用の本文を、選択範囲に入らないよう生成コンテンツで描く
 function accessibleText(element: Element): string {
   const content = getComputedStyle(element, "::before").content;
@@ -91,7 +93,7 @@ const test = base.extend<Fixtures>({
       const originalFetch = window.fetch.bind(window);
       vi.stubGlobal(
         "fetch",
-        vi.fn(async (input: RequestInfo | URL) => {
+        vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
           const url = input instanceof Request ? input.url : input.toString();
           if (url.includes("RinMincho-Regular")) {
             if (fontRequest.gate !== null) await fontRequest.gate;
@@ -107,9 +109,20 @@ const test = base.extend<Fixtures>({
           if (url.includes("/_/api/files/")) {
             if ([...api.failingContent].some((id) => url.includes(`/_/api/files/${id}/`)))
               return new Response("unavailable", { status: 503 });
-            return new Response(url.includes("/shared/") ? "共有本文" : novelSource.current);
+            const content = url.includes("/shared/") ? "共有本文" : novelSource.current;
+            if (init?.method === "PUT") {
+              if (new Headers(init.headers).get("If-Match") !== revisionOf(content))
+                return new Response("changed", { status: 412 });
+              expect.assert(typeof init.body === "string");
+              novelSource.current = init.body;
+              return new Response(null, {
+                status: 204,
+                headers: { ETag: revisionOf(init.body) },
+              });
+            }
+            return new Response(content, { headers: { ETag: revisionOf(content) } });
           }
-          return originalFetch(input);
+          return originalFetch(input, init);
         }),
       );
 
@@ -221,6 +234,7 @@ test("opens compact file, settings, and diagnostics sheets", async ({ renderApp 
   );
   expect(buttons.map((button) => button.getAttribute("aria-label"))).toEqual([
     "ファイル",
+    "プレビューを表示",
     "PNGをZIPで出力",
     "診断 4件",
     "設定",
@@ -517,6 +531,7 @@ test("renders pixiv notation after the initial load and a file reload", async ({
   renderApp,
 }) => {
   novelSource.current = pixivSource;
+  await page.viewport(1280, 800);
 
   const screen = await renderApp();
 
@@ -528,7 +543,8 @@ test("renders pixiv notation after the initial load and a file reload", async ({
     expect.assert(hiddenText !== null, "accessible viewer text did not render");
     expect(accessibleText(hiddenText).replace(/\n+$/, "")).toBe("漢字太字斜体強調");
   });
-  expect(screen.container.textContent).not.toContain("[[rb:");
+  const preview = screen.getByRole("region", { name: "プレビュー" });
+  await expect.element(preview).not.toHaveTextContent("[[rb:");
 
   novelSource.current = "[b:再読込]";
   expect.assert(FakeEventSource.latest !== undefined, "event source did not initialize");
@@ -541,7 +557,7 @@ test("renders pixiv notation after the initial load and a file reload", async ({
     expect.assert(hiddenText !== null, "accessible viewer text did not render after reload");
     expect(accessibleText(hiddenText).replace(/\n+$/, "")).toBe("再読込");
   });
-  expect(screen.container.textContent).not.toContain("[b:");
+  await expect.element(preview).not.toHaveTextContent("[b:");
 });
 
 test("toggles the decorative grid without changing composition settings", async ({
@@ -1345,4 +1361,113 @@ test("disables the export while the viewer keeps a result made with other settin
   } finally {
     vi.unstubAllGlobals();
   }
+});
+
+test("saves what is written in the editor and shows it in the preview", async ({
+  novelSource,
+  renderApp,
+}) => {
+  novelSource.current = "一行目";
+  await page.viewport(1280, 800);
+  const screen = await renderApp();
+  const editor = screen.getByRole("textbox", { name: "原稿本文" });
+
+  await editor.click();
+  await userEvent.keyboard("{Control>}{End}{/Control}の続き");
+
+  await waitFor(() => {
+    expect(novelSource.current).toBe("一行目の続き");
+    const text = screen.container.querySelector(".kgv-visually-hidden");
+    expect.assert(text !== null);
+    expect(accessibleText(text).trim()).toBe("一行目の続き");
+  });
+  await expect.element(screen.getByText("保存済み").first()).toBeVisible();
+});
+
+test("brings an external change into the editor without moving the caret", async ({
+  novelSource,
+  renderApp,
+}) => {
+  novelSource.current = "一行目\n二行目\n三行目";
+  await page.viewport(1280, 800);
+  const screen = await renderApp();
+  const editor = screen.getByRole("textbox", { name: "原稿本文" });
+  await editor.click();
+  await userEvent.keyboard("{Control>}{End}{/Control}");
+  novelSource.current = "一行目を外部で直した\n二行目\n三行目";
+  expect.assert(FakeEventSource.latest !== undefined);
+
+  FakeEventSource.latest.emit("file-changed", JSON.stringify({ id: "novel" }));
+
+  await expect.element(editor).toHaveTextContent("一行目を外部で直した二行目三行目");
+  await userEvent.keyboard("の続き");
+  await waitFor(() => {
+    expect(novelSource.current).toBe("一行目を外部で直した\n二行目\n三行目の続き");
+  });
+});
+
+test("asks which text to keep when the file changed under an unsaved edit", async ({
+  novelSource,
+  renderApp,
+}) => {
+  novelSource.current = "もとの文";
+  await page.viewport(1280, 800);
+  const screen = await renderApp();
+  const editor = screen.getByRole("textbox", { name: "原稿本文" });
+  await editor.click();
+  await userEvent.keyboard("{Control>}{End}{/Control}と画面の編集");
+  novelSource.current = "外部の文";
+
+  const notice = screen.getByRole("alert").filter({ hasText: "どちらを残しますか" });
+  await expect.element(notice).toBeVisible();
+  expect(novelSource.current).toBe("外部の文");
+  await notice.getByRole("button", { name: "ほかのアプリの変更を残す" }).click();
+
+  await expect.element(editor).toHaveTextContent("外部の文");
+  await expect.element(notice).not.toBeInTheDocument();
+});
+
+test("selects the text of a diagnostic in the editor", async ({ renderApp }) => {
+  await page.viewport(1280, 800);
+  const screen = await renderApp();
+  await screen.getByRole("button", { name: "診断 4件" }).click();
+
+  await screen
+    .getByRole("complementary", { name: "診断" })
+    .getByRole("button", { name: /行.*列の本文へ移動/ })
+    .nth(3)
+    .click();
+
+  await waitFor(() => {
+    expect(window.getSelection()?.toString()).toBe("2026");
+  });
+});
+
+test("hides the editor and remembers the choice", async ({ renderApp }) => {
+  await page.viewport(1280, 800);
+  const screen = await renderApp();
+  const editor = screen.getByRole("textbox", { name: "原稿本文" });
+  await expect.element(editor).toBeVisible();
+
+  await screen.getByRole("button", { name: "編集", exact: true }).click();
+
+  await expect.element(editor).not.toBeInTheDocument();
+  await expect.element(screen.getByRole("region", { name: "プレビュー" })).toBeVisible();
+  expect(JSON.parse(localStorage.getItem("kg.manuscript.preferences.v7") ?? "null")).toMatchObject({
+    editor: false,
+  });
+});
+
+test("switches between the editor and the preview on a compact screen", async ({ renderApp }) => {
+  await page.viewport(600, 900);
+  const screen = await renderApp();
+  const editorPane = screen.getByRole("region", { name: "編集" });
+  const previewPane = screen.getByRole("region", { name: "プレビュー" });
+  await expect.element(editorPane).toBeVisible();
+  await expect.element(previewPane).not.toBeInTheDocument();
+
+  await screen.getByRole("button", { name: "プレビューを表示" }).click();
+
+  await expect.element(previewPane).toBeVisible();
+  await expect.element(editorPane).not.toBeInTheDocument();
 });

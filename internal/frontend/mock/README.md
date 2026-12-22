@@ -9,7 +9,8 @@ vp run --filter kg-frontend dev:mock
 Open <http://localhost:5174>. This runs the same application, fonts, composition
 engine, and styles as the normal frontend.
 
-Edit or add `.txt` files under `manuscripts/` to change the mock catalog. Nested
+Editing in the browser writes to the sample files, so check `git status` before you
+commit. Edit or add `.txt` files under `manuscripts/` to change the mock catalog. Nested
 directories appear in the file picker. Saving a file reloads its preview through
 the regular SSE connection; adding or removing a file updates the catalog.
 

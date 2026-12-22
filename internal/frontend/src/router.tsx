@@ -1,14 +1,15 @@
-import { startTransition } from "react";
+import { startTransition, useEffect } from "react";
 import { createBrowserRouter, Outlet, useRevalidator, useRouteLoaderData } from "react-router";
 
 import { App } from "./App";
+import { Drafts } from "./draft";
 import { useServerEvents } from "./hooks/useServerEvents";
 import { loadWorkspace, WORKSPACE_ROUTE_ID } from "./workspace";
 import type { Workspace } from "./workspace";
 
 // 一覧の取得に失敗すると、子のルートは App の代わりに ErrorBoundary を描画する
 // そのあいだも一覧の変更で読み直して復帰できるよう、購読は子ではなく親に置く
-function WorkspaceEvents() {
+function WorkspaceEvents({ drafts }: Readonly<{ drafts: Drafts }>) {
   const revalidator = useRevalidator();
   const selectedId = useRouteLoaderData<Workspace>(WORKSPACE_ROUTE_ID)?.document?.file.id;
 
@@ -19,7 +20,29 @@ function WorkspaceEvents() {
     onFileChanged: (id) => {
       if (id === selectedId) startTransition(() => revalidator.revalidate());
     },
+    // 再読み込みすると、バイナリーを再ビルドしたときに画面も新しくなる
+    // 保存できない編集があれば、失わないよう再読み込みしない
+    onServerReplaced: () => {
+      void drafts.flush().then(() => {
+        if (!drafts.hasUnsavedEdit) window.location.reload();
+      });
+    },
   });
+
+  useEffect(() => {
+    const saveWhenHidden = () => {
+      if (document.visibilityState === "hidden") void drafts.flush();
+    };
+    const warnUnsavedEdit = (event: BeforeUnloadEvent) => {
+      if (drafts.hasUnsavedEdit) event.preventDefault();
+    };
+    document.addEventListener("visibilitychange", saveWhenHidden);
+    window.addEventListener("beforeunload", warnUnsavedEdit);
+    return () => {
+      document.removeEventListener("visibilitychange", saveWhenHidden);
+      window.removeEventListener("beforeunload", warnUnsavedEdit);
+    };
+  }, [drafts]);
 
   return <Outlet />;
 }
@@ -52,15 +75,16 @@ function WorkspaceError() {
 }
 
 export function createAppRouter() {
+  const drafts = new Drafts();
   return createBrowserRouter([
     {
       path: "/",
-      Component: WorkspaceEvents,
+      element: <WorkspaceEvents drafts={drafts} />,
       children: [
         {
           id: WORKSPACE_ROUTE_ID,
           index: true,
-          loader: ({ request }) => loadWorkspace(request),
+          loader: ({ request }) => loadWorkspace(request, drafts),
           Component: App,
           HydrateFallback: WorkspaceLoading,
           ErrorBoundary: WorkspaceError,

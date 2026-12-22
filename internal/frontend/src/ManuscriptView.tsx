@@ -8,20 +8,27 @@ import {
   useManuscript,
 } from "@sushichan044/kg-viewer";
 import type { NovelViewEvent, NovelViewHandle } from "@sushichan044/kg-viewer";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { ReactNode } from "react";
 import DownloadIcon from "~icons/lucide/download";
+import PreviewIcon from "~icons/lucide/eye";
 import FilesIcon from "~icons/lucide/files";
 import DiagnosticsIcon from "~icons/lucide/message-square-warning";
+import EditIcon from "~icons/lucide/pencil";
 import SettingsIcon from "~icons/lucide/settings-2";
 import CloseIcon from "~icons/lucide/x";
 
 import { ExportJob } from "./components/ExportJob";
 import type { ExportRequest } from "./components/ExportJob";
 import { IconButton } from "./components/IconButton";
+import { ManuscriptEditor } from "./components/ManuscriptEditor";
+import type { ManuscriptEditorHandle } from "./components/ManuscriptEditor";
 import { Modal } from "./components/Modal";
+import { SaveNotice } from "./components/SaveNotice";
+import { SaveStatus } from "./components/SaveStatus";
 import { ViewerToolbar } from "./components/ViewerToolbar";
 import { ZOOM, ZoomControls } from "./components/ZoomControls";
+import type { Draft } from "./draft";
 import type { FileEntry } from "./lib/api";
 import { assertNever } from "./lib/assert-never";
 import { loadPage, savePage } from "./lib/storage";
@@ -104,7 +111,7 @@ function FailurePanel({
 
 type ManuscriptViewProps = Readonly<{
   file: FileEntry;
-  source: string;
+  draft: Draft;
   manuscript: ManuscriptState;
   composition: NovelCompositionSettings;
   notation: ManuscriptNotation;
@@ -120,7 +127,7 @@ type ManuscriptViewProps = Readonly<{
 
 export function ManuscriptView({
   file,
-  source,
+  draft,
   manuscript,
   composition,
   notation,
@@ -133,6 +140,7 @@ export function ManuscriptView({
   onPreferenceAction,
   renderSettings,
 }: ManuscriptViewProps) {
+  const { source, imports, save } = useSyncExternalStore(draft.subscribe, draft.getSnapshot);
   const manuscriptState = useManuscript({
     source,
     notation,
@@ -169,6 +177,8 @@ export function ManuscriptView({
   const [diagnosticDrawerOpen, setDiagnosticDrawerOpen] = useState(false);
   const [settingsSheetOpen, setSettingsSheetOpen] = useState(false);
   const viewRef = useRef<NovelViewHandle>(null);
+  const editorRef = useRef<ManuscriptEditorHandle>(null);
+  const editorOpen = manuscript.preferences.editor;
 
   const startExport = () => {
     if (exportBlocked) return;
@@ -186,12 +196,12 @@ export function ManuscriptView({
     if (error !== null) setExportError(`PNG の出力に失敗しました: ${error}`);
   };
 
-  // 依存の source は、本文が読み込み直されたことを知るために入れている
+  // 依存の imports は、本文が読み込み直されたことを知るために入れている
   // workspace 全体に依存させると、SSE で一覧だけを取得し直したときにも表示位置が動く
   // viewerShown は、書体の再試行のあとでビューアーが現れたときにも位置を戻すために入れている
   useEffect(() => {
     viewRef.current?.scrollToPage(loadPage(file.path));
-  }, [file.path, source, viewerShown]);
+  }, [file.path, imports, viewerShown]);
 
   const onViewEvent = (event: NovelViewEvent) => {
     savePage(file.path, event.page);
@@ -210,8 +220,17 @@ export function ManuscriptView({
     });
   };
 
-  const selectDiagnostic = (diagnostic: ManuscriptDiagnostic) => {
+  const toggleEditor = () => {
+    onPreferenceAction({ kind: "editor-visibility.replace", editor: !editorOpen });
+  };
+
+  const selectInEditor = (diagnostic: ManuscriptDiagnostic) => {
     onDiagnosticSelect(diagnostic.id);
+    if (editorOpen) editorRef.current?.selectDiagnostic(diagnostic.id);
+  };
+
+  const selectDiagnostic = (diagnostic: ManuscriptDiagnostic) => {
+    selectInEditor(diagnostic);
     viewRef.current?.scrollToDiagnostic(diagnostic.id);
   };
 
@@ -225,6 +244,9 @@ export function ManuscriptView({
         onExport={startExport}
         exporting={exportBlocked}
         documentLabel={file.path}
+        draft={draft}
+        editorOpen={editorOpen}
+        onEditorToggle={toggleEditor}
         composed={composed}
         diagnosticCount={diagnostics.length}
         zoom={zoom}
@@ -241,12 +263,18 @@ export function ManuscriptView({
         </IconButton>
         <div className="mobile-document">
           <strong title={file.path}>{file.path.split("/").at(-1)}</strong>
-          {composed === null ? null : (
-            <small>
-              {composed.layout.stats.chars}字・{composed.layout.stats.pages}ページ
-            </small>
-          )}
+          <small>
+            {/* 幅が狭いので、見ている側に要るものだけを出す */}
+            {editorOpen ? (
+              <SaveStatus draft={draft} />
+            ) : composed === null ? null : (
+              `${composed.layout.stats.chars}字・${composed.layout.stats.pages}ページ`
+            )}
+          </small>
         </div>
+        <IconButton label={editorOpen ? "プレビューを表示" : "本文を編集"} onClick={toggleEditor}>
+          {editorOpen ? <PreviewIcon aria-hidden="true" /> : <EditIcon aria-hidden="true" />}
+        </IconButton>
         <IconButton label="PNGをZIPで出力" disabled={exportBlocked} onClick={startExport}>
           <DownloadIcon aria-hidden="true" />
         </IconButton>
@@ -268,6 +296,7 @@ export function ManuscriptView({
           <SettingsIcon aria-hidden="true" />
         </IconButton>
       </header>
+      <SaveNotice draft={draft} />
       {exportError !== "" ? <p role="alert">{exportError}</p> : null}
       {failure !== null && output !== null ? (
         <div className="preview__notice" role="alert">
@@ -277,28 +306,40 @@ export function ManuscriptView({
           </button>
         </div>
       ) : null}
-      {output !== null ? (
-        <NovelViewer
-          ref={viewRef}
-          composed={output.composed}
-          typography={output.typography}
-          diagnostics={diagnostics}
-          activeDiagnosticId={activeDiagnosticId}
-          zoom={{ value: zoom, ...ZOOM, onChange: setZoom }}
-          fit={manuscript.preferences.fit}
-          spread={manuscript.preferences.spread}
-          startPageSide={manuscript.preferences.startPageSide}
-          showGrid={manuscript.preferences.showGrid}
-          onViewEvent={onViewEvent}
-          onDiagnosticSelect={(diagnostic) => {
-            onDiagnosticSelect(diagnostic.id);
-          }}
-        />
-      ) : failure === null ? (
-        <TypographyLoading />
-      ) : (
-        <FailurePanel failure={failure} onRetry={manuscriptState.retry} />
-      )}
+      <div className="panes" data-editor={editorOpen ? "open" : "closed"}>
+        <section className="pane-editor" aria-label="編集">
+          <ManuscriptEditor
+            key={file.id}
+            ref={editorRef}
+            draft={draft}
+            results={manuscriptState.results}
+            notation={notation}
+            editable={save !== "read-only"}
+          />
+        </section>
+        <section className="pane-preview" aria-label="プレビュー">
+          {output !== null ? (
+            <NovelViewer
+              ref={viewRef}
+              composed={output.composed}
+              typography={output.typography}
+              diagnostics={diagnostics}
+              activeDiagnosticId={activeDiagnosticId}
+              zoom={{ value: zoom, ...ZOOM, onChange: setZoom }}
+              fit={manuscript.preferences.fit}
+              spread={manuscript.preferences.spread}
+              startPageSide={manuscript.preferences.startPageSide}
+              showGrid={manuscript.preferences.showGrid}
+              onViewEvent={onViewEvent}
+              onDiagnosticSelect={selectInEditor}
+            />
+          ) : failure === null ? (
+            <TypographyLoading />
+          ) : (
+            <FailurePanel failure={failure} onRetry={manuscriptState.retry} />
+          )}
+        </section>
+      </div>
 
       {exportRequest !== null ? (
         <ExportJob request={exportRequest} onFinish={finishExport} />
