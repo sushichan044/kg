@@ -5,6 +5,7 @@ import { TextSelection } from "@tiptap/pm/state";
 import type { Selection, Transaction } from "@tiptap/pm/state";
 
 import type { ManuscriptNotation as Notation } from "./manuscript-pipeline";
+import { notationMarkersPlugin, refreshNotationMarkers } from "./notation-markers";
 import { hanRunAt, notationAt, skipMarker } from "./notation-spans";
 
 export type ManuscriptNotationOptions = Readonly<{
@@ -13,6 +14,10 @@ export type ManuscriptNotationOptions = Readonly<{
    * コマンドを呼ぶキー null にすると割り当てない
    */
   shortcuts: Readonly<{ ruby: string | null; emphasis: string | null }>;
+  /**
+   * 記法の記号を本文より薄く表示する 既定は false
+   */
+  dimMarkers: boolean;
 }>;
 
 type ManuscriptNotationStorage = { notation: Notation };
@@ -97,6 +102,7 @@ export const ManuscriptNotation = Extension.create<
   addOptions: () => ({
     notation: "kakuyomu",
     shortcuts: { ruby: "Mod-Alt-r", emphasis: "Mod-Alt-b" },
+    dimMarkers: false,
   }),
   addStorage() {
     return { notation: this.options.notation };
@@ -106,8 +112,11 @@ export const ManuscriptNotation = Extension.create<
     return {
       setManuscriptNotation:
         (notation) =>
-        ({ dispatch }) => {
-          if (dispatch) this.storage.notation = notation;
+        ({ tr, dispatch }) => {
+          if (dispatch) {
+            this.storage.notation = notation;
+            refreshNotationMarkers(tr);
+          }
           return true;
         },
 
@@ -182,6 +191,16 @@ export const ManuscriptNotation = Extension.create<
           return true;
         },
     };
+  },
+
+  addProseMirrorPlugins() {
+    if (!this.options.dimMarkers) return [];
+    return [
+      notationMarkersPlugin(
+        () => this.editor.view,
+        () => this.storage.notation,
+      ),
+    ];
   },
 
   addKeyboardShortcuts() {
