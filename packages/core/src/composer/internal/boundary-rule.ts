@@ -21,6 +21,10 @@ type BoundaryContext = Readonly<{
   rubySpacingInterior: boolean;
   sourceGap: boolean;
   bindingSequence: boolean;
+  /**
+   * まとまり全体が1行に収まらず、内側で行を分けるほかないかどうか。
+   */
+  oversized: boolean;
 }>;
 
 function breakConstraint(
@@ -29,6 +33,7 @@ function breakConstraint(
   profile: JapaneseTypesettingProfile,
   context: BoundaryContext,
 ): BreakConstraint {
+  if (context.oversized) return { kind: "allowed", penalty: 0 };
   if (context.runInterior) return { kind: "prohibited", reason: "run-interior" };
   if (context.bindingSequence) return { kind: "prohibited", reason: "binding-sequence" };
   const penalty = profile.breakPenalty(left, right);

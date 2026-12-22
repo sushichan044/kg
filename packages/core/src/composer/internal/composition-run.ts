@@ -5,6 +5,10 @@ import { ManuscriptRange } from "../../range/manuscript-range";
 import type { PresentationKind } from "../presentation-kind";
 
 const ASCII_ALPHANUMERIC = /^[A-Za-z0-9]$/u;
+/**
+ * 小数点、位取りのコンマ、時刻のコロンでつながった半角の数。
+ */
+const ASCII_NUMBER = /^[0-9]+(?:[.,:][0-9]+)+/u;
 const ASCII_TWO_DIGITS = /^[0-9]{2}$/u;
 const UPRIGHT_LATIN_ABBREVIATION = /^(?:[A-Z]+|[A-Z][a-z]{1,2})$/u;
 const TATE_CHU_YOKO_MARK = new RegExp(`^[${characterClass(TATE_CHU_YOKO_MARKS)}]$`, "u");
@@ -31,6 +35,19 @@ function presentationOf(text: string): PresentationKind {
     return text.length === 1 || UPRIGHT_LATIN_ABBREVIATION.test(text) ? "upright" : "sideways";
   }
   return FULLWIDTH_ALPHANUMERIC.test(text) ? "upright" : "mixed";
+}
+
+/**
+ * `start` から始まる `3.14` や `1,000` の終わり。区切りを含む数でなければ `start` を返す。
+ */
+function punctuatedNumberEnd(graphemes: readonly ParsedGrapheme[], start: number): number {
+  let end = start;
+  while (/^[0-9.,:]$/u.test(graphemes[end]?.value ?? "")) end += 1;
+  const text = graphemes
+    .slice(start, end)
+    .map(({ value }) => value)
+    .join("");
+  return start + (ASCII_NUMBER.exec(text)?.[0].length ?? 0);
 }
 
 /**
@@ -79,6 +96,13 @@ function recognizeText(graphemes: readonly ParsedGrapheme[]): CompositionRun[] {
       if (members.length === 2 || members.length === 3) push(members, "tate-chu-yoko");
       else for (const member of members) push([member], "mixed");
       cursor = end;
+      continue;
+    }
+    // 区切りの前後を別々に組むと、`3.14` の `14` だけが縦中横になり、数の途中で行が分かれる。
+    const numberEnd = punctuatedNumberEnd(graphemes, cursor);
+    if (numberEnd > cursor) {
+      push(graphemes.slice(cursor, numberEnd), "sideways");
+      cursor = numberEnd;
       continue;
     }
     const end = ASCII_ALPHANUMERIC.test(first.value)

@@ -69,6 +69,14 @@ letters, which kg does not recognize yet. `～` (U+FF5E) is not listed but is
 treated as `〜`, and a Latin-script character that stands upright by itself, such
 as `Ⅳ`, takes cl-19 like an upright run.
 
+Punctuation that belongs to a number does not separate clauses. JLReq 3.1.3 sets
+the comma of an approximate number (`二、三人`) or a digit group (`一、二〇〇`) and
+the middle dot of a decimal (`三・一四`) solid, and kg also keeps them on one line.
+Kanji alone cannot always tell a number from a list, so kg requires consecutive
+digits for an approximation and exactly three digits after a group separator;
+`一、二、三` and `唯一、二人` keep ordinary comma spacing. A half-width number with a
+decimal point, comma, or colon, such as `3.14`, is one sideways run.
+
 Boundary preparation distinguishes identical cl-08 characters from unlike marks.
 The upper/lower kana-repeat pairs `〳〵` and `〴〵` also bind. Supported dash
 variants `―`, `—`, and `─` remain distinct source characters: identical
@@ -127,7 +135,7 @@ concept outside the current body-text design.
 | [2.5.1–2.5.3][page-elements], [4.5.1][line-gap]               | Preserve the chosen line pitch when placing interlinear annotations                       | Partial: fixed pitch and logical right-side annotation clearance; no font-backed block ink metrics                                              | Annotation placement and geometry / annotation on first and last lines                |
 | [3.1.1][punctuation-direction]                                | Select punctuation treatment for the writing direction                                    | Partial: vertical presentation and character lists; no direction-specific font realization                                                      | Classification and measurement / vertical punctuation variants                        |
 | [3.1.2][punctuation-position]                                 | Separate a punctuation box from its surrounding spaces                                    | Implemented for the profile's half-em classes and render offsets                                                                                | Box metrics and boundaries / parentheses, comma, period, middle dot                   |
-| [3.1.3][punctuation-exceptions]                               | Account for punctuation whose visual position differs from the usual font layout          | Partial: class-based render offsets, without a glyph-position query                                                                             | Measurement and render span / custom metrics and variant glyphs                       |
+| [3.1.3][punctuation-exceptions]                               | Account for punctuation whose visual position differs from the usual font layout          | Partial: class-based render offsets; punctuation inside kanji numerals is set solid; no glyph-position query                                    | Measurement and render span / custom metrics and variant glyphs                       |
 | [3.1.4][punctuation-sequences], [B][spacing-table]            | Resolve pair spacing using both classes and the notes applicable to the pair              | Implemented for supported lexical and cl-22/cl-23 contexts; deferred semantic classes excluded                                                  | Boundary rules / consecutive opening and closing brackets, comma before middle dot    |
 | [3.1.5][opening-head]                                         | Choose one line-head bracket scheme and distinguish paragraph start from continuation     | Policy: scheme ③, half-em at paragraph start and flush at a turned-over head                                                                    | Paragraph context and book style / same bracket at both kinds of head                 |
 | [3.1.6][dividing-marks]                                       | Model the source space following question or exclamation marks with an edge disposition   | Partial: recognized source gap becomes fixed glue or is suppressed at wrapping                                                                  | Source space and line context / `？　次` inside and across a line                     |
@@ -597,8 +605,8 @@ validated input and results; no per-loop schema parsing is added.
 Keep source/display/grapheme ranges branded. Keep request-local ranges distinct.
 Negative kern widths and signed render offsets remain valid; validation must not
 mistake overhang for invalid advance. Empty source lines still produce the current
-empty line representation. Oversized indivisible runs retain the current forced
-overflow behavior during migration. Invalid provider or composer results return
+empty line representation. A run or binding sequence wider than the line,
+such as a URL, breaks between its glyph clusters instead of overflowing. Invalid provider or composer results return
 the existing typed composition failures rather than throwing or clamping.
 
 | Surface                 | Target change                                                                                                                                 |
