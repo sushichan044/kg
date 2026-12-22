@@ -14,6 +14,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"slices"
 	"syscall"
 	"time"
 
@@ -424,14 +425,7 @@ func loadBackupRoots(logger *slog.Logger) []string {
 func mergeRoots(existing, added []string) []string {
 	roots := make([]string, 0, len(existing)+len(added))
 	seen := make(map[string]struct{}, len(existing)+len(added))
-	for _, root := range existing {
-		if _, ok := seen[root]; ok {
-			continue
-		}
-		seen[root] = struct{}{}
-		roots = append(roots, root)
-	}
-	for _, root := range added {
+	for _, root := range slices.Concat(existing, added) {
 		if _, ok := seen[root]; ok {
 			continue
 		}
