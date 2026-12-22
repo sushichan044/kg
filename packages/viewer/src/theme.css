@@ -25,6 +25,7 @@
   --kgv-panel: #fff;
   --kgv-panel-text: #000;
   --kgv-focus: #738299;
+  --kgv-editor-muted: color-mix(in srgb, currentColor 45%, transparent);
 }
 
 .kgv-viewer {
@@ -158,4 +159,33 @@
   margin-inline-end: -0.65em;
   border-inline-start: 2px solid var(--kgv-diagnostic);
   vertical-align: text-bottom;
+}
+
+/* 番号は CSS のカウンターで数え、段落の外側の余白に置く。段落の文字の位置は変えない。 */
+.kgv-editor-lines {
+  counter-reset: kgv-editor-line;
+  padding-inline-start: 4em;
+}
+
+.kgv-editor-lines > :where(*) {
+  position: relative;
+  counter-increment: kgv-editor-line;
+}
+
+.kgv-editor-lines > :where(*)::before {
+  content: counter(kgv-editor-line);
+  content: counter(kgv-editor-line) / "";
+  position: absolute;
+  inset-inline-end: 100%;
+  margin-inline-end: 1em;
+  color: var(--kgv-editor-muted);
+  font-variant-numeric: tabular-nums;
+  text-indent: 0;
+  scale: 0.8;
+  transform-origin: 100% 50%;
+  pointer-events: none;
+}
+
+.kgv-editor-lines > :where(.kgv-editor-active-line)::before {
+  color: inherit;
 }

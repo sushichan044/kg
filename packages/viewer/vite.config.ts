@@ -38,6 +38,7 @@ export const viewerTestProjects = [
         "@tiptap/core",
         "@tiptap/pm/model",
         "@tiptap/pm/state",
+        "@tiptap/pm/transform",
         "@tiptap/pm/view",
         "@tiptap/starter-kit",
       ],
