@@ -159,7 +159,8 @@ test.for([
     const editor = createEditor("あの山脈", [ParagraphIndent, ManuscriptNotation]);
     editor.commands.setManuscriptNotation(notation);
     editor.commands.focus("end");
-    const mod = navigator.userAgent.includes("Mac") ? { metaKey: true } : { ctrlKey: true };
+    // ProseMirror の Mod の決め方に合わせる Linux の WebKit は userAgent だけ Mac を名乗る
+    const mod = navigator.platform.includes("Mac") ? { metaKey: true } : { ctrlKey: true };
 
     press(editor, "r", { ...mod, altKey: true });
     type(editor, "やま");
