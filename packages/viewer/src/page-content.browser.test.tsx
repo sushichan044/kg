@@ -111,6 +111,20 @@ test("updates the page in view at once and the distant pages afterwards", async 
     .toEqual(Array.from({ length: 399 }, (_, index) => `第${index}段落`));
 });
 
+test("draws the last pages at once when the manuscript gets shorter than the page in view", async ({
+  viewer,
+}) => {
+  const ref = createRef<NovelViewHandle>();
+  viewer.show({ ...process(PARAGRAPHS), ref });
+  await viewer.drawn();
+  ref.current?.scrollToPage(viewer.pages().length - 1);
+  await expect.poll(() => ref.current?.getVisiblePage()).toBe(viewer.pages().length - 1);
+
+  viewer.show({ ...process(["　短くした。"]), ref });
+
+  expect(viewer.pages().map((page) => textOf(page).trimEnd())).toEqual(["　短くした。"]);
+});
+
 test("keeps the elements of pages whose text only moved within the source", async ({ viewer }) => {
   // 診断のあるページは、診断の位置が動くので描き直す
   viewer.show({ composed: process(PARAGRAPHS).composed });
