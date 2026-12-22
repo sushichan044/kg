@@ -2,7 +2,8 @@
 
 Status: Phases 1–3 and the phase 4 existing-annotation additions are implemented.
 Complete reference-table coverage and semantic style inputs remain deferred.
-Actual font shaping remains proposed.
+Measurement with real fonts is implemented: core turns a `Shaper` into a run
+measurer, and the viewer supplies one backed by HarfBuzz.
 
 The composer represents characters, text runs, ruby associations, boundaries,
 and candidate lines separately. This gives each Japanese typesetting rule an owner
@@ -49,8 +50,8 @@ resolution, adjustment allocation, and paragraph evaluation.
 | `BoundaryRule`                          | Separate break constraints, spacing permission, and final expansion eligibility              | Further contextual break notes and deferred semantic classes         |
 | `SourceSpace`                           | Authored range, purpose, natural width, and edge behavior                                    | New semantic space purposes only with corresponding input features   |
 | `JapaneseParagraph` and `CandidateLine` | Candidate-local ruby metrics, line edges, coupled adjustments, and numeric fitting           | Further reference-derived spacing schemes                            |
-| `measureSourceLine`                     | Intrinsic metrics and validated aggregate/clustered measurements; candidate-owned ruby width | Real font shaping and new semantic annotation inputs                 |
-| Viewer                                  | Explicit render units, exact/shared diagnostic positions, and core-positioned ruby/emphasis  | Agreement with a future shaped provider's fonts                      |
+| `measureParagraph`                      | Intrinsic metrics and validated aggregate/clustered measurements; candidate-owned ruby width | New semantic annotation inputs                                       |
+| Viewer                                  | Explicit render units, exact/shared diagnostic positions, and core-positioned ruby/emphasis  | Block-direction ink metrics for fonts                                |
 
 Paragraph preparation classifies each base once and indexes ruby membership
 before candidate expansion. Boundary queries use cl-22 for mono/group bases and
@@ -135,8 +136,7 @@ allow legal base breaks but exclude ordinary line expansion. Oversized groups
 carry a reading-cluster cursor through the paragraph states.
 Their contiguous reading intervals are assigned in proportion to intrinsic base
 advances before fitting, with reading reserved for remaining fragments when
-possible. The terminal transition consumes the complete reading. The [phase 4 plan](plans/adr-0006-phase-4/overview.md)
-records that sequence and the deferred semantic-style boundary.
+possible. The terminal transition consumes the complete reading.
 
 ## Coverage and ownership
 
@@ -444,8 +444,8 @@ type PositionedInlineItem =
 graphemes. The logical implementation uses it for tate-chu-yoko. Default sideways text
 remains separate glyphs. A synthetic clustered sideways run uses one combined
 unit for the complete run whenever a cluster covers multiple source graphemes.
-An actual shaped provider must later agree with the renderer's font realization;
-synthetic cluster coverage does not establish that agreement.
+The HarfBuzz shaper reads the same font files the viewer registers for drawing;
+synthetic cluster coverage alone does not establish that agreement.
 
 Source placement offsets, layout spans, and render spans are line-relative.
 A tate-chu-yoko run such as `12` or `！？！` occupies one logical em whatever its member
@@ -531,11 +531,11 @@ This geometry can represent mixed-size decorations, while the initial style
 retains half-size ruby and existing mark positions. Sideline fragments become a
 public variant only when a corresponding semantic annotation is introduced.
 
-## Measurement contract for logical metrics and future shaping
+## Measurement contract for logical metrics and font shaping
 
 Measurement remains a synchronous, pure request/result function. The composer
-does not own font loading, DOM access, or asynchronous scheduling. A future
-provider must be ready before composition begins.
+does not own font loading, DOM access, or asynchronous scheduling. A provider
+must be ready before composition begins.
 
 The public contract accepts text runs and distinguishes aggregate metrics from
 cluster mappings. These measurement concepts are exported from the plugin entry.
@@ -603,9 +603,9 @@ cluster. Composition of scripts requiring visual reordering is deferred; this
 contract initially covers the existing Japanese/Western contexts.
 
 Font preset, body size, and presentation identify the initial deterministic
-measurement context. A later shaped provider must use a fixed font realization
-matching the renderer, through provider configuration or an explicit font
-resource contract added with that implementation. Cluster spans alone do not
+measurement context. A shaped provider must use a fixed font realization
+matching the renderer; the viewer does this by loading the same font files for
+HarfBuzz and for drawing. Cluster spans alone do not
 make arbitrary browser fonts reproduce a provider's glyphs. Font fallback, glyph
 IDs, exact caret positions, and asynchronous font discovery are outside the
 initial migration.
@@ -680,8 +680,8 @@ punctuation edge spacing. Binding tests cover identical and unlike
 marks and both kana-repeat upper/lower pairs. Phase 4 tests cover contextual overhang, joint
 jukugo bounds, proportional appendix F spacing, solid shoulder positions, inward
 line-edge shares, indivisible reading clusters, and cluster-aligned group
-allocation. Appendix F coverage uses the selected logical profile; real font
-shaping and selectable sides remain incomplete. Phase 3
+allocation. Appendix F coverage uses the selected logical profile; selectable
+sides remain incomplete. Phase 3
 tests cover synthetic cluster mappings and the existing decoration coordinates. New behavior tests
 must use specification-derived outcomes rather than copying the resolver's
 algorithm. Use arrange/act/assert separation, existing `test.extend` fixtures
@@ -697,7 +697,7 @@ where needed, and `expect.assert` for premises.
 | 4. Existing annotations — implemented | Enable contextual overhang, joint jukugo bounds, group reading cursors, and existing-decoration clearance; semantic styles deferred               | Each enabled coverage row gains independent acceptance tests; changed layouts are recorded with the selected style and reference                               |
 
 Phase 3 validates the new `clustered` variant using synthetic provider fixtures;
-an actual font-shaping provider is later work. The Q/mm settings use a separate
+the font-shaping provider came later. The Q/mm settings use a separate
 storage version and ignore previous persisted formats without migration.
 
 Run `vp check` and the applicable `vp test --run` projects for implementation

@@ -109,7 +109,7 @@ jobs:
       # The viewer is tested in WebKit too: vertical writing, ruby, and text-emphasis are where
       # engines differ most, and a Chromium-only run has already let a broken reading through.
       - name: Browser tests
-        run: vp run --filter @sushichan044/kg-viewer --filter kg-frontend test --project '*-browser'
+        run: vp run --filter kg-worker-rpc --filter @sushichan044/kg-viewer --filter kg-frontend test --project '*-browser'
 
       - name: Upload test screenshots on failure
         if: failure()

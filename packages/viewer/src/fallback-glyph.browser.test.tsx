@@ -96,11 +96,15 @@ test("centers upright glyphs the bundled font lacks, in body text and ruby", asy
   // 字面の中心がこまの中央から 0.05em 以内にある
   let offsets: number[] = [];
   try {
+    // 拡大した要素の撮影は、混んだ CI の WebKit では 1 回で既定の 1 秒を超える
     await expect
-      .poll(async () => {
-        offsets = await inkOffsets(fallbacks);
-        return offsets.every((offset) => Math.abs(offset) <= 0.05);
-      })
+      .poll(
+        async () => {
+          offsets = await inkOffsets(fallbacks);
+          return offsets.every((offset) => Math.abs(offset) <= 0.05);
+        },
+        { timeout: 10_000 },
+      )
       .toBe(true);
   } catch (error) {
     // poll の失敗は測った値を伝えないので、環境ごとのずれを読めるように添える
