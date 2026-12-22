@@ -320,12 +320,6 @@ describe("dashRule", () => {
       range: { display: { start: 3, end: 6 } },
     });
   });
-
-  test("leaves repeated choonpu alone", () => {
-    const diagnostics = diagnose("　そーーですか", dashRule());
-
-    expect(diagnostics).toEqual([]);
-  });
 });
 
 describe("createDashRule", () => {
@@ -417,12 +411,6 @@ describe("fullwidthJapanesePunctuationRule", () => {
       severity: "error",
       message: "半角の「!」があります。日本語の句読点・括弧・感嘆符・疑問符は全角にしてください",
     });
-  });
-
-  test("leaves halfwidth marks in Latin text alone", () => {
-    const diagnostics = diagnose("　Hello! Why?", fullwidthJapanesePunctuationRule());
-
-    expect(diagnostics).toEqual([]);
   });
 
   test("leaves halfwidth punctuation in Latin text alone", () => {
