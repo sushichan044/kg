@@ -20,10 +20,13 @@ function* documentSlots(
 
 /**
  * 段落を順に段とページへ割り付ける。使うのは段落の行数だけで、行の中身は見ない。
+ *
+ * `openingLines` は、段抜きの書き出しのために、最初のページのどの段でも先頭に空ける行の数。
  */
 export function paginateManuscript(
   paragraphs: readonly PlacedParagraph[],
   settings: NovelCompositionSettings,
+  openingLines: number,
 ): PageSlots[] {
   const { linesPerStage, stagesPerPage } = settings.flow;
   const { stage: stageOffset, page: pageOffset } = settings.offsets;
@@ -35,12 +38,12 @@ export function paginateManuscript(
 
   while (next.done !== true || pages.length === 0) {
     const stages: LineSlot[][] = [];
+    const leading = stageOffset.leading + (pages.length === 0 ? openingLines : 0);
     for (let stageIndex = 0; stageIndex < stagesPerPage; stageIndex += 1) {
       const slots: LineSlot[] = [];
       for (let position = 0; position < linesPerStage; position += 1) {
         const usableIndex = stageIndex * usablePerStage + position - stageOffset.leading;
-        const withinStage =
-          position >= stageOffset.leading && position < linesPerStage - stageOffset.trailing;
+        const withinStage = position >= leading && position < linesPerStage - stageOffset.trailing;
         const withinPage =
           usableIndex >= pageOffset.leading && usableIndex < usablePerPage - pageOffset.trailing;
 

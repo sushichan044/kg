@@ -18,6 +18,7 @@ export type AssembledLayout = Readonly<{
   paragraphs: readonly PlacedParagraph[];
   pages: readonly AssembledPage[];
   layout: NovelLayout;
+  openingLines: number;
 }>;
 
 function samePlacement(left: PlacedParagraph, right: PlacedParagraph): boolean {
@@ -98,16 +99,20 @@ export function assembleLayout(
   characters: number,
   settings: NovelCompositionSettings,
   previous?: AssembledLayout,
+  openingLines = 0,
 ): AssembledLayout {
-  const pages = paginateManuscript(paragraphs, settings).map((slots, index): AssembledPage => {
-    const reusable = previous?.pages[index];
-    return reusable !== undefined && sameSlots(reusable.slots, slots)
-      ? reusable
-      : { slots, page: pageOf(slots) };
-  });
+  const pages = paginateManuscript(paragraphs, settings, openingLines).map(
+    (slots, index): AssembledPage => {
+      const reusable = previous?.pages[index];
+      return reusable !== undefined && sameSlots(reusable.slots, slots)
+        ? reusable
+        : { slots, page: pageOf(slots) };
+    },
+  );
   const assembled: AssembledLayout = {
     paragraphs,
     pages,
+    openingLines,
     layout: NovelLayout.trust({
       pages: pages.map(({ page }) => page),
       geometry: ManuscriptGeometry.of(settings.flow, settings.appearance, settings.page),

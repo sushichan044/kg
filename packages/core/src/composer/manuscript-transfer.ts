@@ -32,6 +32,10 @@ type ParagraphMessage = Readonly<{
    */
   placements: Uint32Array<ArrayBuffer>;
   characters: number;
+  /**
+   * 段抜きの書き出しのために、最初のページの各段で空ける行の数
+   */
+  openingLines: number;
   fresh: readonly EncodedParagraph[];
 }>;
 
@@ -161,6 +165,7 @@ export function createManuscriptSender(): ManuscriptSender {
         graphemes: encodeGraphemes(graphemes),
         placements,
         characters: composed.layout.stats.chars,
+        openingLines: assembled.openingLines,
         fresh,
       };
     },
@@ -185,7 +190,7 @@ export function createManuscriptReceiver(): ManuscriptReceiver {
       if ((base?.id ?? null) !== message.base)
         throw new Error("The manuscript message does not follow the last received one");
       const available = [...(base?.paragraphs ?? []), ...message.fresh.map(decodeParagraph)];
-      const { placements, settings, characters } = message;
+      const { placements, settings, characters, openingLines } = message;
       const placed: PlacedParagraph[] = [];
       for (let at = 0; at < placements.length; at += PLACEMENT_FIELDS) {
         const paragraph = available[placements[at] ?? -1];
@@ -199,7 +204,7 @@ export function createManuscriptReceiver(): ManuscriptReceiver {
           },
         });
       }
-      const assembled = assembleLayout(placed, characters, settings, base?.assembled);
+      const assembled = assembleLayout(placed, characters, settings, base?.assembled, openingLines);
       received = {
         id: message.id,
         paragraphs: [...new Set(placed.map(({ paragraph }) => paragraph))],
