@@ -1,6 +1,7 @@
 import { assertNever } from "../../internal/assert-never";
 import { CLOSING_BRACKETS, OPENING_BRACKETS } from "../../internal/japanese-brackets";
 import { SENTENCE_ENDING_MARKS, TATE_CHU_YOKO_MARKS } from "../../internal/japanese-punctuation";
+import { resolveGlyphOrientation } from "../glyph-orientation";
 import type { PresentationKind } from "../presentation-kind";
 
 /**
@@ -146,10 +147,12 @@ export type JapaneseTypesettingRules = Readonly<{
   canHang: (characterClass: JapaneseBoundaryClass) => boolean;
 }>;
 
-const OPENING = new Set(`${OPENING_BRACKETS}【〘〝｟«`);
-const CLOSING = new Set(`${CLOSING_BRACKETS}】〙〟｠»`);
-const HYPHENS = new Set("‐‑⁃–");
-const DIVIDING_MARKS = new Set(SENTENCE_ENDING_MARKS);
+const OPENING = new Set(`${OPENING_BRACKETS}【〘〝｟⦅«`);
+const CLOSING = new Set(`${CLOSING_BRACKETS}】〙〟｠⦆»`);
+// `～`（U+FF5E）は附属書にないが、Windows の日本語入力が波ダッシュとして出す文字なので `〜` と同じに扱う。
+const HYPHENS = new Set("‐‑⁃–〜～゠");
+// 半角の `!` と `?` も、附属書は cl-04 に挙げている。
+const DIVIDING_MARKS = new Set(`${SENTENCE_ENDING_MARKS}!?`);
 const COMBINED_DIVIDING_MARKS = new Set(TATE_CHU_YOKO_MARKS);
 const MIDDLE_DOTS = new Set("・：；");
 const SMALL_KANA = new Set(
@@ -157,10 +160,15 @@ const SMALL_KANA = new Set(
 );
 const ITERATION_MARKS = new Set("ヽヾゝゞ々〻");
 const INSEPARABLE = new Set("—―…‥─〳〴〵");
-const PREFIXED_ABBREVIATIONS = new Set("￥＄£#＃");
-const POSTFIXED_ABBREVIATIONS = new Set("°′″％‰");
-const UNIT_SYMBOLS = new Set(
-  "℃℉㎀㎁㎂㎃㎄㎅㎆㎇㎈㎉㎊㎋㎌㎍㎎㎏㎐㎑㎒㎓㎔㎕㎖㎗㎘㎙㎚㎛㎜㎝㎞㎟㎠㎡㎢",
+const PREFIXED_ABBREVIATIONS = new Set("￥¥＄$£￡#＃€№");
+const POSTFIXED_ABBREVIATIONS = new Set("°′″％%‰¢￠ℓ㏋");
+/**
+ * 一文字で単位を表す記号。附属書は `℃` や `㎝` を、単位記号中の文字（cl-25）ではなく
+ * 後置省略記号（cl-13）に挙げる。cl-25 は `kg` のように欧字を並べて単位を表す場合の、その一字ずつを指す。
+ * `㎖` のように附属書にない同種の記号も同じに扱う。
+ */
+const SQUARED_UNITS = new Set(
+  "℃℉㎀㎁㎂㎃㎄㎅㎆㎇㎈㎉㎊㎋㎌㎍㎎㎏㎐㎑㎒㎓㎔㎕㎖㎗㎘㎙㎚㎛㎜㎝㎞㎟㎠㎡㎢㏄㌃㌍㌔㌘㌢㌣㌦㌧㌫㌶㌻㍉㍊㍍㍑㍗",
 );
 const GROUPED_NUMERAL = /^[0-9０-９]$/u;
 const HIRAGANA = /^\p{Script=Hiragana}$/u;
@@ -207,14 +215,15 @@ function classify({ value, presentation }: JapaneseCharacter): JapaneseCharacter
       if (value === "ー") return "cl-10";
       if (SMALL_KANA.has(value)) return "cl-11";
       if (PREFIXED_ABBREVIATIONS.has(value)) return "cl-12";
-      if (POSTFIXED_ABBREVIATIONS.has(value)) return "cl-13";
+      if (POSTFIXED_ABBREVIATIONS.has(value) || SQUARED_UNITS.has(value)) return "cl-13";
       if (value === "　") return "cl-14";
       if (HIRAGANA.test(value)) return "cl-15";
       if (KATAKANA.test(value)) return "cl-16";
       if (GROUPED_NUMERAL.test(value)) return "cl-24";
-      if (UNIT_SYMBOLS.has(value)) return "cl-25";
       if (value === " ") return "cl-26";
-      if (WESTERN.test(value)) return "cl-27";
+      // `Ⅳ` のように1字で正立する欧字は、正立のランと同じく漢字と同じクラスになる（3.2.4）。
+      if (WESTERN.test(value))
+        return resolveGlyphOrientation(value, presentation) === "upright" ? "cl-19" : "cl-27";
       return "cl-19";
     }
     default: {
