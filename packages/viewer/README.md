@@ -57,7 +57,10 @@ With Vite, add this to `vite.config.ts`:
 ```ts
 export default defineConfig({
   worker: { format: "es" },
-  optimizeDeps: { exclude: ["@sushichan044/kg-viewer", "harfbuzzjs"] },
+  optimizeDeps: {
+    exclude: ["@sushichan044/kg-viewer", "harfbuzzjs"],
+    include: ["react/compiler-runtime", "@sushichan044/kg-viewer > @base-ui/react/tooltip"],
+  },
 });
 ```
 
@@ -131,7 +134,13 @@ development server loads ProseMirror twice and the editor fails to start:
 ```ts
 optimizeDeps: {
   exclude: ["@sushichan044/kg-viewer", "harfbuzzjs"],
-  include: ["@sushichan044/kg-viewer/tiptap", "@tiptap/react", "@tiptap/starter-kit"],
+  include: [
+    "react/compiler-runtime",
+    "@sushichan044/kg-viewer > @base-ui/react/tooltip",
+    "@sushichan044/kg-viewer/tiptap",
+    "@tiptap/react",
+    "@tiptap/starter-kit",
+  ],
 },
 ```
 

@@ -237,23 +237,19 @@ describe("contextual ruby placement", () => {
 });
 
 describe("candidate-local group reading allocation", () => {
-  test(
-    "conserves a long group reading within a bounded composition time",
-    { timeout: 15000 },
-    () => {
-      const text = "漢".repeat(2000);
-      const reading = "あ".repeat(5000);
-      const started = Date.now();
+  // 長い読みの割り当てが極端に遅くなると、制限時間を超えて失敗する
+  test("conserves a long group reading", { timeout: 15000 }, () => {
+    const text = "漢".repeat(2000);
+    const reading = "あ".repeat(5000);
 
-      const { lines, ruby } = composeRuby(text, [
-        { start: 0, length: text.length, reading: { kind: "group", text: reading } },
-      ]);
+    const { lines, ruby } = composeRuby(text, [
+      { start: 0, length: text.length, reading: { kind: "group", text: reading } },
+    ]);
 
-      expect(ruby.map((fragment) => fragment.reading).join("")).toBe(reading);
-      expect(lines).toHaveLength(250);
-      expect(Date.now() - started).toBeLessThan(5000);
-    },
-  );
+    expect(ruby.map((fragment) => fragment.reading).join("")).toBe(reading);
+    expect(lines).toHaveLength(250);
+  });
+
   test("splits reading only between provider clusters while conserving its text", () => {
     const composer = createNovelComposer({
       measurer: (request) =>

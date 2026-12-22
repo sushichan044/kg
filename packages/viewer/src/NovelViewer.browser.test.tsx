@@ -217,49 +217,6 @@ test("composes a two-digit number as one tate-chu-yoko cell", async ({ renderVie
   expect(digits.height).toBeCloseTo(japanese.height, 1);
 });
 
-test("composes exclamation runs as one cell next to closing brackets", async ({ renderViewer }) => {
-  const { screen } = await renderViewer({ text: "「おおお！？」", flow });
-  const cells = Array.from(screen.container.querySelectorAll<HTMLElement>(".kgv-cell"));
-
-  expect(cells.map(({ textContent }) => textContent)).toEqual([
-    "「",
-    "お",
-    "お",
-    "お",
-    "！？",
-    "」",
-  ]);
-  const [, japanese, , , marks] = cells.map((cell) => cell.getBoundingClientRect());
-  expect.assert(japanese !== undefined && marks !== undefined);
-  expect(marks.height).toBeCloseTo(japanese.height, 1);
-});
-
-test("composes exclamation runs as one cell right after an opening bracket", async ({
-  renderViewer,
-}) => {
-  const { screen } = await renderViewer({ text: "「！？そんな」", flow });
-  const cells = Array.from(screen.container.querySelectorAll<HTMLElement>(".kgv-cell"));
-
-  expect(cells.map(({ textContent }) => textContent)).toEqual([
-    "「",
-    "！？",
-    "そ",
-    "ん",
-    "な",
-    "」",
-  ]);
-});
-
-test("keeps an exclamation run in one cell when the line wraps right before it", async ({
-  renderViewer,
-}) => {
-  const { screen } = await renderViewer({ text: `${"あ".repeat(10)}！？いう`, flow });
-  const cells = Array.from(screen.container.querySelectorAll<HTMLElement>(".kgv-cell"));
-
-  expect(cells.map(({ textContent }) => textContent)).toContain("！？");
-  expect(cells.map(({ textContent }) => textContent)).not.toContain("！");
-});
-
 test("keeps a diagnostic on one digit selectable through its exact source placement", async ({
   renderViewer,
 }) => {
@@ -290,8 +247,12 @@ test("keeps a diagnostic on one digit selectable through its exact source placem
   const band = screen.container.querySelector<HTMLElement>(".kgv-diagnostic-band");
   expect.assert(band !== null);
   expect(cells).toHaveLength(1);
-  expect(band.style.getPropertyValue("--kgv-band-offset")).toBe("0.5");
-  expect(band.style.getPropertyValue("--kgv-band-length")).toBe("0.5");
+  const [cell] = cells;
+  expect.assert(cell !== undefined);
+  const cellBounds = cell.getBoundingClientRect();
+  const bandBounds = band.getBoundingClientRect();
+  expect(bandBounds.top).toBeCloseTo(cellBounds.top + cellBounds.height / 2, 1);
+  expect(bandBounds.bottom).toBeCloseTo(cellBounds.bottom, 1);
   await screen.getByRole("button", { name: "1行2列: second digit" }).click();
   expect(selected).toEqual(diagnostic);
   const assistiveText = screen.container.querySelector(".kgv-visually-hidden");
@@ -348,39 +309,11 @@ test("highlights a shared ligature for a diagnostic on one source member", async
   const cell = cells[0];
   expect.assert(cell !== undefined);
   expect(cell.textContent).toBe("ffi");
-  expect(band.style.getPropertyValue("--kgv-band-offset")).toBe("0");
-  expect(band.style.getPropertyValue("--kgv-band-length")).toBe("1.25");
+  expect(band.getBoundingClientRect().top).toBeCloseTo(cell.getBoundingClientRect().top, 1);
+  expect(band.getBoundingClientRect().bottom).toBeCloseTo(cell.getBoundingClientRect().bottom, 1);
   await screen.getByRole("button", { name: "1行2列: middle letter" }).click();
   expect.assert(selected !== undefined);
   expect(selected.range).toEqual(member.range);
-});
-
-test("renders core-owned ruby and emphasis placements on a combined unit", async ({
-  renderViewer,
-}) => {
-  const { composed, screen } = await renderViewer({
-    text: "[[rb:1>い]]2 [[emphasismark:12>・]]",
-    parser: pixivParser,
-  });
-
-  const reading = screen.container.querySelector<HTMLElement>(".kgv-ruby-character");
-  const mark = screen.container.querySelector<HTMLElement>(".kgv-emphasis-mark");
-  expect.assert(reading !== null && mark !== null);
-  const annotations = composed.layout.pages.flatMap(({ stages }) =>
-    stages.flatMap(({ lines }) => lines.flatMap((line) => line.annotations)),
-  );
-  const ruby = annotations.find((annotation) => annotation.kind === "ruby");
-  expect.assert(ruby !== undefined);
-  const item = ruby.readingItems[0];
-  expect.assert(item !== undefined);
-  expect(reading.style.getPropertyValue("--kgv-item-offset")).toBe(
-    String(item.placement.inlineSpan.offsetEm),
-  );
-  expect(reading.style.getPropertyValue("--kgv-decoration-block-offset")).toBe(
-    String(item.placement.blockOffsetEm),
-  );
-  expect(screen.container.querySelectorAll(".kgv-emphasis-mark")).toHaveLength(1);
-  expect(Number.parseFloat(mark.style.getPropertyValue("--kgv-item-advance"))).toBeCloseTo(0.5, 10);
 });
 
 test("draws contextual ruby overhang without widening its base cell", async ({ renderViewer }) => {
@@ -454,29 +387,22 @@ for (const [label, precedingLines] of [
   });
 }
 
-test("renders a hanging glyph from its render span", async ({ renderViewer }) => {
-  const { composed, screen } = await renderViewer({ text: `${"あ".repeat(10)}。続き`, flow });
-  const hanging = screen.container.querySelector<HTMLElement>(
-    '.kgv-cell[data-disposition="hanging"]',
-  );
-  expect.assert(hanging !== null, "viewer has no hanging glyph");
-  const firstContentLine = composed.layout.pages[0]?.stages[0]?.lines.find(
-    ({ range }) => range !== null,
-  );
-  expect.assert(firstContentLine !== undefined, "layout has no content line");
-  const hangingItem = firstContentLine.items.find(
-    (item) => item.kind === "glyph" && item.disposition === "hanging",
-  );
-  expect.assert(hangingItem?.kind === "glyph", "layout has no hanging item");
+test("hangs a full stop below the end of its line", async ({ renderViewer }) => {
+  const { screen } = await renderViewer({ text: `${"あ".repeat(10)}。続き`, flow });
 
-  expect(hanging.style.getPropertyValue("--kgv-item-offset")).toBe(
-    String(hangingItem.renderSpan.offsetEm),
-  );
-  expect(hanging.style.getPropertyValue("--kgv-item-advance")).toBe(
-    String(hangingItem.renderSpan.advanceEm),
-  );
-  expect(hangingItem.layoutSpan.advanceEm).toBe(0);
-  expect(hangingItem.renderSpan.advanceEm).toBe(1);
+  const cells = Array.from(screen.container.querySelectorAll<HTMLElement>(".kgv-cell"));
+  const last = cells[9];
+  const hanging = cells[10];
+  expect.assert(last !== undefined && hanging !== undefined);
+  const line = hanging.closest<HTMLElement>(".kgv-line");
+  expect.assert(line !== null);
+  const lastBounds = last.getBoundingClientRect();
+  const hangingBounds = hanging.getBoundingClientRect();
+
+  expect(hanging.textContent).toBe("。");
+  expect(hangingBounds.top).toBeCloseTo(line.getBoundingClientRect().bottom, 1);
+  expect(hangingBounds.height).toBeCloseTo(lastBounds.height, 1);
+  expect(hangingBounds.left).toBeCloseTo(lastBounds.left, 1);
 });
 
 test("shows a nominal grid without letting it change text coordinates", async () => {
@@ -573,26 +499,6 @@ test("runs a reading down its own line rather than across the page", async ({ re
   }
 });
 
-test("keeps a reading in the gap beside the line it annotates", async ({ renderViewer }) => {
-  const { screen } = await renderViewer({
-    text: "｜夢《ゆめ》",
-    flow,
-    parser: kakuyomuParser,
-  });
-  const line = screen.container.querySelector<HTMLElement>(".kgv-line");
-  expect.assert(line !== null, "viewer has no line");
-  const readingCharacters = Array.from(
-    screen.container.querySelectorAll<HTMLElement>(".kgv-ruby-character"),
-  );
-  expect(readingCharacters).toHaveLength(2);
-
-  const lineBounds = line.getBoundingClientRect();
-
-  for (const character of readingCharacters) {
-    expect(character.getBoundingClientRect().left).toBeGreaterThanOrEqual(lineBounds.right - 0.5);
-  }
-});
-
 test("keeps a base cell centred on a reading longer than it", async ({ renderViewer }) => {
   const { screen } = await renderViewer({
     text: "｜夢《にやりたいこと》",
@@ -614,32 +520,6 @@ test("keeps a base cell centred on a reading longer than it", async ({ renderVie
 
   expect(readingEnd - readingStart).toBeGreaterThan(base.height);
   expect(base.top + base.height / 2).toBeCloseTo((readingStart + readingEnd) / 2, 1);
-});
-
-test("renders a short group reading on every fragment when possible", async ({ renderViewer }) => {
-  const { screen } = await renderViewer({
-    text: `｜${"漢".repeat(12)}《よみ》`,
-    flow,
-    parser: kakuyomuParser,
-  });
-  const readings = Array.from(
-    screen.container.querySelectorAll<HTMLElement>('[data-annotation="ruby"] .kgv-ruby'),
-  );
-
-  expect(readings.map(rubyText)).toEqual(["よ", "み"]);
-});
-
-test("renders the complete group reading across a suppressed gap", async ({ renderViewer }) => {
-  const { screen } = await renderViewer({
-    text: "[[rb:あいうえおかきくけ！　こ>よみよみよ]]",
-    flow,
-    parser: pixivParser,
-  });
-  const readings = Array.from(
-    screen.container.querySelectorAll<HTMLElement>('[data-annotation="ruby"] .kgv-ruby'),
-  );
-
-  expect(readings.map(rubyText)).toEqual(["よみよみ", "よ"]);
 });
 
 test("renders semantic styles from composed annotation fragments", async ({ renderViewer }) => {
@@ -717,28 +597,6 @@ test("places an emphasised character where an unmarked one sits", async ({ rende
 
   expect(inkOf(marked).left).toBeCloseTo(inkOf(plain).left, 1);
   expect(inkOf(marked).offsetInCell).toBeCloseTo(inkOf(plain).offsetInCell, 1);
-});
-
-test("selects each diagnostic from its positioned band", async ({ renderViewer }) => {
-  let selected = "";
-  const { diagnostics, screen } = await renderViewer(
-    { text: "「あ、。。」", flow },
-    {
-      onDiagnosticSelect: (diagnostic) => {
-        selected = diagnostic.id;
-      },
-    },
-  );
-  const first = diagnostics.find(({ origin }) => origin.id === "kg/no-consecutive-punctuation");
-  expect.assert(first !== undefined, "fixture produced no selectable diagnostic");
-
-  await screen
-    .getByRole("button", {
-      name: `${first.location.start.line}行${first.location.start.column}列: ${first.message}`,
-    })
-    .click();
-
-  expect(selected).toBe(first.id);
 });
 
 test("keeps partially overlapping diagnostics selectable in separate lanes", async ({

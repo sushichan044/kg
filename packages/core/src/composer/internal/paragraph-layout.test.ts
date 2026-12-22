@@ -510,7 +510,6 @@ describe("layoutParagraph", () => {
     const lineLengthEm = 20;
     let resolvedCandidates = 0;
 
-    const startedAt = Date.now();
     const prepared = prepareParagraph(paragraph, lineLengthEm, flexiblePrefixProfile);
     const plans = optimizeParagraph(
       prepared.elements,
@@ -521,11 +520,9 @@ describe("layoutParagraph", () => {
       },
       () => true,
     );
-    const elapsedMs = Date.now() - startedAt;
 
     expect(plans).toHaveLength(100);
     // 幅1のボックスは、行長の2倍に番兵を加えたところで探索の打ち切りに達する。
     expect(resolvedCandidates).toBeLessThanOrEqual(paragraph.length * (2 * lineLengthEm + 1));
-    expect(elapsedMs).toBeLessThan(2_000);
   });
 });

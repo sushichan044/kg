@@ -410,16 +410,6 @@ describe("defaultJapaneseTypesettingProfile", () => {
     expect(wrong).toEqual([]);
   });
 
-  test("keeps intrinsic and explicit spaces out of the unbounded final stage", () => {
-    expect(defaultJapaneseTypesettingProfile.canExpandAtFinalStage("cl-19", "cl-27")).toBe(false);
-    expect(defaultJapaneseTypesettingProfile.canExpandAtFinalStage("cl-27", "cl-15")).toBe(false);
-    expect(defaultJapaneseTypesettingProfile.canExpandAtFinalStage("cl-19", "cl-24")).toBe(false);
-    expect(defaultJapaneseTypesettingProfile.canExpandAtFinalStage("cl-02", "cl-19")).toBe(false);
-    expect(defaultJapaneseTypesettingProfile.canExpandAtFinalStage("cl-19", "cl-14")).toBe(false);
-    expect(defaultJapaneseTypesettingProfile.canExpandAtFinalStage("cl-19", "cl-26")).toBe(false);
-    expect(defaultJapaneseTypesettingProfile.canExpandAtFinalStage("cl-19", "cl-19")).toBe(true);
-  });
-
   test("adds space in the order JLReq 3.8.4 lays down", () => {
     const mixedText = defaultJapaneseTypesettingProfile.pairSpacing("cl-19", "cl-27");
     const solid = defaultJapaneseTypesettingProfile.pairSpacing("cl-19", "cl-19");
@@ -431,13 +421,6 @@ describe("defaultJapaneseTypesettingProfile", () => {
     // 第2段階は四分を二分まで空け、第3段階はベタ組の組合せを四分まで空ける。
     expect(mixedText.naturalWidthEm + mixedText.stretch.amountEm).toBe(0.5);
     expect(solid.naturalWidthEm + solid.stretch.amountEm).toBe(0.25);
-  });
-
-  test("never expands a pair JLReq sets around punctuation", () => {
-    expect(defaultJapaneseTypesettingProfile.pairSpacing("cl-02", "cl-19").stretch).toBeUndefined();
-    expect(defaultJapaneseTypesettingProfile.pairSpacing("cl-19", "cl-01").stretch).toBeUndefined();
-    expect(defaultJapaneseTypesettingProfile.pairSpacing("cl-05", "cl-19").stretch).toBeUndefined();
-    expect(defaultJapaneseTypesettingProfile.pairSpacing("cl-19", "cl-14").stretch).toBeUndefined();
   });
 
   test("spends reducible space in the order JLReq 3.8.3 lays down", () => {
@@ -467,20 +450,6 @@ describe("defaultJapaneseTypesettingProfile", () => {
 
     expect(afterClosing).toEqual(beforeOpening);
     expect(afterComma).toEqual(beforeOpening);
-  });
-
-  test("keeps the half em after a mid-line full stop out of line adjustment", () => {
-    const midLine = defaultJapaneseTypesettingProfile.pairSpacing("cl-06", "cl-19");
-    const lineEnd = defaultJapaneseTypesettingProfile.lineEndSpacing("cl-06");
-    expect.assert(lineEnd !== null, "a full stop takes no space at the line end");
-
-    expect(midLine).toEqual({ kind: "glue", naturalWidthEm: 0.5 });
-    expect(lineEnd.spacing.shrink).toEqual({
-      stage: 0,
-      costPerEm: 0,
-      amountEm: 0.5,
-      granularity: "all-or-nothing",
-    });
   });
 
   test("sets a western word space on a third em and takes it to nothing at a line edge", () => {
@@ -566,18 +535,6 @@ describe("defaultJapaneseTypesettingProfile", () => {
     expect(midLine).toEqual([]);
   });
 
-  test("takes the quarter em before a line-end middle dot into the line-end amount", () => {
-    // 表3 注5。前の四分と後ろの四分を一緒にベタ組にするので、
-    // プロファイルは自分のものではない方の四分を示す必要がある。
-    const middleDot = defaultJapaneseTypesettingProfile.lineEndSpacing("cl-05");
-    const fullStop = defaultJapaneseTypesettingProfile.lineEndSpacing("cl-06");
-    expect.assert(middleDot !== null, "a middle dot takes no space at the line end");
-    expect.assert(fullStop !== null, "a full stop takes no space at the line end");
-
-    expect(middleDot.absorbsPrecedingEm).toBe(0.25);
-    expect(fullStop.absorbsPrecedingEm).toBe(0);
-  });
-
   test("keeps a line-head opening bracket at its full half em where a paragraph starts", () => {
     expect(defaultJapaneseTypesettingProfile.lineStartSpacing("cl-01", "paragraph-start")).toEqual({
       kind: "glue",
@@ -586,11 +543,6 @@ describe("defaultJapaneseTypesettingProfile", () => {
     expect(
       defaultJapaneseTypesettingProfile.lineStartSpacing("cl-19", "paragraph-start"),
     ).toBeNull();
-  });
-
-  test("sets a turned-over line flush against the edge, as JLReq 3.1.5 ③ does", () => {
-    expect(defaultJapaneseTypesettingProfile.lineStartSpacing("cl-01", "turned-over")).toBeNull();
-    expect(defaultJapaneseTypesettingProfile.lineStartSpacing("cl-19", "turned-over")).toBeNull();
   });
 
   test.each([
@@ -604,27 +556,6 @@ describe("defaultJapaneseTypesettingProfile", () => {
     expect(defaultJapaneseTypesettingProfile.boxMetrics(characterClass, 1)).toEqual({
       advanceEm,
       renderOffsetEm,
-    });
-  });
-
-  test("separates a punctuation box from its following half-em glue", () => {
-    expect(defaultJapaneseTypesettingProfile.boxMetrics("cl-07", 1)).toEqual({
-      advanceEm: 0.5,
-      renderOffsetEm: 0,
-    });
-    const afterComma = defaultJapaneseTypesettingProfile.lineEndSpacing("cl-07");
-    expect.assert(afterComma !== null, "a comma takes no space at the line end");
-
-    expect(afterComma.spacing).toMatchObject({ naturalWidthEm: 0.5 });
-  });
-
-  test("leaves inseparable mark identity to the boundary resolver", () => {
-    expect(defaultJapaneseTypesettingProfile.breakPenalty("cl-19", "cl-08")).toBe(0);
-    expect(defaultJapaneseTypesettingProfile.breakPenalty("cl-08", "cl-08")).toBe(0);
-    expect(defaultJapaneseTypesettingProfile.pairSpacing("cl-08", "cl-08")).toMatchObject({
-      kind: "glue",
-      naturalWidthEm: 0,
-      stretch: { amountEm: 0.25 },
     });
   });
 

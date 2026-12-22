@@ -155,4 +155,4 @@ creating it each time. A measurer must return the same result for the same reque
 
 ## License
 
-MIT
+MIT. Bundled software keeps [its own licenses](https://github.com/sushichan044/kg/blob/main/packages/core/THIRD-PARTY-LICENSES.txt).

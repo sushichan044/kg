@@ -1,5 +1,47 @@
 # Changelog
 
+## [0.13.0](https://github.com/sushichan044/kg/compare/v0.12.0...v0.13.0) (2026-12-22)
+
+
+### ⚠ BREAKING CHANGES
+
+* **viewer:** --kgv-marker is now --kgv-diagnostic, --kgv-controls-surface is now --kgv-panel, and --kgv-rule-width is now --kgv-grid-width. --kgv-accent and --kgv-text-muted are removed. Popovers and buttons take their text color from --kgv-panel-text instead of --kgv-text.
+
+### Features
+
+* **cli:** add --version flag ([40c5554](https://github.com/sushichan044/kg/commit/40c55540377cff698ea45814af4903e508f7c7f0))
+* **core:** hyphenate English words at line ends ([06025d6](https://github.com/sushichan044/kg/commit/06025d67f4d1d0c853ec5ae5a82a50cc33a3e68e))
+* **core:** keep symbols with half-width numbers and names ([91c3a18](https://github.com/sushichan044/kg/commit/91c3a180afd70a6fb231b50a618234b36f2062a4))
+* **core:** set a half-width number with separators as one unit ([937893e](https://github.com/sushichan044/kg/commit/937893eac8975da6ed1007061797c182a915a5b1))
+* **core:** set numeral punctuation solid and break oversized units ([edfccec](https://github.com/sushichan044/kg/commit/edfccec0edd1d88786876f888bd50c2686531f28))
+* **core:** set quotes and full-width numbers for vertical text ([52b14a3](https://github.com/sushichan044/kg/commit/52b14a32224944fc21fe238b6c1bfc122e577306))
+* **typesetting:** avoid leaving one character on the last line of a paragraph ([017cbb0](https://github.com/sushichan044/kg/commit/017cbb04587e854be1e1497d20c6a94853e9f592))
+* **typesetting:** choose line breaks by the total strain across a paragraph ([2b999a3](https://github.com/sushichan044/kg/commit/2b999a3d0c2845b5b8df9eb8707fb38cbf509a0e))
+* **viewer:** add a TipTap manuscript editor ([8d84e76](https://github.com/sushichan044/kg/commit/8d84e767b08bac62eec621cb6bdccdeb2984973f))
+* **viewer:** add useManuscriptDiagnostics for TipTap editors ([c72f77e](https://github.com/sushichan044/kg/commit/c72f77e73f808f4bfddd7a1318802dab6dd1fa15))
+* **viewer:** make CSS customization consistent and document it ([cc43d76](https://github.com/sushichan044/kg/commit/cc43d765cfc09018b4f3c1b22d79690412058467))
+* **viewer:** offer TipTap extensions instead of an editor component ([63c8434](https://github.com/sushichan044/kg/commit/63c8434a14baf0ee6803b0fd6d908b8a1e7dccd4))
+* **viewer:** treat editor content as plain text in one extension ([28a7607](https://github.com/sushichan044/kg/commit/28a76073039101f859b6811bb8e0ac4e84f9b7fa))
+
+
+### Bug Fixes
+
+* **deps:** update vite-plus to 1.6.0 for GHSA-p4f5-76q4-ffq7 ([ae9af11](https://github.com/sushichan044/kg/commit/ae9af11e49df2b06239fe8ed237bfe9f381ef3ae))
+* **deps:** update vite-plus to 1.6.0 for GHSA-p4f5-76q4-ffq7 ([1e5133c](https://github.com/sushichan044/kg/commit/1e5133c4ac66132dc6e7151f8523997fedfbb970))
+* **server:** honor nested .gitignore files ([a49d9ab](https://github.com/sushichan044/kg/commit/a49d9ab791b783e2400164aba419c81e7e9e8f9c))
+* **typesetting:** align character classes with JLReq appendix A ([d53b79c](https://github.com/sushichan044/kg/commit/d53b79c8d5cfcbf90d5f64b6e25462ebb6567e6d))
+* **viewer:** settle drops, waiting diagnostics, and the point marker ([8ea9234](https://github.com/sushichan044/kg/commit/8ea9234ff61deb9885495fe31bb496a7b0a8f523))
+* **viewer:** withhold the source by the composition events themselves ([d7b99a7](https://github.com/sushichan044/kg/commit/d7b99a7aac7444144f8116c31529257edbc12b06))
+* **viewer:** 全角の「！？」の縦中横を半角の字形で描く ([c93aaba](https://github.com/sushichan044/kg/commit/c93aabae82f2c0f6e2be158a98362e123567ba63))
+* **viewer:** 縦中横の「！？」をドラッグで選んだとき字が漏れないようにする ([e59fb9c](https://github.com/sushichan044/kg/commit/e59fb9cc245c99fa7279a13dad00704d2ff84185))
+
+
+### Performance Improvements
+
+* **core:** recompose only the paragraphs that changed ([6862746](https://github.com/sushichan044/kg/commit/6862746f218042a58f1e53e2136bd2ce298c43bb))
+* **core:** release line candidates once their line start is done ([71459ce](https://github.com/sushichan044/kg/commit/71459ce5c6bd30f6a173630c14052f3c01fce51d))
+* **viewer:** transfer changed paragraphs and draw visible pages first ([0be529a](https://github.com/sushichan044/kg/commit/0be529a454da064295133234c32dc64e0359269c))
+
 ## [0.12.0](https://github.com/sushichan044/kg/compare/v0.11.0...v0.12.0) (2026-11-17)
 
 
