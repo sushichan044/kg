@@ -765,15 +765,32 @@ describe("composeManuscript", () => {
 
   test("carries a second character to the last line when the line above is already open", () => {
     // 始め括弧は行末に置けないので、1行目は「（」の手前で分割しても空ける処理が要る。
-    const source = `${"あ".repeat(18)}い（う）`;
+    const source = `${"あ".repeat(25)}い（う）`;
 
     const result = composeManuscript(parsed(source), {
       composer: novelComposer,
-      settings: settings({ lineLengthEm: 20 }),
+      settings: settings({ lineLengthEm: 27 }),
     });
 
     expect.assert(result.ok);
-    expect(contentLines(result.value).map(lineText)).toEqual(["あ".repeat(18), "い（う）"]);
+    expect(contentLines(result.value).map(lineText)).toEqual(["あ".repeat(25), "い（う）"]);
+  });
+
+  test("opens a line slightly rather than squeezing its only comma solid", () => {
+    // 1行目に「に」まで入れると、読点の二分アキを詰め切ることになる。
+    const source = `${"あ".repeat(12)}、${"い".repeat(12)}二、三${"う".repeat(30)}`;
+
+    const result = composeManuscript(parsed(source), {
+      composer: novelComposer,
+      settings: settings({ lineLengthEm: 26 }),
+    });
+
+    expect.assert(result.ok);
+    const [first] = contentLines(result.value);
+    expect.assert(first !== undefined);
+    const comma = first.items.findIndex((item) => item.kind === "glyph" && item.value === "、");
+    expect(first.items[comma + 1]).toMatchObject({ kind: "glue", widthEm: 0.5 });
+    expect(first.break.kind).not.toBe("forced");
   });
 
   test("keeps a solid line when only opening it up would fill the last line", () => {

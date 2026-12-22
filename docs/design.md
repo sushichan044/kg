@@ -59,7 +59,10 @@ placements. The synchronous run measurement contract distinguishes aggregate
 advance from cluster mappings; the default provider remains logical and a real
 font-shaping provider remains later work. Ruby reading units and emphasis marks
 carry explicit inline and block placement. Candidate-local ruby placement and
-cluster-aligned group reading allocation feed paragraph scoring. Decoration
+cluster-aligned group reading allocation feed paragraph scoring. Paragraphs are
+searched in stages, starting with lines that fit within the bounded adjustments,
+and scored by the total strain across the paragraph ([ADR 0007](adr/0007-weigh-line-adjustments-across-the-paragraph.md)).
+Decoration
 clearance is checked in the fixed half-em right-side area; impossible combinations
 return a composition refusal. Emphasis boxes retain their centers at half size
 and omit the punctuation classes named in JLReq 3.3.9.

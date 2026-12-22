@@ -1,7 +1,13 @@
 import { expect, test } from "vite-plus/test";
 
 import { CandidateLine } from "./candidate-line";
-import { defaultParagraphEvaluation } from "./paragraph-evaluation";
+import {
+  addScore,
+  compareScores,
+  defaultParagraphEvaluation,
+  ZERO_SCORE,
+} from "./paragraph-evaluation";
+import type { Density } from "./paragraph-evaluation";
 import type { SpacingSlot } from "./spacing-slot";
 
 function expandedLine(slotCount: number, excessPerSlotEm: number): CandidateLine {
@@ -28,38 +34,90 @@ function expandedLine(slotCount: number, excessPerSlotEm: number): CandidateLine
   );
 }
 
-function shrunkLine(deformationRatio: number): CandidateLine {
-  return { ...naturalLine(), break: { kind: "shrunk" }, deformationRatio, deformationCost: 1 };
+function line(
+  kind: CandidateLine["break"]["kind"],
+  deformationRatio = 0,
+  isolatedEnding = false,
+): CandidateLine {
+  return {
+    ...expandedLine(1, 0),
+    break: { kind },
+    deformationRatio,
+    deformationCost: deformationRatio,
+    finalExpansionBadness: 0,
+    isolatedEnding,
+  };
 }
 
-function naturalLine(): CandidateLine {
-  return { ...expandedLine(1, 0), break: { kind: "natural" }, deformationCost: 0 };
+function scoreOf(lines: readonly CandidateLine[]) {
+  let score = ZERO_SCORE;
+  let density: Density = 0;
+  for (const candidate of lines) {
+    const evaluated = defaultParagraphEvaluation.scoreFor(candidate, density);
+    score = addScore(score, evaluated.score);
+    density = evaluated.density;
+  }
+  return score;
 }
 
-function isolatedLine(): CandidateLine {
-  return { ...naturalLine(), break: { kind: "paragraph-end" }, isolatedEnding: true };
-}
-
-function compare(left: CandidateLine, right: CandidateLine): number {
-  const leftScore = defaultParagraphEvaluation.scoreFor(left, 0).score;
-  const rightScore = defaultParagraphEvaluation.scoreFor(right, 0).score;
-  return leftScore.map((value, index) => value - (rightScore[index] ?? 0)).find(Boolean) ?? 0;
-}
-
-test("prefers a lightly shrunk line over leaving one character on the last line", () => {
-  const difference = compare(shrunkLine(0.5), isolatedLine());
-
-  expect(difference).toBeLessThan(0);
-});
-
-test("leaves one character on the last line rather than squeezing a line tight", () => {
-  const difference = compare(isolatedLine(), shrunkLine(1));
-
-  expect(difference).toBeLessThan(0);
-});
-
-test("leaves one character on the last line rather than opening up a line", () => {
-  const difference = compare(isolatedLine(), expandedLine(1, 0.1));
+test.each([
+  {
+    description: "two lightly shrunk lines over one line squeezed solid",
+    preferred: [line("shrunk", 0.4), line("shrunk", 0.4)],
+    rejected: [line("natural"), line("shrunk", 1)],
+  },
+  {
+    description: "a slightly opened line over one squeezed solid",
+    preferred: [line("stretched", 0.16)],
+    rejected: [line("shrunk", 1)],
+  },
+  {
+    description: "a line squeezed solid over a widely opened one",
+    preferred: [line("shrunk", 1)],
+    rejected: [line("stretched", 0.33)],
+  },
+  {
+    description: "shrinking over hanging when both are light",
+    preferred: [line("shrunk", 0.4)],
+    rejected: [line("hanging")],
+  },
+  {
+    description: "hanging over opening a line",
+    preferred: [line("hanging")],
+    rejected: [line("stretched", 0.1)],
+  },
+  {
+    description: "a natural line over any adjusted one",
+    preferred: [line("natural")],
+    rejected: [line("shrunk", 0.01)],
+  },
+  {
+    description: "a lightly shrunk line over one character on the last line",
+    preferred: [line("shrunk", 0.4), line("paragraph-end")],
+    rejected: [line("natural"), line("paragraph-end", 0, true)],
+  },
+  {
+    description: "one character on the last line over squeezing a line solid",
+    preferred: [line("natural"), line("paragraph-end", 0, true)],
+    rejected: [line("shrunk", 1), line("paragraph-end")],
+  },
+  {
+    description: "one character on the last line over opening a natural line",
+    preferred: [line("natural"), line("paragraph-end", 0, true)],
+    rejected: [line("stretched", 0.1), line("paragraph-end")],
+  },
+  {
+    description: "similar neighbours over a tight line next to a loose one",
+    preferred: [line("shrunk", 0.6), line("natural"), line("stretched", 0.6)],
+    rejected: [line("natural"), line("shrunk", 0.6), line("stretched", 0.6)],
+  },
+  {
+    description: "any adjusted line over one that misses the line length",
+    preferred: [line("stretched", 1), line("stretched", 1), line("stretched", 1)],
+    rejected: [line("forced", 0.01)],
+  },
+])("prefers $description", ({ preferred, rejected }) => {
+  const difference = compareScores(scoreOf(preferred), scoreOf(rejected));
 
   expect(difference).toBeLessThan(0);
 });
@@ -68,10 +126,9 @@ test("prefers less total expansion over a smaller excess spread across more gaps
   const oneGap = expandedLine(1, 0.1);
   const fourGaps = expandedLine(4, 0.08);
 
-  const oneGapScore = defaultParagraphEvaluation.scoreFor(oneGap, 0).score;
-  const fourGapScore = defaultParagraphEvaluation.scoreFor(fourGaps, 0).score;
+  const difference = compareScores(scoreOf([oneGap]), scoreOf([fourGaps]));
 
   expect(oneGap.break.kind).toBe("stretched");
   expect(fourGaps.break.kind).toBe("stretched");
-  expect(oneGapScore[1]).toBeLessThan(fourGapScore[1]);
+  expect(difference).toBeLessThan(0);
 });

@@ -5,7 +5,7 @@ import {
   defaultParagraphEvaluation,
   ZERO_SCORE,
 } from "./paragraph-evaluation";
-import type { ParagraphEvaluation, Score } from "./paragraph-evaluation";
+import type { Density, ParagraphEvaluation, Score } from "./paragraph-evaluation";
 
 const EPSILON = 1e-9;
 
@@ -29,7 +29,7 @@ type SearchStage = (typeof SEARCH_STAGES)[number];
 
 type State<Line extends CandidateLine> = Readonly<{
   score: Score;
-  fitness: number;
+  density: Density;
   cursor: number;
   previous: State<Line> | null;
   line: Line | null;
@@ -109,11 +109,11 @@ function findBestPath<Line extends CandidateLine>(
   const states = Array.from<Map<string, State<Line>> | undefined>({ length: atoms.length + 1 });
   const offer = (end: number, state: State<Line>): void => {
     const statesAtEnd = states[end] ?? new Map<string, State<Line>>();
-    const key = `${state.cursor}:${state.fitness}`;
+    const key = `${state.cursor}:${state.density}`;
     if (isBetter(state, statesAtEnd.get(key))) statesAtEnd.set(key, state);
     states[end] = statesAtEnd;
   };
-  offer(0, { score: ZERO_SCORE, fitness: 0, cursor: 0, previous: null, line: null });
+  offer(0, { score: ZERO_SCORE, density: 0, cursor: 0, previous: null, line: null });
 
   for (let start = 0; start < atoms.length; start += 1) {
     const activeStates = states[start];
@@ -154,10 +154,10 @@ function findBestPath<Line extends CandidateLine>(
               !overflowing ||
               !hasEarlierBoundary(boundaryAllowed, contentStart, end);
         if (accepted) {
-          const evaluated = evaluation.scoreFor(line, state.fitness);
+          const evaluated = evaluation.scoreFor(line, state.density);
           offer(end, {
             score: addScore(state.score, evaluated.score),
-            fitness: evaluated.fitness,
+            density: evaluated.density,
             cursor: line.nextCursor ?? 0,
             previous: state,
             line,
