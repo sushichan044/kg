@@ -16,6 +16,7 @@ export type Score = readonly [
   number,
   number,
 ];
+export const ZERO_SCORE: Score = [0, 0, 0, 0, 0, 0, 0, 0, 0];
 export type ParagraphEvaluation = Readonly<{
   scoreFor: (
     line: CandidateLine,
@@ -75,3 +76,15 @@ export function addScore(left: Score, right: Score): Score {
 }
 
 export const defaultParagraphEvaluation: ParagraphEvaluation = { scoreFor };
+
+export function compareScores(left: Score, right: Score): number {
+  for (let index = 0; index < left.length; index += 1) {
+    const candidate = left[index] ?? 0;
+    const existing = right[index] ?? 0;
+    // 3乗の空ける処理のコストを全角単位で比べ、許容誤差が小さな空け量を隠さないようにする。
+    const difference =
+      index === 1 ? Math.cbrt(candidate) - Math.cbrt(existing) : candidate - existing;
+    if (Math.abs(difference) > EPSILON) return difference;
+  }
+  return 0;
+}

@@ -298,6 +298,58 @@ describe("layoutParagraph", () => {
       [3, 4],
     ]);
   });
+  test.each([
+    { description: "earlier break is refused", earlierLineAccepted: false },
+    { description: "earlier break leads to a dead end", earlierLineAccepted: true },
+  ])("recovers an overflowing line when an $description", ({ earlierLineAccepted }) => {
+    const paragraph: ParagraphFixtureCharacter[] = [
+      ...atoms("AAA", flexiblePrefixProfile),
+      { boxAdvanceEm: 0, sourceGap: true, characterClass: "cl-26" },
+    ];
+    const prepared = prepareParagraph(paragraph, 2, flexiblePrefixProfile);
+    const annotationGeometry = { advanceEm: 1 };
+
+    const plans = optimizeParagraph(
+      prepared.elements,
+      2,
+      (start, end) => {
+        if (start === 0 && (end === 3 || (end === 2 && earlierLineAccepted))) {
+          return { ...prepared.resolveCandidate(start, end), annotationGeometry };
+        }
+        return undefined;
+      },
+      () => true,
+    );
+
+    expect(plans).toHaveLength(1);
+    expect(plans[0]).toMatchObject({
+      end: 3,
+      break: { kind: "forced" },
+      suppressedIndexes: [3],
+    });
+    expect(plans[0]?.annotationGeometry).toBe(annotationGeometry);
+  });
+
+  test("skips candidates that no adjustment can bring to the line length", () => {
+    const paragraph = atoms("AAAAAAAA", flexiblePrefixProfile);
+    const prepared = prepareParagraph(paragraph, 4, flexiblePrefixProfile);
+    const resolved: string[] = [];
+
+    const plans = optimizeParagraph(
+      prepared.elements,
+      4,
+      (start, end) => {
+        resolved.push(`${start}:${end}`);
+        return prepared.resolveCandidate(start, end);
+      },
+      () => true,
+      (start, end) => (end - start < 4 ? "short" : end - start > 4 ? "long" : "reachable"),
+    );
+
+    expect(plans.map(({ end }) => end)).toEqual([4, 8]);
+    expect(resolved).toEqual(["0:4", "4:8"]);
+  });
+
   test("optimizes the whole paragraph instead of taking the greedy first break", () => {
     const plans = layoutParagraph(
       atoms("AAAABBBBBBB", flexiblePrefixProfile),
