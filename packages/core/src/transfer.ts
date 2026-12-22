@@ -7,3 +7,10 @@ export type {
   ManuscriptReceiver,
   ManuscriptSender,
 } from "./composer/manuscript-transfer";
+
+// 本では、題などの文字を決める関数をスレッドの間で渡せない。組版の前と後を、関数を持つ側で行う。
+
+export { arrangeBook } from "./book/arrange-book";
+export { BookOutline } from "./book/book-outline";
+export type { BookOutlinePart } from "./book/book-outline";
+export { resolveOpenings } from "./book/resolve-openings";

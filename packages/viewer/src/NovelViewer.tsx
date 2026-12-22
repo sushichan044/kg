@@ -5,7 +5,11 @@ import {
   novelComposer,
   parseManuscript,
 } from "@sushichan044/kg-core";
-import type { ManuscriptDiagnostic, NovelComposedManuscript } from "@sushichan044/kg-core";
+import type {
+  ComposedBook,
+  ManuscriptDiagnostic,
+  NovelComposedManuscript,
+} from "@sushichan044/kg-core";
 import {
   Suspense,
   use,
@@ -27,6 +31,8 @@ import { cssFontFeatures } from "./typography-profile";
 import { TypographyContext, TypographyProvider } from "./TypographyProvider";
 import { TypographyLoading, TypographyStatus } from "./TypographyStatus";
 import { useTypography } from "./use-typography";
+import { diagnosticsByPart, isBook, viewerPagesOf } from "./viewer-pages";
+import type { ViewerDiagnostic } from "./viewer-pages";
 
 const NO_DIAGNOSTICS: readonly ManuscriptDiagnostic[] = [];
 const DEFAULT_ZOOM = { value: 100, min: 1, max: Number.MAX_SAFE_INTEGER, step: 1 } satisfies Omit<
@@ -34,20 +40,11 @@ const DEFAULT_ZOOM = { value: 100, min: 1, max: Number.MAX_SAFE_INTEGER, step: 1
   "onChange"
 >;
 
-export type NovelViewerProps = Readonly<{
+type CommonProps = Readonly<{
   /**
-   * 組版結果 まだ無いときは null を渡すと、白いページを 1 枚表示する
+   * 本では、`part` を持つ診断をその部分だけに描く
    */
-  composed: NovelComposedManuscript | null;
-  /**
-   * 白いページの判型と余白を決める組版設定 省略すると既定の設定を使う
-   */
-  settings?: NovelCompositionSettings;
-  /**
-   * 組版に使った書体 省略すると書体を読み込み、その実測値で組版し直す
-   */
-  typography?: RenderTypography;
-  diagnostics?: readonly ManuscriptDiagnostic[];
+  diagnostics?: readonly ViewerDiagnostic[];
   /**
    * 選択中の診断 変わるとその位置までスクロールする
    */
@@ -68,10 +65,6 @@ export type NovelViewerProps = Readonly<{
    * 見開きで並べる
    */
   spread?: boolean;
-  /**
-   * 1 ページ目を置く側 既定は `"right"`
-   */
-  startPageSide?: "left" | "right";
   ariaLabel?: string;
   /**
    * ルート要素 `.kgv-viewer` に足すクラス
@@ -81,6 +74,41 @@ export type NovelViewerProps = Readonly<{
   onDiagnosticSelect?: (diagnostic: ManuscriptDiagnostic) => void;
   ref?: Ref<NovelViewHandle>;
 }>;
+
+export type NovelViewerProps = CommonProps &
+  Readonly<{
+    /**
+     * 組版結果 まだ無いときは null を渡すと、白いページを 1 枚表示する
+     */
+    composed: NovelComposedManuscript | null;
+    /**
+     * 白いページの判型と余白を決める組版設定 省略すると既定の設定を使う
+     */
+    settings?: NovelCompositionSettings;
+    /**
+     * 組版に使った書体 省略すると書体を読み込み、その実測値で組版し直す
+     */
+    typography?: RenderTypography;
+    /**
+     * 1 ページ目を置く側 既定は `"right"`
+     */
+    startPageSide?: "left" | "right";
+  }>;
+
+export type BookViewerProps = CommonProps &
+  Readonly<{
+    composed: ComposedBook;
+    /**
+     * 組版に使った書体
+     */
+    typography: RenderTypography;
+    /**
+     * 本では、ページの左右は番号で決まる
+     */
+    startPageSide?: never;
+  }>;
+
+type ViewerProps = NovelViewerProps | BookViewerProps;
 
 type ComposedNovelViewerProps = Omit<NovelViewerProps, "composed" | "settings"> &
   Readonly<{ composed: NovelComposedManuscript }>;
@@ -149,6 +177,20 @@ function scrollPageIntoView(
   }
 }
 
+// 診断が同じなら、柱やノンブルが変わっても本文を描き直さないよう、ページの並びと別に覚える
+function useDiagnosticsByPart(...args: Parameters<typeof diagnosticsByPart>) {
+  "use memo";
+  const [diagnostics, partCount] = args;
+  return diagnosticsByPart(diagnostics, partCount);
+}
+
+// 組版結果が変わらないあいだ同じ値を保つよう、フックの戻り値として描画のスコープと分ける
+function useViewerPages(...args: Parameters<typeof viewerPagesOf>) {
+  "use memo";
+  const [composed, byPart, startPageSide] = args;
+  return viewerPagesOf(composed, byPart, startPageSide);
+}
+
 function NovelViewerRenderer({
   ref,
   composed,
@@ -165,8 +207,18 @@ function NovelViewerRenderer({
   onViewEvent,
   onDiagnosticSelect,
   blank = false,
-}: ComposedNovelViewerProps & Readonly<{ blank?: boolean }>) {
-  const { pages, geometry } = composed.layout;
+}: (ComposedNovelViewerProps | BookViewerProps) & Readonly<{ blank?: boolean }>) {
+  const byPart = useDiagnosticsByPart(diagnostics, isBook(composed) ? composed.parts.length : 1);
+  const {
+    kind,
+    settings,
+    geometry,
+    source: pages,
+    contents: sources,
+    frames,
+  } = useViewerPages(composed, byPart, startPageSide);
+  const pageCount = sources.length;
+  const firstSide = frames[0]?.side ?? startPageSide;
   const rootRef = useRef<HTMLDivElement>(null);
   const viewportRef = useRef<HTMLDivElement>(null);
   const pageRefs = useRef<Array<HTMLElement | null>>([]);
@@ -180,7 +232,7 @@ function NovelViewerRenderer({
   const { max, min, step } = zoom ?? DEFAULT_ZOOM;
   const value = zoom?.value ?? uncontrolledZoom;
   const onChange = zoom?.onChange ?? setUncontrolledZoom;
-  const selectedFont = FontPreset.of(composed.settings.appearance.fontPreset);
+  const selectedFont = FontPreset.of(settings.appearance.fontPreset);
   const usesTypography = typography !== undefined;
   const fontFamily = usesTypography ? typography.fontFamily : selectedFont.family;
   const onFitChange = useEffectEvent((percent: number) => {
@@ -190,7 +242,7 @@ function NovelViewerRenderer({
     onViewEvent?.(event);
   });
 
-  const contents = useProgressivePages(pages, diagnostics, visiblePage);
+  const contents = useProgressivePages(sources, visiblePage);
   // 利用者が毎回新しい関数を渡しても、すべてのページを描き直さない
   const latestSelect = useRef(onDiagnosticSelect);
   useEffect(() => {
@@ -210,9 +262,13 @@ function NovelViewerRenderer({
     }
     const target = diagnostics.find((diagnostic) => diagnostic.id === id);
     if (target === undefined) return;
-    const page = pages.findIndex((candidate) => pageDiagnostics(candidate, [target]).length > 0);
+    const page = sources.findIndex(
+      (candidate) =>
+        candidate.diagnostics.includes(target) &&
+        pageDiagnostics(candidate.page, [target]).length > 0,
+    );
     // 描いてあっても帯が無い診断は、待っても現れない
-    if (page === -1 || contents[page]?.content?.diagnostics === diagnostics) return;
+    if (page === -1 || contents[page]?.content?.diagnostics === sources[page]?.diagnostics) return;
     pendingDiagnosticRef.current = id;
     setVisiblePage(page);
   });
@@ -223,7 +279,7 @@ function NovelViewerRenderer({
       scrollToPage: (index: number) => {
         scrollPageIntoView(
           index,
-          pages.length,
+          pageCount,
           { pages: pageRefs, pending: pendingPageRef, visible: visiblePageRef },
           setVisiblePage,
         );
@@ -234,7 +290,7 @@ function NovelViewerRenderer({
       },
       getVisiblePage: () => visiblePageRef.current,
     }),
-    [pages.length],
+    [pageCount],
   );
 
   useEffect(() => {
@@ -276,11 +332,11 @@ function NovelViewerRenderer({
     if (pending === null) return;
     scrollPageIntoView(
       pending,
-      pages.length,
+      pageCount,
       { pages: pageRefs, pending: pendingPageRef, visible: visiblePageRef },
       setVisiblePage,
     );
-  }, [pages]);
+  }, [pages, pageCount]);
 
   useEffect(() => {
     const viewport = viewportRef.current;
@@ -308,7 +364,7 @@ function NovelViewerRenderer({
     return () => {
       observer.disconnect();
     };
-  }, [pages]);
+  }, [pages, pageCount]);
 
   useEffect(() => {
     const root = rootRef.current;
@@ -334,7 +390,7 @@ function NovelViewerRenderer({
   const style: NovelStyle = {
     "--kgv-cell-size": `${geometry.cellSizeMm * (value / 100)}mm`,
     "--kgv-line-gap": `${geometry.lineGapMm * (value / 100)}mm`,
-    "--kgv-line-length": composed.settings.flow.lineLengthEm,
+    "--kgv-line-length": settings.flow.lineLengthEm,
     "--kgv-stage-gap": `${geometry.stageGapMm * (value / 100)}mm`,
     "--kgv-margin-top": `${geometry.topMm * (value / 100)}mm`,
     "--kgv-margin-bottom": `${geometry.bottomMm * (value / 100)}mm`,
@@ -349,7 +405,7 @@ function NovelViewerRenderer({
     "--kgv-page-width": `${geometry.paperWidthMm * (value / 100)}mm`,
     "--kgv-folio-top": `${10 * (value / 100)}mm`,
   };
-  const ruleCellCount = Math.ceil(composed.settings.flow.lineLengthEm);
+  const ruleCellCount = Math.ceil(settings.flow.lineLengthEm);
   const registerPage = (pageIndex: number, element: HTMLElement | null) => {
     pageRefs.current[pageIndex] = element;
   };
@@ -375,13 +431,15 @@ function NovelViewerRenderer({
                 key={id}
                 content={content}
                 pageIndex={pageIndex}
-                pageCount={pages.length}
-                pageSide={
-                  pageIndex % 2 === 0 ? startPageSide : startPageSide === "right" ? "left" : "right"
-                }
+                pageCount={pageCount}
+                kind={kind}
+                pageSide={frames[pageIndex]?.side ?? firstSide}
+                runningHead={frames[pageIndex]?.runningHead ?? null}
+                folio={frames[pageIndex]?.folio ?? null}
+                opening={frames[pageIndex]?.opening ?? null}
                 gridRow={
                   spread
-                    ? Math.floor((pageIndex + (startPageSide === "left" ? 1 : 0)) / 2) + 1
+                    ? Math.floor((pageIndex + (firstSide === "left" ? 1 : 0)) / 2) + 1
                     : undefined
                 }
                 showGrid={showGrid}
@@ -462,6 +520,10 @@ function AutomaticNovelViewer(props: ComposedNovelViewerProps) {
   );
 }
 
+function showsBook(props: ViewerProps): props is BookViewerProps {
+  return props.composed !== null && isBook(props.composed);
+}
+
 // 本文が無ければ字幅を測らないので、書体を待たずに組める
 function composeBlankPage(settings: NovelCompositionSettings): NovelComposedManuscript | null {
   const parsed = parseManuscript("");
@@ -470,22 +532,28 @@ function composeBlankPage(settings: NovelCompositionSettings): NovelComposedManu
   return composed.ok ? composed.value : null;
 }
 
-export function NovelViewer({
-  composed,
-  settings = NovelCompositionSettings.defaults,
-  ...props
-}: NovelViewerProps) {
+function TypographyMismatch() {
+  return <p role="alert">書体と組版設定が一致しません。</p>;
+}
+
+export function NovelViewer(props: ViewerProps) {
+  if (showsBook(props)) {
+    const { fontPreset } = props.composed.settings.composition.appearance;
+    if (props.typography.fontPreset !== fontPreset) return <TypographyMismatch />;
+    return <NovelViewerRenderer {...props} />;
+  }
+  const { composed, settings = NovelCompositionSettings.defaults, ...rest } = props;
   if (composed === null) {
     const blankPage = composeBlankPage(settings);
     if (blankPage === null) return <p role="alert">原稿を組版できませんでした。</p>;
     // 組版結果が届いたあとも同じ要素を使い、拡大率などの状態を引き継ぐ
     return (
-      <NovelViewerRenderer {...props} composed={blankPage} diagnostics={NO_DIAGNOSTICS} blank />
+      <NovelViewerRenderer {...rest} composed={blankPage} diagnostics={NO_DIAGNOSTICS} blank />
     );
   }
-  const { typography } = props;
-  if (typography !== undefined && typography.fontPreset !== composed.settings.appearance.fontPreset)
-    return <p role="alert">書体と組版設定が一致しません。</p>;
-  if (typography !== undefined) return <NovelViewerRenderer {...props} composed={composed} />;
-  return <AutomaticNovelViewer {...props} composed={composed} />;
+  const { typography } = rest;
+  if (typography === undefined) return <AutomaticNovelViewer {...rest} composed={composed} />;
+  if (typography.fontPreset !== composed.settings.appearance.fontPreset)
+    return <TypographyMismatch />;
+  return <NovelViewerRenderer {...rest} composed={composed} />;
 }

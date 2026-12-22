@@ -39,6 +39,22 @@ export type { AnnotationPlacement } from "./composer/annotation-placement";
 export type { PresentationKind } from "./composer/presentation-kind";
 export type { DiagnosticSeverity } from "./diagnostic/diagnostic-severity";
 
+export { composeBook } from "./book/compose-book";
+export type { ComposeBookOptions } from "./book/compose-book";
+export { ComposeBookError } from "./book/compose-book-error";
+export type { Book, BookPart, BookSection, BookTitlePage } from "./book/book";
+export { BookSettings } from "./book/book-settings";
+export { BookContent } from "./book/book-content";
+export type { PageContext, PartContext } from "./book/book-content";
+export type { OpeningLine } from "./book/opening-line";
+export type {
+  BookPage,
+  ComposedBook,
+  ComposedBookPart,
+  ComposedOpening,
+  ComposedOpeningLine,
+} from "./book/composed-book";
+
 export { ManuscriptRange } from "./range/manuscript-range";
 
 export { ManuscriptDiagnostic } from "./diagnostic/manuscript-diagnostic";

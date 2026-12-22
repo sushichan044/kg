@@ -46,6 +46,7 @@
    読み上げ用の本文は、生成コンテンツでもアクセシビリティツリーに載る。 */
 .kgv-page-text::before,
 .kgv-folio::before,
+.kgv-running-head::before,
 .kgv-ruby-character[data-text]::before,
 .kgv-upright-part::before,
 .kgv-glyph[data-text]::before,
@@ -115,6 +116,70 @@
 .kgv-page[data-page-side="right"] .kgv-folio {
   left: auto;
   right: var(--kgv-margin-outer);
+}
+
+/* 本の柱とノンブル。版面の小口側の端にそろえ、版面から本文の 1 字分を空ける。
+   天の余白が足りなければ、紙の外へ出さずに詰める。 */
+.kgv-page-header {
+  --kgv-header-size: min(calc(var(--kgv-cell-size) * 0.7), var(--kgv-margin-top));
+  position: absolute;
+  top: max(0px, calc(var(--kgv-margin-top) - var(--kgv-cell-size) - var(--kgv-header-size)));
+  left: var(--kgv-margin-outer);
+  right: var(--kgv-margin-inner);
+  display: flex;
+  gap: 2em;
+  font-family: var(--kgv-manuscript-font);
+  font-size: var(--kgv-header-size);
+  line-height: 1;
+  white-space: pre;
+}
+
+.kgv-page[data-page-side="right"] .kgv-page-header {
+  left: var(--kgv-margin-inner);
+  right: var(--kgv-margin-outer);
+  flex-direction: row-reverse;
+}
+
+.kgv-page .kgv-page-header .kgv-folio {
+  position: static;
+  flex: none;
+  transform: none;
+}
+
+/* 字の上下がはみ出しても切らないよう、横だけを切る */
+.kgv-running-head {
+  min-inline-size: 0;
+  overflow-x: clip;
+  text-overflow: ellipsis;
+}
+
+/* 書き出しと扉の題。版面に重ね、段の区切りをまたいで置く。 */
+.kgv-opening {
+  --kgv-body-cell-size: var(--kgv-cell-size);
+  position: absolute;
+  inset: var(--kgv-margin-top) var(--kgv-margin-inner) var(--kgv-margin-bottom)
+    var(--kgv-margin-outer);
+  pointer-events: none;
+}
+
+.kgv-page[data-page-side="right"] .kgv-opening {
+  left: var(--kgv-margin-inner);
+  right: var(--kgv-margin-outer);
+}
+
+/* 組んだ行の長さは拡大後の 1 字を単位とするので、こまの大きさごと差し替える。 */
+.kgv-opening-line {
+  --kgv-cell-size: calc(var(--kgv-body-cell-size) * var(--kgv-opening-scale));
+  position: absolute;
+  top: calc(var(--kgv-opening-inline-offset) * var(--kgv-body-cell-size));
+  right: calc(var(--kgv-opening-block-offset) * var(--kgv-body-cell-size));
+  inline-size: var(--kgv-cell-size);
+  block-size: calc(var(--kgv-line-length) * var(--kgv-cell-size));
+}
+
+.kgv-opening :is(.kgv-cell, .kgv-space) {
+  pointer-events: none;
+  user-select: none;
 }
 
 @supports (content-visibility: auto) {

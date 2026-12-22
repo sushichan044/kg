@@ -287,6 +287,7 @@ class is enough to override a default color, border, or shadow.
 | `.kgv-viewport`                                           | Scroll container                                                                    |                                                                                                |
 | `.kgv-page`                                               | Page                                                                                | `data-page-index` (from 0), `data-page-side="left"` or `"right"`                               |
 | `.kgv-folio`                                              | Page number                                                                         |                                                                                                |
+| `.kgv-running-head`                                       | Running head (柱) of a book                                                         |                                                                                                |
 | `.kgv-stage`                                              | Column block (段) in a page                                                         |                                                                                                |
 | `.kgv-line`                                               | Line                                                                                |                                                                                                |
 | `.kgv-cell`                                               | Character                                                                           | `data-diagnostic`, `data-diagnostic-active`, `data-diagnostic-severity="warning"` or `"error"` |
@@ -386,6 +387,44 @@ Only `composed` is required.
 | `activeDiagnosticId` | The selected diagnostic                                   |
 | `emptyMessage`       | Shown when there are no diagnostics                       |
 | `className`          | Class added to the list                                   |
+
+### `useBook`
+
+Typesets a whole book: a title page, a title and author where each section opens,
+running heads (柱), and page numbers. Pass its output to `NovelViewer`:
+
+```tsx
+import { BookSettings } from "@sushichan044/kg-core";
+import { NovelViewer, useBook } from "@sushichan044/kg-viewer";
+
+const settings = BookSettings.defaults;
+
+const { output } = useBook({
+  book: {
+    title: "夜の図書館",
+    author: "山田太郎",
+    parts: [
+      { kind: "title-page", back: "blank" },
+      { kind: "section", source, notation: "kakuyomu" },
+    ],
+  },
+  settings,
+  worker: createWorker,
+});
+
+if (output === null) return <NovelViewer composed={null} settings={settings.composition} spread />;
+return <NovelViewer {...output} spread />;
+```
+
+It returns the same fields as `useManuscript` except `results`; describe a `failure`
+with `BookFailure.describe`. `output.composed` is a book, and each
+diagnostic has the index of its section in `parts` as `part`.
+
+`settings` and the text on each page work as described in
+[Compose a book](https://github.com/sushichan044/kg/blob/main/packages/core/README.md#compose-a-book).
+Pass the callbacks as `content`. They run on the main thread while rendering, so they
+can use props and state but must not have side effects. You can create them on every
+render: the body is typeset again only when an opening changes.
 
 ### TipTap extensions
 

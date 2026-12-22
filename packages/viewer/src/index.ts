@@ -4,6 +4,7 @@ export { DiagnosticPopover } from "./DiagnosticPopover";
 export type { DiagnosticPopoverProps } from "./DiagnosticPopover";
 export { NovelViewer } from "./NovelViewer";
 export type {
+  BookViewerProps,
   NovelViewerProps,
   NovelViewerZoom,
   NovelViewHandle,
@@ -15,8 +16,13 @@ export type { TypographyState } from "./use-typography";
 export { TypographyProvider } from "./TypographyProvider";
 export { useManuscript } from "./use-manuscript";
 export type { ManuscriptState, UseManuscriptOptions } from "./use-manuscript";
-export { ManuscriptFailure } from "./manuscript-pipeline";
+export { useBook } from "./use-book";
+export type { BookOutput, BookState, UseBookOptions } from "./use-book";
+export { BookFailure, ManuscriptFailure } from "./manuscript-pipeline";
 export type {
+  BookDiagnostic,
+  BookInput,
+  BookSectionInput,
   ManuscriptInput,
   ManuscriptNotation,
   ProcessedManuscript,

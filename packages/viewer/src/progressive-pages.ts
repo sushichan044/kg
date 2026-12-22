@@ -1,14 +1,8 @@
-import type {
-  ManuscriptDiagnostic,
-  NovelComposedManuscript,
-  NovelPage,
-} from "@sushichan044/kg-core";
+import type { ManuscriptDiagnostic, NovelPage } from "@sushichan044/kg-core";
 import { useEffect, useState } from "react";
 
-type Pages = NovelComposedManuscript["layout"]["pages"];
-
 /**
- * ページに描く本文。`page` は最新の組版結果とは限らず、見た目が変わらないあいだは前のものを残す。
+ * ページの本文と、その原稿への診断。本ではページごとに原稿が違う。描く内容としての `page` は最新の組版結果とは限らず、見た目が変わらないあいだは前のものを残す。
  *
  * ノンブルのように、本文が同じでも変わるものは入れない。入れると古い値が残るので、
  * ページの並びから別に求めて描く。
@@ -31,8 +25,7 @@ type Slot = Readonly<{
 }>;
 
 type Progress = Readonly<{
-  pages: Pages;
-  diagnostics: readonly ManuscriptDiagnostic[];
+  sources: readonly PageContent[];
   slots: ReadonlyArray<Slot | null>;
 }>;
 
@@ -58,8 +51,16 @@ export function pageDiagnostics(
   );
 }
 
-function isSettled(slot: Slot | null | undefined, page: NovelPage, progress: Progress): boolean {
-  return slot?.source.page === page && slot.source.diagnostics === progress.diagnostics;
+function sameSource(left: PageContent | undefined, right: PageContent): boolean {
+  return left?.page === right.page && left.diagnostics === right.diagnostics;
+}
+
+function sameSources(left: readonly PageContent[], right: readonly PageContent[]): boolean {
+  return (
+    left === right ||
+    (left.length === right.length &&
+      right.every((source, index) => sameSource(left[index], source)))
+  );
 }
 
 /**
@@ -105,14 +106,14 @@ function renew(slot: Slot | null, source: PageContent): Slot {
 }
 
 function settleNear(progress: Progress, focus: number): Progress {
-  const { pages, diagnostics, slots } = progress;
-  const last = Math.min(focus + IMMEDIATE_REACH, pages.length - 1);
+  const { sources, slots } = progress;
+  const last = Math.min(focus + IMMEDIATE_REACH, sources.length - 1);
   let settled: Array<Slot | null> | undefined;
   for (let index = Math.max(0, focus - IMMEDIATE_REACH); index <= last; index += 1) {
-    const page = pages[index];
-    if (page === undefined || isSettled(slots[index], page, progress)) continue;
+    const source = sources[index];
+    if (source === undefined || sameSource(slots[index]?.source, source)) continue;
     settled ??= [...slots];
-    settled[index] = renew(slots[index] ?? null, { page, diagnostics });
+    settled[index] = renew(slots[index] ?? null, source);
   }
   return settled === undefined ? progress : { ...progress, slots: settled };
 }
@@ -121,16 +122,16 @@ function settleNear(progress: Progress, focus: number): Progress {
  * 表示中のページに近い順に、残りのページを少しだけ進める。
  */
 function advance(progress: Progress, focus: number): Progress {
-  const { pages, diagnostics } = progress;
+  const { sources } = progress;
   const slots = [...progress.slots];
   const startedAt = performance.now();
   let drawn = 0;
-  for (let distance = 0; distance < pages.length; distance += 1) {
+  for (let distance = 0; distance < sources.length; distance += 1) {
     for (const index of distance === 0 ? [focus] : [focus + distance, focus - distance]) {
-      const page = pages[index];
+      const source = sources[index];
       const slot = slots[index] ?? null;
-      if (page === undefined || isSettled(slot, page, progress)) continue;
-      const renewed = renew(slot, { page, diagnostics });
+      if (source === undefined || sameSource(slot?.source, source)) continue;
+      const renewed = renew(slot, source);
       slots[index] = renewed;
       if (renewed.content !== slot?.content) drawn += 1;
       if (drawn >= PAGES_PER_STEP || performance.now() - startedAt >= STEP_BUDGET_MS)
@@ -148,21 +149,22 @@ function advance(progress: Progress, focus: number): Progress {
  * ページは `null` で、描き直しを待つページは前の内容のままになる。
  */
 export function useProgressivePages(
-  pages: Pages,
-  diagnostics: readonly ManuscriptDiagnostic[],
+  sources: readonly PageContent[],
   visiblePage: number,
 ): readonly ProgressivePage[] {
-  const focus = Math.min(Math.max(visiblePage, 0), Math.max(0, pages.length - 1));
-  const [stored, setProgress] = useState<Progress>({ pages: [], diagnostics, slots: [] });
-  const current =
-    stored.pages === pages && stored.diagnostics === diagnostics
-      ? stored
-      : { pages, diagnostics, slots: pages.map((_, index) => stored.slots[index] ?? null) };
+  const focus = Math.min(Math.max(visiblePage, 0), Math.max(0, sources.length - 1));
+  const [stored, setProgress] = useState<Progress>({ sources: [], slots: [] });
+  const current = sameSources(stored.sources, sources)
+    ? stored
+    : { sources, slots: sources.map((_, index) => stored.slots[index] ?? null) };
   const progress = settleNear(current, focus);
   if (progress !== stored) setProgress(progress);
 
   useEffect(() => {
-    if (pages.every((page, index) => isSettled(progress.slots[index], page, progress))) return;
+    if (
+      progress.sources.every((source, index) => sameSource(progress.slots[index]?.source, source))
+    )
+      return;
     // setTimeout は背後のタブで 1 秒に 1 回まで間引かれ、画像の書き出しが進まなくなる
     const { port1, port2 } = new MessageChannel();
     port1.addEventListener("message", () => {
@@ -173,7 +175,7 @@ export function useProgressivePages(
     return () => {
       port1.close();
     };
-  }, [pages, progress, focus]);
+  }, [progress, focus]);
 
   return progress.slots.map((slot, pageIndex) => ({
     id: `page:${pageIndex}`,

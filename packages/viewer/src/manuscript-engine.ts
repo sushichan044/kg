@@ -5,7 +5,13 @@ import { connectWorker } from "kg-worker-rpc";
 import type { WorkerClient } from "kg-worker-rpc";
 
 import { createManuscriptPipeline } from "./manuscript-pipeline";
-import type { ManuscriptInput, ManuscriptOutcome } from "./manuscript-pipeline";
+import type {
+  BookOutcome,
+  BookRequest,
+  ManuscriptFailure,
+  ManuscriptInput,
+  ManuscriptOutcome,
+} from "./manuscript-pipeline";
 import type { ManuscriptWorkerApi } from "./worker";
 
 /**
@@ -13,8 +19,17 @@ import type { ManuscriptWorkerApi } from "./worker";
  */
 export type ManuscriptWorkerSource = Worker | (() => Worker);
 
+/**
+ * 要求を 1 種類だけ処理するエンジン
+ */
+export type Engine<TInput, TProcessed, TFailure = ManuscriptFailure> = Readonly<{
+  process: (input: TInput) => Promise<ManuscriptResult<TProcessed, TFailure>>;
+  dispose: () => void;
+}>;
+
 export type ManuscriptEngine = Readonly<{
   process: (input: ManuscriptInput) => Promise<ManuscriptOutcome>;
+  processBook: (request: BookRequest) => Promise<BookOutcome>;
   dispose: () => void;
 }>;
 
@@ -24,11 +39,13 @@ export type ManuscriptEngine = Readonly<{
 type Channel = Readonly<{
   client: WorkerClient<ManuscriptWorkerApi>;
   receiver: ManuscriptReceiver;
+  // 本の部分ごとに 1 つ持つ
+  partReceivers: ManuscriptReceiver[];
 }>;
 const sharedChannels = new WeakMap<Worker, Channel>();
 const deadWorkers = new WeakSet<Worker>();
 
-function workerFailure(message: string): ManuscriptOutcome {
+function workerFailure(message: string): ManuscriptResult<never, ManuscriptFailure> {
   return ManuscriptResult.fail({ stage: "worker", message });
 }
 
@@ -37,8 +54,7 @@ function describeCause(cause: unknown): string {
 }
 
 export function createMainThreadEngine(): ManuscriptEngine {
-  const pipeline = createManuscriptPipeline();
-  return { process: pipeline.process, dispose: pipeline.dispose };
+  return createManuscriptPipeline();
 }
 
 type Connection = Readonly<{
@@ -68,6 +84,7 @@ function connect(worker: Worker, owned: boolean): Connection {
     channel = {
       client: connectWorker<ManuscriptWorkerApi>(worker),
       receiver: createManuscriptReceiver(),
+      partReceivers: [],
     };
     if (!owned) sharedChannels.set(worker, channel);
   }
@@ -98,6 +115,27 @@ async function receiveFrom(
   });
 }
 
+async function receiveBookFrom(
+  { client, partReceivers }: Channel,
+  request: BookRequest,
+): Promise<BookOutcome> {
+  const known = request.parts.map((_, index) => partReceivers[index]?.known() ?? null);
+  const outcome = await client.processBook(request, known);
+  if (!outcome.ok) return outcome;
+  return ManuscriptResult.succeed({
+    ...outcome.value,
+    parts: outcome.value.parts.map((part, index) => {
+      if (part.kind === "title-page") return part;
+      const receiver = (partReceivers[index] ??= createManuscriptReceiver());
+      return {
+        kind: part.kind,
+        opening: part.opening,
+        composed: receiver.receive(part.composed),
+      };
+    }),
+  });
+}
+
 /**
  * Worker に要求を送るエンジン
  * 関数を渡されたときは Worker が死ぬたびに次の要求で作り直し、Worker を渡されたときは作り直せない
@@ -117,28 +155,33 @@ export function createWorkerEngine(source: ManuscriptWorkerSource): ManuscriptEn
     return connection;
   };
 
+  const run = async <TProcessed, TFailure>(
+    receive: (channel: Channel) => Promise<ManuscriptResult<TProcessed, TFailure>>,
+  ): Promise<ManuscriptResult<TProcessed, TFailure | ManuscriptFailure>> => {
+    if (disposed) return workerFailure("The engine has been disposed");
+    let current: Connection | null;
+    try {
+      current = acquire();
+    } catch (cause) {
+      return workerFailure(describeCause(cause));
+    }
+    if (current === null) return workerFailure("The worker is no longer available");
+    try {
+      const outcome = await Promise.race([
+        receive(current.channel),
+        current.died.then((message): never => {
+          throw new Error(message);
+        }),
+      ]);
+      return outcome;
+    } catch (cause) {
+      return workerFailure(describeCause(cause));
+    }
+  };
+
   return {
-    process: async (input) => {
-      if (disposed) return workerFailure("The engine has been disposed");
-      let current: Connection | null;
-      try {
-        current = acquire();
-      } catch (cause) {
-        return workerFailure(describeCause(cause));
-      }
-      if (current === null) return workerFailure("The worker is no longer available");
-      try {
-        const outcome = await Promise.race([
-          receiveFrom(current.channel, input),
-          current.died.then((message): never => {
-            throw new Error(message);
-          }),
-        ]);
-        return outcome;
-      } catch (cause) {
-        return workerFailure(describeCause(cause));
-      }
-    },
+    process: async (input) => run((channel) => receiveFrom(channel, input)),
+    processBook: async (request) => run((channel) => receiveBookFrom(channel, request)),
     dispose: () => {
       disposed = true;
       connection?.detach();

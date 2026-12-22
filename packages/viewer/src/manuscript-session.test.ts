@@ -1,8 +1,12 @@
 import { ManuscriptResult, NovelCompositionSettings } from "@sushichan044/kg-core";
 import { expect, test as base, vi } from "vite-plus/test";
 
-import type { ManuscriptEngine } from "./manuscript-engine";
-import type { ManuscriptInput, ManuscriptOutcome } from "./manuscript-pipeline";
+import type { Engine } from "./manuscript-engine";
+import type {
+  ManuscriptInput,
+  ManuscriptOutcome,
+  ProcessedManuscript,
+} from "./manuscript-pipeline";
 import { ManuscriptSession } from "./manuscript-session";
 import type { RenderTypography } from "./typography";
 
@@ -45,7 +49,7 @@ type Fixture = Readonly<{
   session: ManuscriptSession;
   started: Pending[];
   loaded: LoadedTypography[];
-  createEngine: () => ManuscriptEngine;
+  createEngine: () => Engine<ManuscriptInput, ProcessedManuscript>;
   disconnect: () => void;
 }>;
 

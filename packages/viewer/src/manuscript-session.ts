@@ -1,8 +1,7 @@
 import { ManuscriptResult } from "@sushichan044/kg-core";
-import type { FontPresetId } from "@sushichan044/kg-core";
-import type { ProofreadError } from "@sushichan044/kg-core/lint";
+import type { FontPresetId, NovelCompositionSettings } from "@sushichan044/kg-core";
 
-import type { ManuscriptEngine } from "./manuscript-engine";
+import type { Engine } from "./manuscript-engine";
 import type {
   ManuscriptFailure,
   ManuscriptInput,
@@ -11,21 +10,20 @@ import type {
 import { loadRenderTypography } from "./typography";
 import type { RenderTypography } from "./typography";
 
-export type ManuscriptOutput = Readonly<{
-  composed: ProcessedManuscript["composed"];
-  diagnostics: ProcessedManuscript["diagnostics"];
-  /**
-   * 校正だけが失敗したときの理由 組版と診断のうち校正以外は有効
-   */
-  proofreadFailure: ProofreadError | null;
-  typography: RenderTypography;
-}>;
+/**
+ * `proofreadFailure` は、校正だけが失敗したときの理由 組版と診断のうち校正以外は有効
+ */
+export type ManuscriptOutput<TProcessed = ProcessedManuscript> = TProcessed &
+  Readonly<{ typography: RenderTypography }>;
 
-export type ManuscriptSnapshot = Readonly<{
+export type ManuscriptSnapshot<
+  TOutput = ManuscriptOutput,
+  TFailure = ManuscriptFailure,
+> = Readonly<{
   /**
    * 最後に成功した結果 新しい要求を待つあいだも残る
    */
-  output: ManuscriptOutput | null;
+  output: TOutput | null;
   /**
    * 最新の入力がまだ output に反映されていない
    */
@@ -33,7 +31,7 @@ export type ManuscriptSnapshot = Readonly<{
   /**
    * 最新の要求の失敗 output は直前の成功のまま残る
    */
-  failure: ManuscriptFailure | null;
+  failure: TFailure | ManuscriptFailure | null;
 }>;
 
 /**
@@ -51,28 +49,32 @@ type RenderFontLoader = (fontPreset: FontPresetId) => ReturnType<typeof loadRend
 
 export type ManuscriptSessionDeps = Readonly<{ loadRenderTypography?: RenderFontLoader }>;
 
-const INITIAL: ManuscriptSnapshot = { output: null, pending: false, failure: null };
-
-function keyOf({ source, notation, settings }: ManuscriptInput): string {
-  return JSON.stringify([source, notation, settings]);
-}
+type SessionInput = Readonly<{ settings: NovelCompositionSettings }>;
 
 /**
  * 入力の列を、一度に 1 件だけ処理する
  * 処理中に届いた入力は最新の 1 件だけを待たせ、古いものは計算を始める前に捨てる
  * 結果を待つあいだは直前の output を残す
  */
-export class ManuscriptSession implements ManuscriptResults {
+export class ManuscriptSession<
+  TInput extends SessionInput = ManuscriptInput,
+  TProcessed extends object = ProcessedManuscript,
+  TFailure = ManuscriptFailure,
+> {
   readonly #deps: ManuscriptSessionDeps;
   readonly #listeners = new Set<() => void>();
-  #snapshot: ManuscriptSnapshot = INITIAL;
-  #engine: ManuscriptEngine | null = null;
+  #snapshot: ManuscriptSnapshot<ManuscriptOutput<TProcessed>, TFailure> = {
+    output: null,
+    pending: false,
+    failure: null,
+  };
+  #engine: Engine<TInput, TProcessed, TFailure> | null = null;
   #renderFonts = new Map<FontPresetId, ReturnType<RenderFontLoader>>();
   // 前の接続から引き継いだ、表示中の output の描画用フォント 次の output を出すまで破棄しない
   #retainedTypography: RenderTypography | null = null;
-  #latest: ManuscriptInput | null = null;
+  #latest: TInput | null = null;
   #latestKey: string | null = null;
-  #queued: ManuscriptInput | null = null;
+  #queued: TInput | null = null;
   #running = false;
   // 接続し直すと、前の接続の結果を捨てるために進める
   #epoch = 0;
@@ -89,9 +91,10 @@ export class ManuscriptSession implements ManuscriptResults {
     };
   };
 
-  readonly getSnapshot = (): ManuscriptSnapshot => this.#snapshot;
+  readonly getSnapshot = (): ManuscriptSnapshot<ManuscriptOutput<TProcessed>, TFailure> =>
+    this.#snapshot;
 
-  connect(engine: ManuscriptEngine): () => void {
+  connect(engine: Engine<TInput, TProcessed, TFailure>): () => void {
     this.#connected = true;
     this.#epoch += 1;
     this.#running = false;
@@ -123,8 +126,8 @@ export class ManuscriptSession implements ManuscriptResults {
     };
   }
 
-  request(input: ManuscriptInput): void {
-    const key = keyOf(input);
+  request(input: TInput): void {
+    const key = JSON.stringify(input);
     if (key === this.#latestKey) return;
     this.#latest = input;
     this.#latestKey = key;
@@ -143,7 +146,7 @@ export class ManuscriptSession implements ManuscriptResults {
     this.#pump();
   }
 
-  #update(patch: Partial<ManuscriptSnapshot>): void {
+  #update(patch: Partial<ManuscriptSnapshot<ManuscriptOutput<TProcessed>, TFailure>>): void {
     this.#snapshot = { ...this.#snapshot, ...patch };
     for (const listener of this.#listeners) listener();
   }
@@ -184,7 +187,7 @@ export class ManuscriptSession implements ManuscriptResults {
     });
   }
 
-  async #run(engine: ManuscriptEngine, input: ManuscriptInput): Promise<void> {
+  async #run(engine: Engine<TInput, TProcessed, TFailure>, input: TInput): Promise<void> {
     const epoch = this.#epoch;
     const fonts = this.#renderFontsFor(input.settings.appearance.fontPreset);
     const outcome = await engine.process(input);
@@ -201,11 +204,10 @@ export class ManuscriptSession implements ManuscriptResults {
         this.#update({ pending: false, failure: { stage: "typography", error: typography.error } });
       return;
     }
-    const { composed, diagnostics, proofreadFailure } = outcome.value;
     this.#releaseRetainedTypography();
     // 新しい入力を待たせていても、これは表示中のものより新しいので反映する
     this.#update({
-      output: { composed, diagnostics, proofreadFailure, typography: typography.value },
+      output: { ...outcome.value, typography: typography.value },
       pending: this.#queued !== null,
       failure: null,
     });
