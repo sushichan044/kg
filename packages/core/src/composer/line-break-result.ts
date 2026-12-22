@@ -21,9 +21,8 @@ const LineBreakResultSchema = v.variant("kind", [
  *
  * つまり `shrunk` と `hanging` ははみ出した行への対応で、`stretched` は足りない行への対応だ。
  * 同じ行に順に試す代替手段ではない。どの行がどの状態になるかは、行ごとではなく段落全体で決まる。
- * コンポーザーは、`forced` の行数、次に `stretched`、次に `hanging`、
- * 最後に読者に見えるアキを使った `shrunk` の行数を、この順に最小化する。
- * 見えないアキだけを詰めた行は、段落のコストを増やさない。
+ * コンポーザーは `forced` の行数を最小にした上で、残りの行の調整の種類と量を重みにして合計し、
+ * 段落全体で最も軽い組み合わせを選ぶ。見えないアキだけを詰めた行は、段落のコストを増やさない。
  */
 export type LineBreakResult = v.InferOutput<typeof LineBreakResultSchema>;
 

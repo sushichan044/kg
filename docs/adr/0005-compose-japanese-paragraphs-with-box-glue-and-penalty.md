@@ -4,6 +4,7 @@
 - Date: 2026-09-02
 - Issues: [#84](https://github.com/sushichan044/kg/issues/84), [#85](https://github.com/sushichan044/kg/issues/85), [#94](https://github.com/sushichan044/kg/issues/94)
 - Supersedes: ADR 0004 の inline positioning 部分
+- 候補の評価順は [ADR 0007](0007-weigh-line-adjustments-across-the-paragraph.md) が置き換える
 
 ## 文脈
 

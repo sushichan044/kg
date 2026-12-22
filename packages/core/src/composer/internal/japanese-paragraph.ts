@@ -13,12 +13,22 @@ type JapaneseParagraphCharacter = ParagraphElement &
 export type JapaneseParagraph = Readonly<{
   elements: readonly ParagraphElement[];
   resolveCandidate: (start: number, end: number, metrics?: CandidateMetrics) => CandidateLine;
+  /**
+   * 行のアキを詰め切った幅の下限と、上限まで空けた幅の上限。ルビが広げる幅は含めない。
+   */
+  sizeRange: (start: number, end: number) => Readonly<{ minimumEm: number; maximumEm: number }>;
 }>;
 
 export type CandidateMetrics = Readonly<{
   boxAdjustments: readonly BoxAdjustment[];
   extraSpacings: ReadonlyArray<Readonly<{ boundary: number; widthEm: number }>>;
 }>;
+
+/**
+ * `sizeRange` が見込む、行頭と行末の調整の余裕。行頭と行末のアキはそれぞれ二分、
+ * ぶら下げる句読点も二分を超えない。
+ */
+const EDGE_SLACK_EM = 1;
 
 /**
  * 隣の字に付くだけで、最終行の字数には数えない約物のクラス。
@@ -89,8 +99,28 @@ export const JapaneseParagraph = {
       sourceEdge: profile.spacingCharacter(characterClass, "line-edge"),
       canHang: profile.canHang(effectiveClass),
     }));
+    // 行頭と行末のアキ、ぶら下げで版面の外に出る約物は候補行ごとに変わるので、まとめて余裕として見込む。
+    const minimumPrefixEm = JapaneseParagraph.prefixAdvances(
+      characters.map(({ boxAdvanceEm }, index) => {
+        const spacing = boundaries[index]?.spacing;
+        return boxAdvanceEm + (spacing?.naturalWidthEm ?? 0) - (spacing?.shrink?.amountEm ?? 0);
+      }),
+    );
+    const maximumPrefixEm = JapaneseParagraph.prefixAdvances(
+      characters.map(({ boxAdvanceEm }, index) =>
+        [boundaries[index]?.spacing, edges[index]?.sourceMid].reduce(
+          (sum, spacing) =>
+            sum + (spacing?.naturalWidthEm ?? 0) + (spacing?.stretch?.amountEm ?? 0),
+          boxAdvanceEm,
+        ),
+      ),
+    );
     return {
       elements: characters,
+      sizeRange: (start, end) => ({
+        minimumEm: (minimumPrefixEm[end] ?? 0) - (minimumPrefixEm[start + 1] ?? 0) - EDGE_SLACK_EM,
+        maximumEm: (maximumPrefixEm[end] ?? 0) - (maximumPrefixEm[start] ?? 0) + EDGE_SLACK_EM,
+      }),
       resolveCandidate: (start, end, metrics) => {
         const contentStart = nextVisible[start] ?? characters.length;
         const values: JapaneseSpacingOpportunity[] = [];
