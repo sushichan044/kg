@@ -1045,7 +1045,7 @@ test("shows hover diagnostics that stay open for text selection and close with E
 
   const viewer = screen.container.querySelector<HTMLElement>(".kgv-viewer");
   expect.assert(viewer !== null);
-  viewer.style.setProperty("--kgv-text", "rgb(30, 60, 90)");
+  viewer.style.setProperty("--kgv-panel-text", "rgb(30, 60, 90)");
 
   await marker.hover();
 

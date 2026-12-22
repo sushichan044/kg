@@ -1,6 +1,6 @@
 import type { NovelComposedManuscript } from "@sushichan044/kg-core";
 import type { ReadyTypography } from "@sushichan044/kg-viewer";
-import { zipSync } from "fflate";
+import { unzipSync, zipSync } from "fflate";
 import { callWithAbort, connectWorker, transfer } from "kg-worker-rpc";
 import type { WorkerClient } from "kg-worker-rpc";
 import { expect, test as base, vi } from "vite-plus/test";
@@ -29,9 +29,8 @@ function createImage(width: number, height: number, seed: number): ImageData {
 
 test("produces the same PNGs and zip as the synchronous functions", async ({ client }) => {
   const images = [createImage(37, 11, 1), createImage(8, 8, 2), createImage(1, 5, 3)];
-  const expected = zipSync(
-    Object.fromEntries(images.map((image, index) => [`${index + 1}.png`, monochromePng(image)])),
-    { level: 0 },
+  const expected = Object.fromEntries(
+    images.map((image, index) => [`${index + 1}.png`, monochromePng(image)]),
   );
 
   for (const [index, image] of images.entries()) {
@@ -41,7 +40,9 @@ test("produces the same PNGs and zip as the synchronous functions", async ({ cli
   }
   const actual = await client.zip();
 
-  expect(Array.from(actual)).toEqual(Array.from(expected));
+  // zip は作った時刻を 2 秒単位で記録するので、バイト列ではなく中身と大きさを比べる
+  expect(unzipSync(actual)).toEqual(expected);
+  expect(actual.length).toBe(zipSync(expected, { level: 0 }).length);
 });
 
 test("detaches the pixel buffer on the sender side", async ({ client }) => {

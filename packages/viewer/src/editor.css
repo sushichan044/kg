@@ -48,7 +48,7 @@
   text-decoration-style: wavy;
 }
 
-.kgv-editor-diagnostic:hover {
+.kgv-editor-diagnostic:where(:hover) {
   background: color-mix(in srgb, var(--kgv-diagnostic, #c94d54) 24%, transparent);
 }
 
