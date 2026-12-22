@@ -12,6 +12,7 @@ describe("boundary resolution", () => {
       sourceGap: false,
       bindingSequence: false,
       oversized: false,
+      hyphenation: false,
     } as const;
 
     const boundary = BoundaryRule.resolve(
@@ -40,6 +41,7 @@ describe("boundary resolution", () => {
         sourceGap: false,
         bindingSequence: false,
         oversized: false,
+        hyphenation: false,
       } as const;
 
       const boundary = BoundaryRule.resolve(
@@ -66,6 +68,7 @@ describe("boundary resolution", () => {
       sourceGap: false,
       bindingSequence: false,
       oversized: false,
+      hyphenation: false,
     } as const;
 
     const boundary = BoundaryRule.resolve(
@@ -90,6 +93,7 @@ describe("boundary resolution", () => {
         sourceGap: false,
         bindingSequence: false,
         oversized: false,
+        hyphenation: false,
       } as const;
 
       const boundary = BoundaryRule.resolve(
@@ -115,6 +119,7 @@ describe("boundary resolution", () => {
         sourceGap: false,
         bindingSequence: false,
         oversized: false,
+        hyphenation: false,
       } as const;
 
       const boundary = BoundaryRule.resolve(
@@ -139,6 +144,7 @@ describe("boundary resolution", () => {
         sourceGap: false,
         bindingSequence: false,
         oversized: false,
+        hyphenation: false,
         [protection]: true,
         rubySpacingInterior: protection === "rubyInterior",
       };

@@ -90,6 +90,14 @@ Adjacent full-width digits stand upright as cl-19, which would allow a break
 between them. kg keeps them on one line, because splitting `１２月` misreads the
 number, and applies the numeral punctuation rules above to them as well.
 
+English words may be divided between syllables, using the `en-us` patterns of the
+`hyphen` package. kg divides only plain words of five letters or more, never leaves
+fewer than three letters on the next line, and skips abbreviations, names with inner
+capitals, anything mixed with digits or symbols, and words that carry ruby. The
+paragraph search charges a divided line, so a word is divided only when keeping it
+whole would visibly loosen the line. The hyphen is not in the manuscript: it appears
+in `drawnText` and `renderSpan`, while `value` and the source positions stay as authored.
+
 Boundary preparation distinguishes identical cl-08 characters from unlike marks.
 The upper/lower kana-repeat pairs `〳〵` and `〴〵` also bind. Supported dash
 variants `―`, `—`, and `─` remain distinct source characters: identical

@@ -24,6 +24,7 @@ function prepareParagraph(
           rubySpacingInterior: false,
           bindingSequence: false,
           oversized: false,
+          hyphenation: false,
           sourceGap: left.sourceGap || right.sourceGap,
         });
   });

@@ -6,6 +6,7 @@ import type { NovelLine } from "../novel-line";
 import { PositionedInlineItem } from "../positioned-inline-item";
 import type { SingleGlyphUnit } from "../single-glyph-unit";
 import type { SourcePlacement } from "../source-placement";
+import { Hyphenation } from "./hyphenation";
 import type { MeasuredAtom } from "./measure-paragraph";
 import type { ParagraphLinePlan } from "./paragraph-line-plan";
 
@@ -140,6 +141,29 @@ function renderUnits(
   return items;
 }
 
+/**
+ * 行末の欧文に、原稿には無いハイフンを補う。幅を持つのは描画だけで、原稿の字の位置は変えない。
+ */
+function hyphenated(
+  items: readonly PositionedInlineItem[],
+  hyphenAdvanceEm: number,
+): PositionedInlineItem[] {
+  return items.map((item, index) =>
+    index === items.length - 1 &&
+    PositionedInlineItem.isRenderUnit(item) &&
+    item.presentation === "sideways"
+      ? {
+          ...item,
+          drawnText: `${item.value}${Hyphenation.mark}`,
+          renderSpan: {
+            offsetEm: item.renderSpan.offsetEm,
+            advanceEm: item.renderSpan.advanceEm + hyphenAdvanceEm,
+          },
+        }
+      : item,
+  );
+}
+
 export function positionLine(
   atoms: readonly MeasuredAtom[],
   sourceGapIndexes: ReadonlySet<number>,
@@ -230,8 +254,10 @@ export function positionLine(
   const trailingSpacing = spacings.get(plan.end);
   if (trailingSpacing !== undefined) positionSpacing(trailingSpacing);
 
-  const positioned = renderUnits(items);
-  if (positioned === undefined) return undefined;
+  const rendered = renderUnits(items);
+  if (rendered === undefined) return undefined;
+  const positioned =
+    plan.hyphenAdvanceEm === undefined ? rendered : hyphenated(rendered, plan.hyphenAdvanceEm);
   const ranges = positioned.flatMap((item) =>
     PositionedInlineItem.isRenderUnit(item) ||
     item.kind === "suppressed" ||
