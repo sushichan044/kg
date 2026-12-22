@@ -1,19 +1,24 @@
 import { NamespacedId } from "../namespaced-id";
-import type { ParsedGrapheme } from "../parser/parsed-grapheme";
+import type { ManuscriptAnnotation } from "../parser/annotation/manuscript-annotation";
 import type { ParsedManuscript } from "../parser/parsed-manuscript";
+import type { ManuscriptRange } from "../range/manuscript-range";
 import { ManuscriptResult } from "../result/manuscript-result";
+import type { Rejection } from "../result/rejection";
 import type { ComposedManuscript } from "./composed-manuscript";
 import { NovelCompositionSettings } from "./composition-settings";
+import { assembleLayout } from "./internal/assemble-layout";
+import type { AssembledLayout } from "./internal/assemble-layout";
 import { composeParagraph } from "./internal/compose-paragraph";
+import { PlacedParagraph } from "./internal/composed-paragraph";
+import type { ComposedParagraph } from "./internal/composed-paragraph";
+import { LineSettings } from "./internal/line-settings";
 import { measureParagraph } from "./internal/measure-paragraph";
 import { MeasurementSession } from "./internal/measurement-session";
 import { NovelSourceContract } from "./internal/novel-source-contract";
-import { paginateManuscript } from "./internal/paginate-manuscript";
+import { ParagraphSource } from "./internal/paragraph-source";
 import type { ManuscriptComposer } from "./manuscript-composer";
-import { ManuscriptGeometry } from "./manuscript-geometry";
 import type { NovelLayout } from "./novel-layout";
 import { NovelLayout as NovelLayoutContract } from "./novel-layout";
-import type { NovelLine } from "./novel-line";
 import type { RunMeasurer } from "./run-measurer";
 import { logicalRunMeasurer } from "./run-measurer";
 
@@ -21,71 +26,139 @@ const COMPOSER_ID = NamespacedId.of("kg/novel");
 
 export type NovelComposedManuscript = ComposedManuscript<NovelCompositionSettings, NovelLayout>;
 
-function sourceParagraphs(graphemes: readonly ParsedGrapheme[]): ParsedGrapheme[][] {
-  const lines: ParsedGrapheme[][] = [[]];
-  let endedWithLineBreak = false;
+type Composition = Readonly<{
+  measurements: ReadonlyMap<string, MeasurementSession>;
+  paragraphs: ReadonlyMap<string, ComposedParagraph>;
+  assembled: AssembledLayout;
+}>;
 
-  for (const grapheme of graphemes) {
-    if (grapheme.value === "\n" || grapheme.value === "\r" || grapheme.value === "\r\n") {
-      lines.push([]);
-      endedWithLineBreak = true;
-      continue;
-    }
-    lines.at(-1)?.push(grapheme);
-    endedWithLineBreak = false;
-  }
-
-  if (lines.length > 1 && endedWithLineBreak) lines.pop();
-  return lines;
-}
-
-function createCompose(provider: RunMeasurer) {
-  return (
-    manuscript: ParsedManuscript,
-    settings: NovelCompositionSettings,
-  ): ManuscriptResult<NovelLayout, { reason: string }> => {
-    const measurements = MeasurementSession.create(provider, settings);
-    const paragraphs = sourceParagraphs(manuscript.graphemes);
-    const measured = paragraphs.map((line) =>
-      measureParagraph(
-        line,
-        manuscript.annotations,
-        measurements,
-        settings.additionalSentenceEndingMarks ?? "",
-      ),
-    );
-    if (measured.some((line) => line === undefined)) {
-      return ManuscriptResult.fail({
-        reason: "run measurer returned invalid metrics or cluster mappings",
-      });
-    }
-
-    const composedParagraphs: NovelLine[][] = [];
-    for (const line of measured) {
-      if (line === undefined) continue;
-      const composed = composeParagraph(line, manuscript.annotations, settings.flow.lineLengthEm);
-      if (!composed.ok) return composed;
-      composedParagraphs.push(composed.value);
-    }
-    if (!NovelSourceContract.matches(manuscript, composedParagraphs.flat())) {
-      return ManuscriptResult.fail({
-        reason: "composition did not preserve source members or ruby readings",
-      });
-    }
-    const pages = paginateManuscript(composedParagraphs, settings);
-
-    return ManuscriptResult.succeed({
-      pages,
-      geometry: ManuscriptGeometry.of(settings.flow, settings.appearance, settings.page),
-      stats: {
-        chars: paragraphs.reduce((total, line) => total + line.length, 0),
-        sourceLines: paragraphs.length,
-        pages: pages.length,
-      },
-    });
+/**
+ * 書体と文字サイズごとの測定結果。直前の組版で使ったものだけを引き継ぐ。
+ */
+function measurementsFor(
+  provider: RunMeasurer,
+  previous: ReadonlyMap<string, MeasurementSession> | undefined,
+) {
+  const used = new Map<string, MeasurementSession>();
+  return {
+    used,
+    of: ({ fontPreset, fontSizeQ }: LineSettings): MeasurementSession => {
+      const key = `${fontPreset}:${fontSizeQ}`;
+      const session =
+        used.get(key) ??
+        previous?.get(key) ??
+        MeasurementSession.create(provider, { fontPreset, fontSizeQ });
+      used.set(key, session);
+      return session;
+    },
   };
 }
 
+function composeIsolated(
+  source: ParagraphSource,
+  displayText: string,
+  measurements: MeasurementSession,
+): ManuscriptResult<ComposedParagraph, Rejection> {
+  const { lineLengthEm, additionalSentenceEndingMarks } = source.lineSettings;
+  const isolated = ParagraphSource.isolate(source, displayText);
+  const measured = measureParagraph(
+    isolated.graphemes,
+    isolated.annotations,
+    measurements,
+    additionalSentenceEndingMarks,
+  );
+  if (measured === undefined)
+    return ManuscriptResult.fail({
+      reason: "run measurer returned invalid metrics or cluster mappings",
+    });
+  const lines = composeParagraph(measured, isolated.annotations, lineLengthEm);
+  if (!lines.ok) return lines;
+  const contained = isolated.annotations.filter(({ range }) =>
+    withinParagraph(range, isolated.graphemes.length),
+  );
+  return NovelSourceContract.matches({ ...isolated, annotations: contained }, lines.value)
+    ? ManuscriptResult.succeed({ lineCount: lines.value.length, lines: lines.value })
+    : ManuscriptResult.fail(SOURCE_LOST);
+}
+
+const SOURCE_LOST: Rejection = {
+  reason: "composition did not preserve source members or ruby readings",
+};
+
+function withinParagraph({ graphemes }: ManuscriptRange, length: number): boolean {
+  return graphemes.start >= 0 && graphemes.end <= length;
+}
+
+/**
+ * 段落をまたぐルビと、どの段落にもかからないルビ。段落ごとには確かめられない。
+ */
+function splitRubies(
+  manuscript: ParsedManuscript,
+  sources: readonly ParagraphSource[],
+): ManuscriptAnnotation[] {
+  const contained = new Set<ManuscriptAnnotation>();
+  for (const { origin, graphemes, annotations } of sources)
+    for (const annotation of annotations) {
+      const { start, end } = annotation.range.graphemes;
+      if (start >= origin.graphemes && end <= origin.graphemes + graphemes.length)
+        contained.add(annotation);
+    }
+  return manuscript.annotations.filter(
+    (annotation) => annotation.kind === "ruby" && !contained.has(annotation),
+  );
+}
+
+/**
+ * 直前の組版を覚えておき、文字も注釈も変わらない段落の行を使い回す。
+ * 段落の行は、その段落と行の設定と測定器だけで決まる（ADR 0008）。
+ */
+function createCompose(provider: RunMeasurer) {
+  let previous: Composition | undefined;
+
+  return (
+    manuscript: ParsedManuscript,
+    settings: NovelCompositionSettings,
+  ): ManuscriptResult<NovelLayout, Rejection> => {
+    const measurements = measurementsFor(provider, previous?.measurements);
+    const sources = ParagraphSource.collect(manuscript, LineSettings.of(settings));
+    const paragraphs = new Map<string, ComposedParagraph>();
+    const placed: PlacedParagraph[] = [];
+    let characters = 0;
+    for (const source of sources) {
+      let paragraph = paragraphs.get(source.key) ?? previous?.paragraphs.get(source.key);
+      if (paragraph === undefined) {
+        const composed = composeIsolated(
+          source,
+          manuscript.displayText,
+          measurements.of(source.lineSettings),
+        );
+        if (!composed.ok) return composed;
+        paragraph = composed.value;
+      }
+      paragraphs.set(source.key, paragraph);
+      placed.push({ paragraph, origin: source.origin });
+      characters += source.graphemes.length;
+    }
+    const split = splitRubies(manuscript, sources);
+    if (
+      split.length > 0 &&
+      !NovelSourceContract.preservesReadings(split, placed.flatMap(PlacedParagraph.lines))
+    )
+      return ManuscriptResult.fail(SOURCE_LOST);
+
+    const assembled = assembleLayout(placed, characters, settings, previous?.assembled);
+    previous = { measurements: measurements.used, paragraphs, assembled };
+    return ManuscriptResult.succeed(assembled.layout);
+  };
+}
+
+/**
+ * 小説の組版をするコンポーザー。
+ *
+ * 編集のたびに変わった段落だけを組み直せるよう、直前に組んだ原稿を 1 つだけ覚える。複数の原稿を
+ * 繰り返し組むときは、原稿ごとに 1 つずつ作る。1 つを使い回しても結果は同じだが、互いの記録を
+ * 消し合うので毎回すべての段落を組み直す。
+ */
 export function createNovelComposer(
   options: Readonly<{ measurer: RunMeasurer }>,
 ): ManuscriptComposer<NovelCompositionSettings, NovelLayout> {

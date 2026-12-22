@@ -44,6 +44,10 @@
       "types": "./dist/plugin.d.mts",
       "import": "./dist/plugin.mjs"
     },
+    "./transfer": {
+      "types": "./dist/transfer.d.mts",
+      "import": "./dist/transfer.mjs"
+    },
     "./package.json": "./package.json"
   },
   "publishConfig": {

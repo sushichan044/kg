@@ -13,6 +13,7 @@ import type {
 import { resolveGlyphOrientation } from "@sushichan044/kg-core/plugin";
 import type { GlyphOrientation } from "@sushichan044/kg-core/plugin";
 import {
+  memo,
   Suspense,
   use,
   useEffect,
@@ -26,6 +27,8 @@ import type { CSSProperties, Ref, RefCallback, RefObject, ReactNode } from "reac
 import { DiagnosticHover } from "./DiagnosticHover";
 import { DiagnosticMarker } from "./DiagnosticMarker";
 import { fitZoom } from "./fit-zoom";
+import { pageDiagnostics, useProgressivePages } from "./progressive-pages";
+import type { PageContent } from "./progressive-pages";
 import { copyManuscriptText } from "./selection-text";
 import type { ReadyTypography, RenderTypography } from "./typography";
 import { cssFontFeatures } from "./typography-profile";
@@ -560,41 +563,40 @@ function renderRuby(annotation: Extract<ComposedAnnotationFragment, { kind: "rub
   );
 }
 
-function renderPages(
-  pages: NovelComposedManuscript["layout"]["pages"],
-  diagnostics: readonly ManuscriptDiagnostic[],
-) {
-  return pages.map((page, pageIndex) => {
-    const diagnosticIds = new Set<string>();
-    const stages = page.stages.map((stage, stageIndex) => ({
-      id: `page:${pageIndex}:stage:${stageIndex}`,
-      lines: stage.lines.map((line, lineIndex) => {
-        const { bands, cells } = lineDiagnostics(line, diagnostics);
-        for (const { diagnostic } of bands) diagnosticIds.add(diagnostic.id);
-        return {
-          id: `page:${pageIndex}:stage:${stageIndex}:line:${lineIndex}`,
-          bands,
-          cells,
-          marks: emphasisMarks(line),
-          line,
-        };
-      }),
-    }));
-    return { id: `page:${pageIndex}`, page, pageIndex, diagnosticIds, stages };
-  });
+type RenderedLine = Readonly<{
+  id: string;
+  line: NovelLine;
+  bands: readonly DiagnosticBand[];
+  cells: ReadonlyArray<RenderedCell | RenderedSpace>;
+  marks: readonly EmphasisMark[];
+}>;
+
+type RenderedPage = Readonly<{
+  text: string;
+  diagnosticIds: ReadonlySet<string>;
+  stages: ReadonlyArray<Readonly<{ id: string; lines: readonly RenderedLine[] }>>;
+}>;
+
+function renderPage({ page, diagnostics }: PageContent): RenderedPage {
+  const own = pageDiagnostics(page, diagnostics);
+  const diagnosticIds = new Set<string>();
+  const stages = page.stages.map((stage, stageIndex) => ({
+    id: `stage:${stageIndex}`,
+    lines: stage.lines.map((line, lineIndex) => {
+      const { bands, cells } = lineDiagnostics(line, own);
+      for (const { diagnostic } of bands) diagnosticIds.add(diagnostic.id);
+      return { id: `line:${lineIndex}`, line, bands, cells, marks: emphasisMarks(line) };
+    }),
+  }));
+  return { text: pageText(page), diagnosticIds, stages };
 }
 
-type RenderedPage = ReturnType<typeof renderPages>[number];
-
 // React Compiler はフックの戻り値を変更されない値として扱う。フックを通さないと、
-// ページの一覧を作る処理が描画のスコープにまとめられ、拡大率や選択中の診断が変わるたびに作り直される。
-function useRenderedPages(
-  pages: NovelComposedManuscript["layout"]["pages"],
-  diagnostics: readonly ManuscriptDiagnostic[],
-) {
+// ページの内容を作る処理が描画のスコープにまとめられ、選択中の診断が変わるたびに作り直される。
+function useRenderedPage(content: PageContent | null): RenderedPage | null {
   // フックを呼ばないフックは、指示しないとコンパイルの対象にならない。
   "use memo";
-  return renderPages(pages, diagnostics);
+  return content === null ? null : renderPage(content);
 }
 
 // 指定されたページへ移動する。ページの要素がまだ無ければ、描画されるまで保留する。
@@ -606,9 +608,11 @@ function scrollPageIntoView(
     pending: RefObject<number | null>;
     visible: RefObject<number>;
   }>,
+  draw: (index: number) => void,
 ): void {
   const target = Math.min(Math.max(Math.trunc(index), 0), pageCount - 1);
   refs.visible.current = target;
+  draw(target);
   const page = refs.pages.current[target];
   if (page === null || page === undefined) refs.pending.current = target;
   else {
@@ -617,8 +621,9 @@ function scrollPageIntoView(
   }
 }
 
-type NovelPageProps = Readonly<{
-  renderedPage: RenderedPage;
+type PageFrameProps = Readonly<{
+  content: PageContent | null;
+  pageIndex: number;
   pageCount: number;
   pageSide: "left" | "right";
   gridRow: number | undefined;
@@ -628,11 +633,34 @@ type NovelPageProps = Readonly<{
   container: RefObject<HTMLDivElement | null>;
   registerPage: (pageIndex: number, element: HTMLElement | null) => void;
   registerDiagnostic: (id: string, element: HTMLButtonElement | null) => void;
-  onDiagnosticSelect: ((diagnostic: ManuscriptDiagnostic) => void) | undefined;
+  onDiagnosticSelect: (diagnostic: ManuscriptDiagnostic) => void;
 }>;
 
-function NovelPage({
-  renderedPage: { page, pageIndex, stages },
+// ページの数だけ並ぶので、組版結果の一部だけが変わったときに残りのページを描き直さない
+const PageFrame = memo(function PageFrame({
+  content,
+  activeDiagnosticId,
+  ...props
+}: PageFrameProps) {
+  const rendered = useRenderedPage(content);
+  return (
+    <NovelPage
+      {...props}
+      rendered={rendered}
+      activeDiagnosticId={
+        activeDiagnosticId !== null && rendered?.diagnosticIds.has(activeDiagnosticId) === true
+          ? activeDiagnosticId
+          : null
+      }
+    />
+  );
+});
+
+type NovelPageProps = Omit<PageFrameProps, "content"> & Readonly<{ rendered: RenderedPage | null }>;
+
+const NovelPage = memo(function NovelPage({
+  rendered,
+  pageIndex,
   pageCount,
   pageSide,
   gridRow,
@@ -644,7 +672,6 @@ function NovelPage({
   registerDiagnostic,
   onDiagnosticSelect,
 }: NovelPageProps) {
-  const text = pageText(page);
   const ruleCells = Array.from({ length: ruleCellCount }, (_, index) => (
     <span key={index} className="kgv-rule-cell" />
   ));
@@ -703,14 +730,17 @@ function NovelPage({
       data-grid={showGrid ? "visible" : "hidden"}
       className="kgv-page"
       aria-label={`${pageIndex + 1}ページ目、全${pageCount}ページ`}
+      aria-busy={rendered === null ? true : undefined}
       data-offscreen={pageIndex > 0 ? "" : undefined}
     >
-      <p className="kgv-visually-hidden kgv-page-text" data-text={text} />
+      <p className="kgv-visually-hidden kgv-page-text" data-text={rendered?.text ?? ""} />
       <span className="kgv-folio" aria-hidden="true" data-text={pageIndex + 1} />
       <div className="kgv-page-grid">
-        {stages.map((stage) => (
-          <div key={stage.id} className="kgv-stage">
-            {stage.lines.map(({ id: lineId, bands, cells, marks, line }) => {
+        {rendered?.stages.map(({ id: stageId, lines }) => (
+          <div key={stageId} className="kgv-stage">
+            {lines.map(({ id: lineId, bands, cells, marks, line }) => {
+              // 前の段落が伸び縮みしても同じ要素を使えるよう、キーは行の中の位置にする
+              const lineStart = line.range?.graphemes.start ?? 0;
               return (
                 <div
                   key={lineId}
@@ -729,7 +759,7 @@ function NovelPage({
                       if (cell.kind === "space") {
                         return (
                           <span
-                            key={cell.range.graphemes.start}
+                            key={cell.range.graphemes.start - lineStart}
                             className="kgv-space"
                             data-suppressed={cell.suppressed ? "" : undefined}
                             style={
@@ -747,7 +777,7 @@ function NovelPage({
                       const active = found.some(({ id }) => id === activeDiagnosticId);
                       const content = (
                         <span
-                          key={cell.range.graphemes.start}
+                          key={cell.range.graphemes.start - lineStart}
                           className="kgv-cell"
                           data-disposition={cell.disposition}
                           data-presentation={cell.presentation}
@@ -803,7 +833,7 @@ function NovelPage({
                       );
                       return found.length > 0 ? (
                         <DiagnosticHover
-                          key={cell.range.graphemes.start}
+                          key={cell.range.graphemes.start - lineStart}
                           diagnostics={found}
                           container={container}
                         >
@@ -845,7 +875,7 @@ function NovelPage({
       </div>
     </section>
   );
-}
+});
 
 function NovelViewerRenderer({
   ref,
@@ -869,7 +899,10 @@ function NovelViewerRenderer({
   const pageRefs = useRef<Array<HTMLElement | null>>([]);
   const diagnosticRefs = useRef(new Map<string, HTMLElement>());
   const pendingPageRef = useRef<number | null>(null);
+  const pendingDiagnosticRef = useRef<string | null>(null);
+  const [diagnosticRequests, setDiagnosticRequests] = useState(0);
   const visiblePageRef = useRef(0);
+  const [visiblePage, setVisiblePage] = useState(0);
   const [uncontrolledZoom, setUncontrolledZoom] = useState(DEFAULT_ZOOM.value);
   const { max, min, step } = zoom ?? DEFAULT_ZOOM;
   const value = zoom?.value ?? uncontrolledZoom;
@@ -884,18 +917,47 @@ function NovelViewerRenderer({
     onViewEvent?.(event);
   });
 
+  const contents = useProgressivePages(pages, diagnostics, visiblePage);
+  // 利用者が毎回新しい関数を渡しても、すべてのページを描き直さない
+  const latestSelect = useRef(onDiagnosticSelect);
+  useEffect(() => {
+    latestSelect.current = onDiagnosticSelect;
+  }, [onDiagnosticSelect]);
+  const [handleDiagnosticSelect] = useState(() => (diagnostic: ManuscriptDiagnostic) => {
+    latestSelect.current?.(diagnostic);
+  });
+
+  // まだ描いていないページの診断へは、そのページを先に描かせてから移動する
+  const showDiagnostic = useEffectEvent((id: string) => {
+    pendingDiagnosticRef.current = null;
+    const element = diagnosticRefs.current.get(id);
+    if (element !== undefined) {
+      element.scrollIntoView({ block: "center", inline: "center" });
+      return;
+    }
+    const target = diagnostics.find((diagnostic) => diagnostic.id === id);
+    if (target === undefined) return;
+    const page = pages.findIndex((candidate) => pageDiagnostics(candidate, [target]).length > 0);
+    // 描いてあっても帯が無い診断は、待っても現れない
+    if (page === -1 || contents[page]?.content?.diagnostics === diagnostics) return;
+    pendingDiagnosticRef.current = id;
+    setVisiblePage(page);
+  });
+
   useImperativeHandle(
     ref,
     () => ({
       scrollToPage: (index: number) => {
-        scrollPageIntoView(index, pages.length, {
-          pages: pageRefs,
-          pending: pendingPageRef,
-          visible: visiblePageRef,
-        });
+        scrollPageIntoView(
+          index,
+          pages.length,
+          { pages: pageRefs, pending: pendingPageRef, visible: visiblePageRef },
+          setVisiblePage,
+        );
       },
       scrollToDiagnostic: (id: string) => {
-        diagnosticRefs.current.get(id)?.scrollIntoView({ block: "center", inline: "center" });
+        pendingDiagnosticRef.current = id;
+        setDiagnosticRequests((count) => count + 1);
       },
       getVisiblePage: () => visiblePageRef.current,
     }),
@@ -939,11 +1001,12 @@ function NovelViewerRenderer({
   useEffect(() => {
     const pending = pendingPageRef.current;
     if (pending === null) return;
-    scrollPageIntoView(pending, pages.length, {
-      pages: pageRefs,
-      pending: pendingPageRef,
-      visible: visiblePageRef,
-    });
+    scrollPageIntoView(
+      pending,
+      pages.length,
+      { pages: pageRefs, pending: pendingPageRef, visible: visiblePageRef },
+      setVisiblePage,
+    );
   }, [pages]);
 
   useEffect(() => {
@@ -962,6 +1025,7 @@ function NovelViewerRenderer({
         if (visible !== undefined) {
           const page = Number(visible.target.getAttribute("data-page-index"));
           visiblePageRef.current = page;
+          setVisiblePage(page);
           emitViewEvent({ kind: "visible-page.change", page });
         }
       },
@@ -987,11 +1051,12 @@ function NovelViewerRenderer({
   }, []);
 
   useEffect(() => {
-    if (activeDiagnosticId === null) return;
-    diagnosticRefs.current
-      .get(activeDiagnosticId)
-      ?.scrollIntoView({ block: "center", inline: "center" });
+    if (activeDiagnosticId !== null) pendingDiagnosticRef.current = activeDiagnosticId;
   }, [activeDiagnosticId, pages]);
+
+  useEffect(() => {
+    if (pendingDiagnosticRef.current !== null) showDiagnostic(pendingDiagnosticRef.current);
+  }, [activeDiagnosticId, pages, contents, diagnosticRequests]);
 
   const style: NovelStyle = {
     "--kgv-cell-size": `${geometry.cellSizeMm * (value / 100)}mm`,
@@ -1011,7 +1076,6 @@ function NovelViewerRenderer({
     "--kgv-page-width": `${geometry.paperWidthMm * (value / 100)}mm`,
     "--kgv-folio-top": `${10 * (value / 100)}mm`,
   };
-  const renderedPages = useRenderedPages(pages, diagnostics);
   const ruleCellCount = Math.ceil(composed.settings.flow.lineLengthEm);
   const registerPage = (pageIndex: number, element: HTMLElement | null) => {
     pageRefs.current[pageIndex] = element;
@@ -1031,12 +1095,12 @@ function NovelViewerRenderer({
     >
       <div ref={viewportRef} className="kgv-viewport">
         <div className="kgv-stack" data-spread={spread ? "" : undefined} style={style}>
-          {renderedPages.map((renderedPage) => {
-            const { id, pageIndex, diagnosticIds } = renderedPage;
+          {contents.map(({ id, pageIndex, content }) => {
             return (
-              <NovelPage
+              <PageFrame
                 key={id}
-                renderedPage={renderedPage}
+                content={content}
+                pageIndex={pageIndex}
                 pageCount={pages.length}
                 pageSide={
                   pageIndex % 2 === 0 ? startPageSide : startPageSide === "right" ? "left" : "right"
@@ -1048,15 +1112,11 @@ function NovelViewerRenderer({
                 }
                 showGrid={showGrid}
                 ruleCellCount={ruleCellCount}
-                activeDiagnosticId={
-                  activeDiagnosticId !== null && diagnosticIds.has(activeDiagnosticId)
-                    ? activeDiagnosticId
-                    : null
-                }
+                activeDiagnosticId={activeDiagnosticId}
                 container={rootRef}
                 registerPage={registerPage}
                 registerDiagnostic={registerDiagnostic}
-                onDiagnosticSelect={onDiagnosticSelect}
+                onDiagnosticSelect={handleDiagnosticSelect}
               />
             );
           })}

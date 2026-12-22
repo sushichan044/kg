@@ -17,7 +17,7 @@ import type {
 import type { ProofreadError } from "@sushichan044/kg-core/lint";
 import { createDefaultProofreadingRules, proofreadManuscript } from "@sushichan044/kg-core/lint";
 import { createNovelComposer, createShapedRunMeasurer } from "@sushichan044/kg-core/plugin";
-import type { RunMeasurer } from "@sushichan044/kg-core/plugin";
+import type { ManuscriptComposer } from "@sushichan044/kg-core/plugin";
 
 import { loadFontFiles } from "./font-files";
 import type { TypographyLoadError } from "./font-files";
@@ -72,7 +72,11 @@ export type ManuscriptPipeline = Readonly<{
   dispose: () => void;
 }>;
 
-type PresetRuntime = Readonly<{ measurer: RunMeasurer; dispose: () => void }>;
+type PresetRuntime = Readonly<{
+  // 変わらない段落を使い回せるよう、要求ごとに作り直さない
+  composer: ManuscriptComposer<NovelCompositionSettings, NovelComposedManuscript["layout"]>;
+  dispose: () => void;
+}>;
 
 async function loadPresetRuntime(
   fontPreset: FontPresetId,
@@ -82,7 +86,7 @@ async function loadPresetRuntime(
   try {
     const shaper = await createHarfBuzzShaper(files.value);
     return ManuscriptResult.succeed({
-      measurer: createShapedRunMeasurer(shaper),
+      composer: createNovelComposer({ measurer: createShapedRunMeasurer(shaper) }),
       dispose: shaper.dispose,
     });
   } catch {
@@ -127,7 +131,7 @@ export function createManuscriptPipeline(): ManuscriptPipeline {
 
       const prepared = prepareManuscriptForFont(parsed.value, fontPreset);
       const composed = composeManuscript(prepared.parsed, {
-        composer: createNovelComposer({ measurer: runtime.value.measurer }),
+        composer: runtime.value.composer,
         settings,
       });
       if (!composed.ok) return ManuscriptResult.fail({ stage: "compose", error: composed.error });

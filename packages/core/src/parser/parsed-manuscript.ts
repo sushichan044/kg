@@ -1,7 +1,8 @@
 import * as v from "valibot";
 
 import { readonlyArray, readonlyObject } from "../internal/schema";
-import { ManuscriptRange } from "../range/manuscript-range";
+import { createTrustedValues } from "../internal/trusted-values";
+import type { ManuscriptRange } from "../range/manuscript-range";
 import { ManuscriptAnnotation } from "./annotation/manuscript-annotation";
 import { ParsedGrapheme } from "./parsed-grapheme";
 
@@ -17,6 +18,8 @@ const ParsedManuscriptSchema = readonlyObject({
  */
 export type ParsedManuscript = v.InferOutput<typeof ParsedManuscriptSchema>;
 
+const trustedManuscripts = createTrustedValues(ParsedManuscriptSchema);
+
 function rangeFits(range: ManuscriptRange, manuscript: ParsedManuscript): boolean {
   return (
     range.source.end <= manuscript.source.length &&
@@ -26,7 +29,9 @@ function rangeFits(range: ManuscriptRange, manuscript: ParsedManuscript): boolea
 }
 
 function hasValidRubyAssociations(manuscript: ParsedManuscript): boolean {
-  const ruby = manuscript.annotations.filter((annotation) => annotation.kind === "ruby");
+  const ruby = manuscript.annotations
+    .filter((annotation) => annotation.kind === "ruby")
+    .sort((left, right) => left.range.graphemes.start - right.range.graphemes.start);
 
   return ruby.every((annotation, index) => {
     const baseLength = annotation.range.graphemes.end - annotation.range.graphemes.start;
@@ -35,9 +40,9 @@ function hasValidRubyAssociations(manuscript: ParsedManuscript): boolean {
       return false;
     }
 
-    return ruby
-      .slice(index + 1)
-      .every((other) => !ManuscriptRange.overlaps(annotation.range, other.range));
+    // 始まりの順に並べてあり、どれも長さがあるので、重なりは隣同士を比べれば見つかる
+    const next = ruby[index + 1];
+    return next === undefined || next.range.graphemes.start >= annotation.range.graphemes.end;
   });
 }
 
@@ -63,7 +68,12 @@ const CONTRACT_MESSAGE =
   "parser output must contain consistent source, display, grapheme, and annotation ranges and valid ruby associations";
 
 export const ParsedManuscript = {
-  schema: ParsedManuscriptSchema,
+  schema: trustedManuscripts.schema,
+
+  /**
+   * Core が組み立てた原稿を、以後の境界で形を調べ直さずに通す。
+   */
+  trust: trustedManuscripts.trust,
 
   /**
    * パーサーの契約をスキーマとして表したもの。
@@ -72,11 +82,13 @@ export const ParsedManuscript = {
    */
   contractFor: (source: string): v.GenericSchema<unknown, ParsedManuscript> =>
     v.pipe(
-      ParsedManuscriptSchema,
+      trustedManuscripts.schema,
       v.check((manuscript) => isConsistent(manuscript, source), CONTRACT_MESSAGE),
-      v.transform((manuscript) => ({
-        ...manuscript,
-        annotations: [...manuscript.annotations].sort(ManuscriptAnnotation.compare),
-      })),
+      v.transform((manuscript) =>
+        trustedManuscripts.trust({
+          ...manuscript,
+          annotations: [...manuscript.annotations].sort(ManuscriptAnnotation.compare),
+        }),
+      ),
     ),
 } as const;

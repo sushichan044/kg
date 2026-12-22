@@ -1,8 +1,29 @@
+import type { ParsedGrapheme } from "../../../parser/parsed-grapheme";
 import type { ParsedManuscript } from "../../../parser/parsed-manuscript";
 import { ManuscriptRange } from "../../../range/manuscript-range";
 import type { TextRange } from "../../../range/text-range";
 
 const EMPTY_BOUNDS = { start: 0, end: 0 } as const;
+
+/**
+ * 範囲にかかる書記素。書記素は原稿の順に並ぶので、指摘ごとに全体を走査しない。
+ */
+function coveredBy(
+  { graphemes }: ParsedManuscript,
+  axis: "display" | "source",
+  bounds: TextRange,
+): readonly ParsedGrapheme[] {
+  let low = 0;
+  let high = graphemes.length;
+  while (low < high) {
+    const middle = Math.floor((low + high) / 2);
+    if ((graphemes[middle]?.range[axis].end ?? 0) <= bounds.start) low = middle + 1;
+    else high = middle;
+  }
+  let end = low;
+  while ((graphemes[end]?.range[axis].start ?? Infinity) < bounds.end) end += 1;
+  return graphemes.slice(low, end);
+}
 
 /**
  * 表示用テキストの範囲を、完全な範囲に変換する。ソースの範囲は、
@@ -13,9 +34,7 @@ export function displayRange(
   start: number,
   end: number,
 ): ManuscriptRange {
-  const covered = manuscript.graphemes.filter(
-    ({ range }) => range.display.start < end && range.display.end > start,
-  );
+  const covered = coveredBy(manuscript, "display", { start, end });
   const first = covered[0];
   const last = covered.at(-1);
   if (first === undefined || last === undefined) {
@@ -51,9 +70,7 @@ function clampWithin(offset: number, range: Readonly<{ source: TextRange }>): nu
  * ソーステキストの範囲を、完全な範囲に変換する。生のソースを検査するルール向け。
  */
 export function sourceRange(manuscript: ParsedManuscript, source: TextRange): ManuscriptRange {
-  const covered = manuscript.graphemes.filter(
-    ({ range }) => range.source.start < source.end && range.source.end > source.start,
-  );
+  const covered = coveredBy(manuscript, "source", source);
   const enclosing = manuscript.annotations.find(
     ({ range }) => range.source.start <= source.start && range.source.end >= source.end,
   );

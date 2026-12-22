@@ -31,7 +31,7 @@ export const viewerTestProjects = [
     plugins: [reactPlugin()],
     optimizeDeps: {
       exclude: ["harfbuzzjs"],
-      include: ["vite-plus/test/browser", "@base-ui/react/tooltip"],
+      include: ["react-dom/client", "vite-plus/test/browser", "@base-ui/react/tooltip"],
     },
     test: {
       name: "viewer-browser",

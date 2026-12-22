@@ -1,3 +1,4 @@
+import type { ManuscriptAnnotation } from "../../parser/annotation/manuscript-annotation";
 import type { ParsedManuscript } from "../../parser/parsed-manuscript";
 import type { ManuscriptRange } from "../../range/manuscript-range";
 import type { NovelLine } from "../novel-line";
@@ -52,10 +53,22 @@ export const NovelSourceContract = {
         }
       }
     }
-    if (seen.size !== expected.length) return false;
+    return (
+      seen.size === expected.length &&
+      NovelSourceContract.preservesReadings(manuscript.annotations, lines)
+    );
+  },
+
+  /**
+   * 行に分かれたルビの読みが、合わせて元の読みに戻るかどうか。
+   */
+  preservesReadings: (
+    annotations: readonly ManuscriptAnnotation[],
+    lines: readonly NovelLine[],
+  ): boolean => {
     const readings = new Map<string, string[]>();
-    for (const { annotations } of lines) {
-      for (const fragment of annotations) {
+    for (const { annotations: fragments } of lines) {
+      for (const fragment of fragments) {
         if (fragment.kind !== "ruby") continue;
         const key = rangeKey(fragment.annotationRange);
         const parts = readings.get(key);
@@ -63,7 +76,7 @@ export const NovelSourceContract = {
         else parts.push(fragment.reading);
       }
     }
-    return manuscript.annotations.every((annotation) => {
+    return annotations.every((annotation) => {
       if (annotation.kind !== "ruby") return true;
       const reading =
         annotation.reading.kind === "group"

@@ -1,34 +1,42 @@
 import type { NovelCompositionSettings } from "../composition-settings";
 import { LineOffset } from "../line-offset";
-import { NovelLine } from "../novel-line";
-import { NovelPage } from "../novel-page";
-import { NovelStage } from "../novel-stage";
+import type { PlacedLine, PlacedParagraph } from "./composed-paragraph";
 
-function* documentLines(
-  paragraphs: ReadonlyArray<readonly NovelLine[]>,
+/**
+ * 段に置く行。`null` はオフセットやページの余りで空ける行を表す。
+ */
+type LineSlot = PlacedLine | null;
+export type PageSlots = ReadonlyArray<readonly LineSlot[]>;
+
+function* documentSlots(
+  paragraphs: readonly PlacedParagraph[],
   offset: LineOffset,
-): Generator<NovelLine> {
-  for (let index = 0; index < offset.leading; index += 1) yield NovelLine.padding();
-  for (const paragraph of paragraphs) yield* paragraph;
-  for (let index = 0; index < offset.trailing; index += 1) yield NovelLine.padding();
+): Generator<LineSlot> {
+  for (let index = 0; index < offset.leading; index += 1) yield null;
+  for (const placed of paragraphs)
+    for (let index = 0; index < placed.paragraph.lineCount; index += 1) yield { placed, index };
+  for (let index = 0; index < offset.trailing; index += 1) yield null;
 }
 
+/**
+ * 段落を順に段とページへ割り付ける。使うのは段落の行数だけで、行の中身は見ない。
+ */
 export function paginateManuscript(
-  paragraphs: ReadonlyArray<readonly NovelLine[]>,
+  paragraphs: readonly PlacedParagraph[],
   settings: NovelCompositionSettings,
-): NovelPage[] {
+): PageSlots[] {
   const { linesPerStage, stagesPerPage } = settings.flow;
   const { stage: stageOffset, page: pageOffset } = settings.offsets;
   const usablePerStage = linesPerStage - LineOffset.total(stageOffset);
   const usablePerPage = usablePerStage * stagesPerPage;
-  const pages: NovelPage[] = [];
-  const content = documentLines(paragraphs, settings.offsets.document);
+  const pages: PageSlots[] = [];
+  const content = documentSlots(paragraphs, settings.offsets.document);
   let next = content.next();
 
-  while (!next.done || pages.length === 0) {
-    const stages: NovelStage[] = [];
+  while (next.done !== true || pages.length === 0) {
+    const stages: LineSlot[][] = [];
     for (let stageIndex = 0; stageIndex < stagesPerPage; stageIndex += 1) {
-      const lines: NovelLine[] = [];
+      const slots: LineSlot[] = [];
       for (let position = 0; position < linesPerStage; position += 1) {
         const usableIndex = stageIndex * usablePerStage + position - stageOffset.leading;
         const withinStage =
@@ -36,16 +44,16 @@ export function paginateManuscript(
         const withinPage =
           usableIndex >= pageOffset.leading && usableIndex < usablePerPage - pageOffset.trailing;
 
-        if (!withinStage || !withinPage || next.done) {
-          lines.push(NovelLine.padding());
+        if (!withinStage || !withinPage || next.done === true) {
+          slots.push(null);
           continue;
         }
-        lines.push(next.value);
+        slots.push(next.value);
         next = content.next();
       }
-      stages.push(NovelStage.of(lines));
+      stages.push(slots);
     }
-    pages.push(NovelPage.of(stages));
+    pages.push(stages);
   }
 
   return pages;
