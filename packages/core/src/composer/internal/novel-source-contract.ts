@@ -3,7 +3,7 @@ import type { ParsedManuscript } from "../../parser/parsed-manuscript";
 import type { ManuscriptRange } from "../../range/manuscript-range";
 import type { NovelLine } from "../novel-line";
 import { PositionedInlineItem } from "../positioned-inline-item";
-import { SourcePlacement } from "../source-placement";
+import { LINE_BREAKS } from "./paragraph-source";
 
 function sameRange(left: ManuscriptRange, right: ManuscriptRange): boolean {
   return (
@@ -22,18 +22,12 @@ function rangeKey(range: ManuscriptRange): string {
 
 export const NovelSourceContract = {
   matches: (manuscript: ParsedManuscript, lines: readonly NovelLine[]): boolean => {
-    const expected = manuscript.graphemes.filter(
-      ({ value }) => !["\n", "\r", "\r\n"].includes(value),
-    );
+    const expected = manuscript.graphemes.filter(({ value }) => !LINE_BREAKS.has(value));
     const members = new Map(expected.map((grapheme) => [grapheme.range.graphemes.start, grapheme]));
     const seen = new Set<number>();
     for (const line of lines) {
       for (const item of line.items) {
-        const ranges = PositionedInlineItem.isRenderUnit(item)
-          ? item.sources.flatMap(SourcePlacement.ranges)
-          : item.kind === "suppressed" || (item.kind === "glue" && item.origin === "source")
-            ? [item.range]
-            : [];
+        const ranges = PositionedInlineItem.sourceRanges(item);
         if (ranges.length === 0) continue;
         if (
           !("value" in item) ||

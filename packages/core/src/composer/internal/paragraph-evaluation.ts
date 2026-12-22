@@ -1,6 +1,5 @@
 import type { CandidateLine } from "./candidate-line";
-
-const EPSILON = 1e-9;
+import { EPSILON } from "./epsilon";
 
 /**
  * 段落全体で合計して、先頭から順に比べる値。

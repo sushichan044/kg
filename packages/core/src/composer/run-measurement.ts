@@ -2,6 +2,7 @@ import * as v from "valibot";
 
 import { readonlyArray, readonlyObject } from "../internal/schema";
 import { graphemeSegmenter } from "../internal/segmenter";
+import { EPSILON } from "./internal/epsilon";
 import { MeasuredCluster } from "./measured-cluster";
 import type { MeasurementRequest } from "./measurement-request";
 
@@ -37,13 +38,13 @@ export const RunMeasurement = {
         textRange.end <= textRange.start ||
         !boundaries.has(textRange.start) ||
         !boundaries.has(textRange.end) ||
-        Math.abs(layoutSpan.offsetEm - layoutEnd) > 1e-9
+        Math.abs(layoutSpan.offsetEm - layoutEnd) > EPSILON
       )
         return undefined;
       textEnd = textRange.end;
       layoutEnd = layoutSpan.offsetEm + layoutSpan.advanceEm;
     }
-    return textEnd === request.text.length && Math.abs(layoutEnd - measurement.advanceEm) <= 1e-9
+    return textEnd === request.text.length && Math.abs(layoutEnd - measurement.advanceEm) <= EPSILON
       ? measurement
       : undefined;
   },

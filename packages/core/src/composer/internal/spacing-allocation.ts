@@ -1,11 +1,10 @@
 import { AdjustmentUnit } from "./adjustment-unit";
+import { EPSILON } from "./epsilon";
 import type { FinalExpansion } from "./final-expansion";
 import type { ResolvedPairSpacing, ResolvedCharacterSpacing } from "./paragraph-line-plan";
 import type { PairSpacing } from "./spacing";
 import type { SpacingOpportunity } from "./spacing-opportunity";
 import { SpacingSlot } from "./spacing-slot";
-
-const EPSILON = 1e-9;
 
 export function resolveSpacings(
   values: readonly SpacingOpportunity[],

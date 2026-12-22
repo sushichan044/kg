@@ -1,7 +1,6 @@
 import type { AnnotationPlacement } from "../annotation-placement";
 import { defaultBookStyle } from "./book-style";
-
-const EPSILON = 1e-9;
+import { EPSILON } from "./epsilon";
 
 export type AnnotationClearance =
   | Readonly<{ kind: "clear" }>

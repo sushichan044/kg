@@ -3,13 +3,13 @@ import type { MeasurementTextRange } from "../measurement-text-range";
 import { defaultBookStyle } from "./book-style";
 import type { BoxAdjustment } from "./box-adjustment";
 import type { CandidateLine } from "./candidate-line";
+import { EPSILON } from "./epsilon";
 import type { CandidateMetrics } from "./japanese-paragraph";
 import { JukugoRuby } from "./jukugo-ruby";
 import type { MeasurementPiece } from "./measurement-session";
 import type { RubyAssociation } from "./ruby-association";
 import { RubyBoundary } from "./ruby-boundary";
 
-const EPSILON = 1e-9;
 const { sizeEm: rubySizeEm } = defaultBookStyle.annotation;
 
 export type RubyLineBase = RubyBoundary & Readonly<{ renderOffsetEm: number; sourceGap: boolean }>;

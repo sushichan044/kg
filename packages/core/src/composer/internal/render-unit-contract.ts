@@ -5,6 +5,7 @@ import { graphemeSegmenter } from "../../internal/segmenter";
 import { ManuscriptRange } from "../../range/manuscript-range";
 import { InlineSpan } from "../inline-span";
 import { SourcePlacement } from "../source-placement";
+import { EPSILON } from "./epsilon";
 
 export const renderUnitEntries = {
   value: v.pipe(v.string(), v.nonEmpty()),
@@ -34,7 +35,7 @@ export function validRenderSources(
   let sourceEnd = unit.range.source.start;
   let layoutEnd = unit.layoutSpan.offsetEm;
   for (const placement of unit.sources) {
-    if (Math.abs(placement.layoutSpan.offsetEm - layoutEnd) > 1e-9) return false;
+    if (Math.abs(placement.layoutSpan.offsetEm - layoutEnd) > EPSILON) return false;
     layoutEnd += placement.layoutSpan.advanceEm;
     for (const range of SourcePlacement.ranges(placement)) {
       if (
@@ -52,6 +53,6 @@ export function validRenderSources(
     end === unit.range.graphemes.end &&
     displayEnd === unit.range.display.end &&
     sourceEnd === unit.range.source.end &&
-    Math.abs(layoutEnd - unit.layoutSpan.offsetEm - unit.layoutSpan.advanceEm) <= 1e-9
+    Math.abs(layoutEnd - unit.layoutSpan.offsetEm - unit.layoutSpan.advanceEm) <= EPSILON
   );
 }

@@ -1,4 +1,5 @@
 import type { CandidateLine } from "./candidate-line";
+import { EPSILON } from "./epsilon";
 import {
   addScore,
   compareScores,
@@ -6,8 +7,6 @@ import {
   ZERO_SCORE,
 } from "./paragraph-evaluation";
 import type { Density, ParagraphEvaluation, Score } from "./paragraph-evaluation";
-
-const EPSILON = 1e-9;
 
 export type ParagraphElement = Readonly<{ boxAdvanceEm: number; sourceGap: boolean }>;
 

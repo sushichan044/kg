@@ -7,6 +7,7 @@ import type { SuppressedInlineItem } from "../composed-inline-item";
 import { MeasurementTextRange } from "../measurement-text-range";
 import type { PositionedInlineItem } from "../positioned-inline-item";
 import { SourcePlacement } from "../source-placement";
+import { EPSILON } from "./epsilon";
 import type { RenderUnit } from "./position-line";
 import type { RubyLinePlacement } from "./ruby-line-layout";
 
@@ -135,8 +136,10 @@ export function annotationFragments(
               left.readingItems.some(({ placement: a }) =>
                 right.readingItems.some(
                   ({ placement: b }) =>
-                    a.inlineSpan.offsetEm < b.inlineSpan.offsetEm + b.inlineSpan.advanceEm - 1e-9 &&
-                    b.inlineSpan.offsetEm < a.inlineSpan.offsetEm + a.inlineSpan.advanceEm - 1e-9 &&
+                    a.inlineSpan.offsetEm <
+                      b.inlineSpan.offsetEm + b.inlineSpan.advanceEm - EPSILON &&
+                    b.inlineSpan.offsetEm <
+                      a.inlineSpan.offsetEm + a.inlineSpan.advanceEm - EPSILON &&
                     a.blockOffsetEm < b.blockOffsetEm + b.blockSizeEm &&
                     b.blockOffsetEm < a.blockOffsetEm + a.blockSizeEm,
                 ),
