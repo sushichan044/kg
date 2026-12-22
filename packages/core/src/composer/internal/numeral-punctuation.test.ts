@@ -17,6 +17,9 @@ describe("punctuation inside kanji numerals", () => {
     ["五・一五事件", ["五・一"]],
     ["一、二〇〇円", ["一、二"]],
     ["一二、三四五、六七八", ["二、三", "五、六"]],
+    ["１．５倍", ["１．５"]],
+    ["３，０００円", ["３，０"]],
+    ["２、３人", ["２、３"]],
   ])("recognizes %s", (text, expected) => {
     const result = marked(text);
 
@@ -30,6 +33,7 @@ describe("punctuation inside kanji numerals", () => {
     "二十、三十代",
     "赤・一番",
     "その二、次の章",
+    "１．はじめに",
   ])("leaves the sentence punctuation in %s alone", (text) => {
     const result = marked(text);
 

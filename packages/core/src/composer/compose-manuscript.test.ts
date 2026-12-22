@@ -419,6 +419,46 @@ describe("composeManuscript", () => {
     },
   );
 
+  test("draws curly double quotes as double minutes while keeping the authored text", () => {
+    const manuscript = parsed("漢“彼”漢");
+
+    const result = composeManuscript(manuscript, { composer: novelComposer, settings: settings() });
+
+    expect.assert(result.ok, "expected composition to succeed");
+    const quotes = contentLines(result.value)
+      .flatMap(lineGlyphs)
+      .flatMap((item) => (item.kind === "glyph" && item.drawnText !== undefined ? [item] : []));
+    expect(quotes.map(({ value, drawnText }) => [value, drawnText])).toEqual([
+      ["“", "〝"],
+      ["”", "〟"],
+    ]);
+  });
+
+  test("puts the space of straight quotes outside the quotation", () => {
+    const straight = parsed("漢\"彼\"漢'彼'漢");
+    const bracketed = parsed("漢「彼」漢「彼」漢");
+
+    const [actual, expected] = [straight, bracketed].map((manuscript) =>
+      composeManuscript(manuscript, { composer: novelComposer, settings: settings() }),
+    );
+
+    expect.assert(actual?.ok === true && expected?.ok === true, "expected composition to succeed");
+    const offsets = (value: NovelComposedManuscript) =>
+      contentLines(value)
+        .flatMap(lineGlyphs)
+        .map(({ layoutSpan }) => layoutSpan.offsetEm);
+    expect(offsets(actual.value)).toEqual(offsets(expected.value));
+  });
+
+  test("does not break a line between full-width digits", () => {
+    const manuscript = parsed("漢漢漢漢漢漢漢漢漢１２月");
+
+    const result = composeManuscript(manuscript, { composer: novelComposer, settings: settings() });
+
+    expect.assert(result.ok, "expected composition to succeed");
+    expect(contentLines(result.value).map(lineText)).toEqual(["漢漢漢漢漢漢漢漢漢", "１２月"]);
+  });
+
   test("breaks a Western word that no single line can hold", () => {
     const word = "abcdefghijklmnopqrstuv";
     const manuscript = parsed(`${word}い`);

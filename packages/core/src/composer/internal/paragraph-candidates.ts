@@ -91,15 +91,18 @@ export function paragraphCandidates(
   const numeralPunctuation = NumeralPunctuation.collect(
     measured.atoms.map(({ grapheme }) => grapheme.value),
   );
-  const bindsAsSequence = (leftIndex: number, rightIndex: number): boolean =>
-    numeralPunctuation.has(leftIndex) ||
-    numeralPunctuation.has(rightIndex) ||
-    (rubyBases[leftIndex]?.effectiveClass === "cl-08" &&
-      rubyBases[rightIndex]?.effectiveClass === "cl-08" &&
-      BindingSequence.contains(
-        measured.atoms[leftIndex]?.grapheme.value ?? "",
-        measured.atoms[rightIndex]?.grapheme.value ?? "",
-      ));
+  const bindsAsSequence = (leftIndex: number, rightIndex: number): boolean => {
+    const left = measured.atoms[leftIndex]?.grapheme.value ?? "";
+    const right = measured.atoms[rightIndex]?.grapheme.value ?? "";
+    return (
+      numeralPunctuation.has(leftIndex) ||
+      numeralPunctuation.has(rightIndex) ||
+      NumeralPunctuation.joinsDigits(left, right) ||
+      (rubyBases[leftIndex]?.effectiveClass === "cl-08" &&
+        rubyBases[rightIndex]?.effectiveClass === "cl-08" &&
+        BindingSequence.contains(left, right))
+    );
+  };
   const oversizedInteriors = OversizedUnit.interiorBoundaries(
     measured.atoms,
     bindsAsSequence,
