@@ -135,6 +135,16 @@ test.for(PRESETS)("draws upright tate-chu-yoko (%s)", async (preset, { typograph
       .filter(({ glyph, naturalWidth }) => glyph.width / naturalWidth < 0.8)
       .map(({ value }) => value),
   ).toEqual([]);
+  // 選択用の原稿の字がこまとずれると、こまの端までドラッグしても原稿の字が選択から漏れる
+  expect(
+    drawn
+      .filter(({ value }) => /[！？]/u.test(value))
+      .filter(
+        ({ cell, head, tail }) =>
+          Math.abs(head.left - cell.left) > 0.5 || Math.abs(tail.right - cell.right) > 0.5,
+      )
+      .map(({ value }) => value),
+  ).toEqual([]);
   // 横倒しや、組まずに縦に並べた字は、先頭と末尾の字が上下に並ぶ
   expect(
     drawn

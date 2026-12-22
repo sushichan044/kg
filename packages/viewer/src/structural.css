@@ -308,13 +308,21 @@
   white-space: pre;
 }
 
-/* 描く字と違う原稿の字。選択の色が描いた字に重なるよう、同じ大きさの箱に切り詰めて透明にする */
+/* マウスは下に重ねた原稿の字に届かせる。生成コンテンツが受けると、選択の端がこまの先頭になる */
+.kgv-glyph-tate-chu-yoko[data-text]::before {
+  pointer-events: none;
+}
+
+/* 描く字と違う原稿の字。選択の色と、マウスで選ぶ範囲がこまに合うよう、全角 1 字分の幅に縮めて透明で重ねる。
+   合字になると字の幅が変わるので、合字にしない */
 .kgv-tate-chu-yoko-source {
   position: absolute;
-  inset: 0;
+  top: 0;
+  left: 50%;
   z-index: -1;
-  overflow: clip;
+  font-feature-settings: "liga" 0;
   color: transparent;
+  transform: translateX(-50%) scaleX(var(--kgv-tate-chu-yoko-source-scale, 1));
 }
 
 /* 選択した字を白く塗り直すブラウザーがあり、透明にした原稿の字が描いた字に重なって見える。

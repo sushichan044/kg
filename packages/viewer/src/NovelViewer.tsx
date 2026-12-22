@@ -99,6 +99,7 @@ type PositionedStyle = CSSProperties & {
 
 type TateChuYokoStyle = CSSProperties & {
   "--kgv-tate-chu-yoko-scale": number;
+  "--kgv-tate-chu-yoko-source-scale"?: number;
 };
 
 type BandStyle = CSSProperties & {
@@ -318,10 +319,14 @@ function TateChuYoko({
   horizontalText: string;
   horizontalAdvanceEm: number;
 }>) {
+  const substituted = horizontalText !== value;
   const style: TateChuYokoStyle = {
     "--kgv-tate-chu-yoko-scale": Math.min(1, 1 / horizontalAdvanceEm),
+    // 原稿の字は 1 字が全角 1 字分。親の縮小を打ち消したうえで、字数で割って全角 1 字分に収める
+    ...(substituted
+      ? { "--kgv-tate-chu-yoko-source-scale": Math.max(1, horizontalAdvanceEm) / value.length }
+      : {}),
   };
-  const substituted = horizontalText !== value;
   return (
     <span
       lang="ja"

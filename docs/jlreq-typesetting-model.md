@@ -388,7 +388,11 @@ type CombinedGlyphUnit = RenderUnitCommon &
   }> &
   (
     | Readonly<{ presentation: "sideways" }>
-    | Readonly<{ presentation: "tate-chu-yoko"; horizontalAdvanceEm: number }>
+    | Readonly<{
+        presentation: "tate-chu-yoko";
+        horizontalText: string;
+        horizontalAdvanceEm: number;
+      }>
   );
 
 type PositionedInlineItem =
