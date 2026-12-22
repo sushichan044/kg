@@ -56,10 +56,12 @@
   },
   "dependencies": {
     "get-east-asian-width": "^1.7.0",
+    "hyphen": "^1.14.1",
     "valibot": "catalog:prod"
   },
   "devDependencies": {
     "@arethetypeswrong/core": "catalog:dev",
+    "@types/hyphen": "^1.14.0",
     "publint": "catalog:dev",
     "typescript": "catalog:dev",
     "unplugin-unused": "catalog:dev",

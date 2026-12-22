@@ -10,6 +10,7 @@ import { ManuscriptRange } from "../../range/manuscript-range";
 import type { PresentationKind } from "../presentation-kind";
 import { CompositionRun } from "./composition-run";
 import { GroupRubyAllocation } from "./group-ruby-allocation";
+import { Hyphenation } from "./hyphenation";
 import { defaultJapaneseTypesettingProfile } from "./japanese-typesetting-profile";
 import type { JapaneseCharacterClass } from "./japanese-typesetting-rules";
 import type { MeasurementSession } from "./measurement-session";
@@ -42,6 +43,10 @@ export type MeasuredParagraph = Readonly<{
   suppressedIndexes: ReadonlySet<number>;
   candidateReadings: readonly RubyLineSegment[];
   groupReadings: readonly GroupRubyAllocation[];
+  /**
+   * 英単語の途中で行を分けてよい境界と、そのとき行末に補うハイフンの送り幅。
+   */
+  hyphenAdvances: ReadonlyMap<number, number>;
 }>;
 
 function styleGroups(run: CompositionRun, annotations: readonly ManuscriptAnnotation[]) {
@@ -85,6 +90,8 @@ export function measureParagraph(
   const styles = annotations.filter(({ kind }) => kind === "bold" || kind === "italic");
   const atoms: MeasuredAtom[] = [];
   const closingQuotes = StraightQuotes.closing(runs);
+  const rubyBases = new Set(rubyAssociations.flatMap(({ indexes }) => indexes));
+  const hyphenAdvances = new Map<number, number>();
   let renderGroup = 0;
   for (const [runIndex, run] of runs.entries()) {
     const partialRuby =
@@ -95,6 +102,11 @@ export function measureParagraph(
           (baseRange.graphemes.start > run.range.graphemes.start ||
             baseRange.graphemes.end < run.range.graphemes.end),
       );
+    const hyphenationPoints =
+      run.presentation === "sideways"
+        ? Hyphenation.points(run.members.map(({ value }) => value).join(""))
+        : new Set<number>();
+    const runStart = run.members[0]?.range.display.start ?? 0;
     for (const group of styleGroups(run, styles)) {
       renderGroup += 1;
       const text = group.members.map(({ value }) => value).join("");
@@ -119,12 +131,27 @@ export function measureParagraph(
         run.presentation === "tate-chu-yoko" ||
         pieces.length < group.members.length ||
         (clusteredSideways && group.members.length > 1 && !partialRuby);
+      const hyphenAdvanceEm =
+        hyphenationPoints.size === 0
+          ? undefined
+          : measurements.get(Hyphenation.mark, "base", run.presentation, style)?.advanceEm;
       let memberStart = 0;
       for (const piece of pieces) {
         const memberCount = [...graphemeSegmenter.segment(piece.value)].length;
         const members = group.members.slice(memberStart, memberStart + memberCount);
         const clusterRange =
           memberCount > 1 ? ManuscriptRange.merge(members.map(({ range }) => range)) : null;
+        const pieceStart = members[0]?.range.display.start ?? 0;
+        // 書体が変わる位置では、補うハイフンをどちらの書体で描くか決まらないので分けない。
+        // ルビの付いた単語は、読みを分ける位置が決まらないので分けない。
+        if (
+          hyphenAdvanceEm !== undefined &&
+          memberStart > 0 &&
+          hyphenationPoints.has(pieceStart - runStart) &&
+          !rubyBases.has(atoms.length - 1) &&
+          !rubyBases.has(atoms.length)
+        )
+          hyphenAdvances.set(atoms.length, hyphenAdvanceEm);
         for (const [memberIndex, grapheme] of members.entries()) {
           const first = memberIndex === 0;
           const renderAdvanceEm = first ? piece.renderSpan.advanceEm : 0;
@@ -226,6 +253,7 @@ export function measureParagraph(
     rubyAssociations,
     candidateReadings,
     groupReadings,
+    hyphenAdvances,
     suppressedIndexes: new Set(
       sourceSpaces.filter((space) => space.edgeBehavior === "suppress").map((space) => space.index),
     ),

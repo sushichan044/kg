@@ -333,7 +333,7 @@
   transform: translateX(-50%) scaleX(var(--kgv-tate-chu-yoko-source-scale, 1));
 }
 
-/* 描く字と違う 1 字の原稿の字（`〝` として描く `“`）。選択とコピーのために、こまに透明で重ねる */
+/* 描く字と違う原稿の字（`〝` として描く `“`、行末にハイフンを補った英単語）。選択とコピーのために、こまに透明で重ねる */
 .kgv-glyph-source {
   position: absolute;
   inset: 0;

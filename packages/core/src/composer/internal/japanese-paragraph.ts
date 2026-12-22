@@ -71,6 +71,7 @@ export const JapaneseParagraph = {
     boundaries: ReadonlyArray<BoundaryRule | undefined>,
     profile: JapaneseTypesettingProfile,
     lineLengthEm: number,
+    hyphenAdvances: ReadonlyMap<number, number> = new Map(),
   ): JapaneseParagraph => {
     const prefixEm = JapaneseParagraph.prefixAdvances(
       characters.map(({ boxAdvanceEm }) => boxAdvanceEm),
@@ -119,7 +120,11 @@ export const JapaneseParagraph = {
       elements: characters,
       sizeRange: (start, end) => ({
         minimumEm: (minimumPrefixEm[end] ?? 0) - (minimumPrefixEm[start + 1] ?? 0) - EDGE_SLACK_EM,
-        maximumEm: (maximumPrefixEm[end] ?? 0) - (maximumPrefixEm[start] ?? 0) + EDGE_SLACK_EM,
+        maximumEm:
+          (maximumPrefixEm[end] ?? 0) -
+          (maximumPrefixEm[start] ?? 0) +
+          (hyphenAdvances.get(end) ?? 0) +
+          EDGE_SLACK_EM,
       }),
       resolveCandidate: (start, end, metrics) => {
         const contentStart = nextVisible[start] ?? characters.length;
@@ -182,6 +187,7 @@ export const JapaneseParagraph = {
             (sum, box) => sum + box.advanceEm - (characters[box.index]?.boxAdvanceEm ?? 0),
             0,
           ) ?? 0;
+        const hyphenAdvanceEm = hyphenAdvances.get(end);
         const terminal = nextVisible[end] === characters.length;
         const resolved = CandidateLine.resolve(
           {
@@ -192,7 +198,11 @@ export const JapaneseParagraph = {
               { length: contentStart - start },
               (_, index) => start + index,
             ),
-            boxesSizeEm: (prefixEm[end] ?? 0) - (prefixEm[contentStart] ?? 0) + extraBoxesEm,
+            boxesSizeEm:
+              (prefixEm[end] ?? 0) -
+              (prefixEm[contentStart] ?? 0) +
+              extraBoxesEm +
+              (hyphenAdvanceEm ?? 0),
             terminal,
             lastVisible,
             lastAdvance:
@@ -208,10 +218,13 @@ export const JapaneseParagraph = {
           },
           lineLengthEm,
         );
-        const line =
-          terminal && isIsolatedEnding(characters, start, contentStart)
-            ? { ...resolved, isolatedEnding: true }
-            : resolved;
+        const line = {
+          ...resolved,
+          ...(terminal && isIsolatedEnding(characters, start, contentStart)
+            ? { isolatedEnding: true }
+            : {}),
+          ...(hyphenAdvanceEm === undefined ? {} : { hyphenAdvanceEm }),
+        };
         return metrics === undefined ? line : { ...line, boxAdjustments: metrics.boxAdjustments };
       },
     };
