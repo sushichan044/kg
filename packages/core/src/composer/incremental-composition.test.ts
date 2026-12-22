@@ -6,8 +6,6 @@ import { parseManuscript } from "../parser/parse-manuscript";
 import { ManuscriptRange } from "../range/manuscript-range";
 import { composeManuscript } from "./compose-manuscript";
 import { NovelCompositionSettings } from "./composition-settings";
-import { LineSettings } from "./internal/line-settings";
-import { ParagraphSource } from "./internal/paragraph-source";
 import { createManuscriptReceiver, createManuscriptSender } from "./manuscript-transfer";
 import { createNovelComposer } from "./novel-composer";
 import type { NovelComposedManuscript } from "./novel-composer";
@@ -21,7 +19,7 @@ const PARAGRAPHS = [
   "「本当にそれでいいの？　後悔しない？」",
   "",
   "　Tokyo Stationで12時に待つ。か\u3099と葛󠄀も👨‍👩‍👧も字である。",
-  "　ああ！？　そうだった。",
+  "　ああ！？　そうだった+　次へ。",
 ];
 
 type Compose = (source: string, settings?: NovelCompositionSettings) => NovelComposedManuscript;
@@ -64,6 +62,46 @@ const EDITS = [
   { name: "an emptied manuscript", source: "" },
 ];
 
+const A4_SETTINGS = NovelCompositionSettings.forPaper("a4", SETTINGS);
+
+const LINE_SETTING_CHANGES = [
+  {
+    name: "the line length",
+    settings: NovelCompositionSettings.forPaper("a4", {
+      ...SETTINGS,
+      flow: { ...SETTINGS.flow, lineLengthEm: 20 },
+    }),
+  },
+  {
+    name: "the font size",
+    settings: NovelCompositionSettings.forPaper("a4", {
+      ...SETTINGS,
+      appearance: { ...SETTINGS.appearance, fontSizeQ: 12 },
+    }),
+  },
+  {
+    name: "the typeface",
+    settings: NovelCompositionSettings.forPaper("a4", {
+      ...SETTINGS,
+      appearance: { ...SETTINGS.appearance, fontPreset: "genei-koburi" },
+    }),
+  },
+  {
+    name: "the sentence-ending mark list",
+    settings: { ...A4_SETTINGS, additionalSentenceEndingMarks: "+" },
+  },
+];
+
+// 書体と文字サイズによって欧文の幅が変わる測定器
+const fontDependentMeasurer: RunMeasurer = (request) => ({
+  kind: "advance",
+  advanceEm:
+    logicalRunMeasurer(request).advanceEm *
+    (request.presentation === "sideways"
+      ? request.fontSizeQ / 10 + (request.fontPreset === "mincho" ? 0 : 0.5)
+      : 1),
+});
+
 describe("incremental composition", () => {
   test.for(EDITS)("composes $name like a fresh composer", ({ source }, { compose }) => {
     compose(PARAGRAPHS.join("\n"));
@@ -97,14 +135,15 @@ describe("incremental composition", () => {
     expect(after.layout.pages[0]).toBe(before.layout.pages[0]);
   });
 
-  test("composes again when a setting that decides lines changes", ({ compose }) => {
-    const source = PARAGRAPHS.join("\n").repeat(5);
-    const a6 = NovelCompositionSettings.forPaper("a6", SETTINGS);
-    compose(source);
+  test.for(LINE_SETTING_CHANGES)("composes again when $name changes", ({ settings }) => {
+    const source = PARAGRAPHS.join("\n");
+    const compose = composerOf(fontDependentMeasurer);
+    const before = compose(source, A4_SETTINGS);
 
-    const incremental = compose(source, a6);
+    const incremental = compose(source, settings);
 
-    expect(incremental).toEqual(composerOf()(source, a6));
+    expect(incremental.layout).not.toEqual(before.layout);
+    expect(incremental).toEqual(composerOf(fontDependentMeasurer)(source, settings));
   });
 
   test("composes alternating manuscripts like fresh composers", ({ compose }) => {
@@ -114,21 +153,6 @@ describe("incremental composition", () => {
     const alternated = [first, second, first].map((source) => compose(source));
 
     expect(alternated).toEqual([first, second, first].map((source) => composerOf()(source)));
-  });
-
-  test("identifies a paragraph by its line settings as well as its content", () => {
-    const parsed = parseManuscript(PARAGRAPHS[0] ?? "", { parser: kakuyomuParser });
-    expect.assert(parsed.ok);
-    const line = LineSettings.of(SETTINGS);
-    const keyWith = (settings: LineSettings) =>
-      ParagraphSource.collect(parsed.value, settings).map(({ key }) => key);
-
-    const body = keyWith(line);
-
-    expect(keyWith({ ...line })).toEqual(body);
-    expect(keyWith({ ...line, fontSizeQ: line.fontSizeQ + 1 })).not.toEqual(body);
-    expect(keyWith({ ...line, lineLengthEm: line.lineLengthEm - 1 })).not.toEqual(body);
-    expect(keyWith({ ...line, additionalSentenceEndingMarks: "♪" })).not.toEqual(body);
   });
 
   test("keeps an annotation that spans paragraphs", () => {

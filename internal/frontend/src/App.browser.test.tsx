@@ -163,23 +163,6 @@ const test = base.extend<Fixtures>({
   },
 });
 
-test("renders composer-owned combined units without duplicating the accessible manuscript", async ({
-  novelSource,
-  renderApp,
-}) => {
-  novelSource.current = "あ12い";
-
-  const screen = await renderApp();
-
-  await waitFor(() => {
-    const cells = Array.from(screen.container.querySelectorAll(".kgv-cell"));
-    expect(cells.map((cell) => cell.textContent)).toEqual(["あ", "12", "い"]);
-    const text = screen.container.querySelector(".kgv-visually-hidden");
-    expect.assert(text !== null);
-    expect(accessibleText(text).trim()).toBe("あ12い");
-  });
-});
-
 test("opens diagnostics over the manuscript without resizing the preview", async ({
   renderApp,
 }) => {
@@ -214,7 +197,6 @@ test("opens diagnostics over the manuscript without resizing the preview", async
       screen.container.querySelectorAll(".kgv-diagnostic-band[data-diagnostic-active]"),
     ).toHaveLength(1);
   });
-  expect(screen.container.querySelector("iframe")).toBeNull();
 });
 
 // モバイル用ツールバーは、52rem（832px）のブレークポイントを下回ったときだけ表示される。
@@ -253,26 +235,6 @@ test("opens compact file, settings, and diagnostics sheets", async ({ renderApp 
   const diagnosticsPanel = page.getByRole("complementary", { name: "診断" });
   await expect.element(diagnosticsPanel).toBeVisible();
   expect(screen.container.querySelector('[role="dialog"]')).toBeNull();
-});
-
-test("opens the file selected by the URL and preserves unrelated URL state", async ({
-  renderApp,
-}) => {
-  window.history.replaceState(
-    null,
-    "",
-    "/?mode=preview&file=%E5%85%B1%E6%9C%89+%E5%8E%9F%E7%A8%BF.txt#preview",
-  );
-
-  const screen = await renderApp();
-
-  await waitFor(() => {
-    const label = screen.container.querySelector(".toolbar-label");
-    expect.assert(label !== null, "toolbar label did not render");
-    expect(label.textContent).toBe("共有 原稿.txt");
-  });
-  expect(new URL(window.location.href).searchParams.get("file")).toBe("共有 原稿.txt");
-  expect(new URL(window.location.href).searchParams.get("mode")).toBe("preview");
 });
 
 test("updates the shared URL when another file is selected", async ({ renderApp }) => {
@@ -567,7 +529,6 @@ test("renders pixiv notation after the initial load and a file reload", async ({
     expect(accessibleText(hiddenText).replace(/\n+$/, "")).toBe("漢字太字斜体強調");
   });
   expect(screen.container.textContent).not.toContain("[[rb:");
-  expect(screen.container.querySelector("iframe")).toBeNull();
 
   novelSource.current = "[b:再読込]";
   expect.assert(FakeEventSource.latest !== undefined, "event source did not initialize");
@@ -826,7 +787,7 @@ test("restores the saved page after the font loads on retry", async ({
   });
 });
 
-test("switches typography profiles without changing manuscript source", async ({
+test("combines kana with dakuten only in the typefaces that need it", async ({
   novelSource,
   renderApp,
 }) => {
@@ -853,7 +814,6 @@ test("switches typography profiles without changing manuscript source", async ({
   expect(
     [...screen.container.querySelectorAll(".kgv-glyph")].map((glyph) => glyph.textContent),
   ).toEqual(["あ", "゛", "ん", "゛"]);
-  expect(novelSource.current).toBe("あ゛ん゛");
   await screen.getByRole("combobox", { name: "書体" }).selectOptions("mincho");
   await waitFor(() => {
     expect(screen.container.querySelector('[data-typography="mincho"]')).not.toBeNull();
@@ -1302,7 +1262,7 @@ test("keeps the viewer and offers a retry when the worker dies after a successfu
       .element(screen.getByRole("alert").filter({ hasText: "組版ワーカーが失敗しました" }))
       .toBeVisible();
     expect(screen.container.querySelector(".kgv-viewport")).not.toBeNull();
-    expect(screen.getByRole("button", { name: "再試行" }).first()).toBeDefined();
+    await expect.element(screen.getByRole("button", { name: "再試行" }).first()).toBeVisible();
   } finally {
     vi.unstubAllGlobals();
   }

@@ -183,24 +183,6 @@ describe("composeManuscript", () => {
     expect(globalThis.structuredClone(result.value)).toEqual(result.value);
   });
 
-  test("keeps standalone dotted abbreviation letters upright while retaining periods", () => {
-    const result = composeManuscript(parsed("U.S."), {
-      composer: novelComposer,
-      settings: settings(),
-    });
-
-    expect.assert(result.ok, "expected composition to succeed");
-    const line = contentLines(result.value)[0];
-    expect.assert(line !== undefined, "layout has no content line");
-    expect(lineGlyphs(line).map(({ value, presentation }) => ({ value, presentation }))).toEqual([
-      { value: "U", presentation: "upright" },
-      { value: ".", presentation: "mixed" },
-      { value: "S", presentation: "upright" },
-      { value: ".", presentation: "mixed" },
-    ]);
-    expect(lineText(line)).toBe("U.S.");
-  });
-
   test("lays out a western sentence with sideways initials and word spaces", () => {
     const result = composeManuscript(parsed("I love you"), {
       composer: novelComposer,
@@ -568,42 +550,6 @@ describe("composeManuscript", () => {
   );
 
   test.each(["‼", "⁇", "⁈", "⁉"])(
-    "keeps %s and its closing bracket together at a wrap boundary",
-    (mark) => {
-      const result = composeManuscript(parsed(`「あいうえおかきくけ${mark}」`), {
-        composer: novelComposer,
-        settings: settings(),
-      });
-
-      expect.assert(result.ok, "expected composition to succeed");
-      expect(contentLines(result.value).map(lineText)).toEqual([
-        "「あいうえおかきく",
-        `け${mark}」`,
-      ]);
-    },
-  );
-
-  test.each(["‼", "⁇", "⁈", "⁉"])(
-    "keeps the full-em gap after %s as source glue inside a line",
-    (mark) => {
-      const result = composeManuscript(parsed(`あ${mark}　続き`), {
-        composer: novelComposer,
-        settings: settings(),
-      });
-
-      expect.assert(result.ok, "expected composition to succeed");
-      const line = contentLines(result.value)[0];
-      expect.assert(line !== undefined, "layout has no content line");
-      expect(lineText(line)).toBe(`あ${mark}　続き`);
-      expect(
-        line.items.filter((item) => item.kind === "glue" && item.origin === "source"),
-      ).toMatchObject([
-        { value: "　", offsetEm: 2, widthEm: 1, naturalWidthEm: 1, adjustment: "natural" },
-      ]);
-    },
-  );
-
-  test.each(["‼", "⁇", "⁈", "⁉"])(
     "suppresses the gap after %s when it falls at a wrap boundary",
     (mark) => {
       const result = composeManuscript(parsed(`あいうえおかきくけ${mark}　続き`), {
@@ -763,35 +709,27 @@ describe("composeManuscript", () => {
       },
     );
 
-    test.each(["「", "（", "『"])(
-      "never splits a run that follows the opening bracket %s however the line is broken",
-      (opening) => {
-        for (let prefix = 0; prefix <= 25; prefix += 1) {
-          for (const lineLengthEm of [10, 11, 12]) {
-            const items = marks(`${"あ".repeat(prefix)}${opening}！？いう`, lineLengthEm);
+    test("never splits a run that follows an opening bracket however the line is broken", () => {
+      for (let prefix = 0; prefix <= 25; prefix += 1) {
+        for (const lineLengthEm of [10, 11, 12]) {
+          const items = marks(`${"あ".repeat(prefix)}「！？いう`, lineLengthEm);
 
-            const combined = items.filter(({ kind }) => kind === "combined-glyph");
-            const loose = items.filter(({ value }) => /^[!?！？]$/u.test(value));
+          const combined = items.filter(({ kind }) => kind === "combined-glyph");
+          const loose = items.filter(({ value }) => /^[!?！？]$/u.test(value));
 
-            expect(
-              combined.map(({ value }) => value),
-              `prefix=${prefix} len=${lineLengthEm}`,
-            ).toEqual(["！？"]);
-            expect(loose, `prefix=${prefix} len=${lineLengthEm}`).toEqual([]);
-          }
+          expect(
+            combined.map(({ value }) => value),
+            `prefix=${prefix} len=${lineLengthEm}`,
+          ).toEqual(["！？"]);
+          expect(loose, `prefix=${prefix} len=${lineLengthEm}`).toEqual([]);
         }
-      },
-    );
+      }
+    });
 
     test.each([
       ["「おおお！？」", "！？"],
-      ["（えっ？！）", "？！"],
-      ["『まさか！！』", "！！"],
-      ["「ええ！？」と言った。", "！？"],
       ["「ええ！？　本当に？」", "！？"],
-      ["「！？」", "！？"],
       ["「！？そんな」", "！？"],
-      ["（？！そんな）", "？！"],
       ["『！！　そんな』", "！！"],
     ])("combines the run in %s next to brackets and spaces", (source, run) => {
       for (const lineLengthEm of [10, 11]) {

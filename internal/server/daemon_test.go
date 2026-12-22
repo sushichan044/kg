@@ -16,34 +16,7 @@ import (
 	"github.com/sushichan044/kg/internal/version"
 )
 
-func TestHandler_AddRootsExtendsCatalog(t *testing.T) {
-	t.Parallel()
-
-	empty := t.TempDir()
-	added := t.TempDir()
-	writeFile(t, filepath.Join(added, "b.txt"), "x")
-
-	srv := server.New(discardLogger())
-	w, err := server.NewWatcher(srv, []string{empty}, added, discardLogger())
-	require.NoError(t, err)
-	srv.AttachRoots(w)
-
-	ctx, cancel := context.WithCancel(context.Background())
-	t.Cleanup(cancel)
-	go w.Run(ctx)
-
-	body := `{"paths":["` + added + `"]}`
-	req := newLocalRequest(http.MethodPost, "/_/api/roots", strings.NewReader(body))
-	req.Header.Set("Content-Type", "application/json")
-	rec := httptest.NewRecorder()
-	srv.Handler(dummySPA(), testPort).ServeHTTP(rec, req)
-
-	require.Equal(t, http.StatusAccepted, rec.Code)
-	// AddRoots rescans synchronously, so the catalog is updated by now.
-	assert.Equal(t, []string{"b.txt"}, relPaths(srv.Files()))
-}
-
-func TestHandler_AddRootsIgnoresNonexistentPath(t *testing.T) {
+func TestHandler_AddRootsAddsExistingPathsAndIgnoresMissingOnes(t *testing.T) {
 	t.Parallel()
 
 	empty := t.TempDir()
