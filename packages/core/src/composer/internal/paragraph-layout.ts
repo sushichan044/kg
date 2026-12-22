@@ -105,7 +105,7 @@ function findBestPath<Line extends CandidateLine>(
   search: ParagraphSearch<Line>,
   stage: SearchStage,
 ): State<Line> | undefined {
-  const { atoms, lineLengthEm, resolveCandidate, boundaryAllowed, reach, evaluation } = search;
+  const { atoms, lineLengthEm, boundaryAllowed, reach, evaluation } = search;
   const states = Array.from<Map<string, State<Line>> | undefined>({ length: atoms.length + 1 });
   const offer = (end: number, state: State<Line>): void => {
     const statesAtEnd = states[end] ?? new Map<string, State<Line>>();
@@ -124,6 +124,7 @@ function findBestPath<Line extends CandidateLine>(
       continue;
     }
 
+    const resolveCandidate = memoizedFrom(start, search.resolveCandidate);
     for (const state of activeStates.values()) {
       let minimumSizeEm = 0;
       for (let end = contentStart + 1; end <= atoms.length; end += 1) {
@@ -139,7 +140,7 @@ function findBestPath<Line extends CandidateLine>(
         }
 
         const oversized = end > contentStart + 1;
-        const line = resolveCandidate(start, end, state.cursor);
+        const line = resolveCandidate(end, state.cursor);
         if (line === undefined) {
           if (minimumSizeEm > lineLengthEm * 2 && oversized) break;
           continue;
@@ -175,14 +176,16 @@ function findBestPath<Line extends CandidateLine>(
 }
 
 /**
- * 同じ候補行は、続きの読みの位置が同じなら何度でも同じ結果になる。
+ * 同じ行頭から始まる候補行は、続きの読みの位置が同じなら何度でも同じ結果になる。
+ * 行頭を過ぎた候補は読み返さないので、行頭ごとに作って捨てる。段落全体で持つと、長い段落では採用しなかった候補だけで数 GB になる。
  */
-function memoized<Line>(
+function memoizedFrom<Line>(
+  start: number,
   resolve: (start: number, end: number, cursor: number) => Line | undefined,
-): (start: number, end: number, cursor: number) => Line | undefined {
+): (end: number, cursor: number) => Line | undefined {
   const resolved = new Map<string, Line | undefined>();
-  return (start, end, cursor) => {
-    const key = `${start}:${end}:${cursor}`;
+  return (end, cursor) => {
+    const key = `${end}:${cursor}`;
     if (resolved.has(key)) return resolved.get(key);
     const line = resolve(start, end, cursor);
     resolved.set(key, line);
@@ -202,7 +205,7 @@ export function layoutParagraph<Line extends CandidateLine>(
   const search = {
     atoms,
     lineLengthEm,
-    resolveCandidate: memoized(resolveCandidate),
+    resolveCandidate,
     boundaryAllowed,
     reach,
     evaluation,
