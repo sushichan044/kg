@@ -862,6 +862,41 @@ test("fits the full spread when switching from single pages", async ({ renderVie
   expect(spreadZoom).toBeLessThan(singleZoom);
 });
 
+for (const [from, to] of [
+  [100, 50],
+  [50, 100],
+] as const) {
+  test(`keeps the reading position when the zoom changes from ${from}% to ${to}%`, async ({
+    renderViewer,
+  }) => {
+    const zoom = (value: number) => ({ value, min: 1, max: 200, step: 1, onChange: () => {} });
+    const { screen, composed, typography } = await renderViewer(
+      { text: "あ\n".repeat(200), flow },
+      { zoom: zoom(from) },
+    );
+    screen.container.style.height = "600px";
+    const viewport = screen.container.querySelector<HTMLElement>(".kgv-viewport");
+    const target = screen.container.querySelectorAll<HTMLElement>(".kgv-page")[12];
+    expect.assert(viewport !== null && target !== undefined);
+    // 画面の上端が、ページのどこにあるか（ページの高さに対する割合）
+    const position = () => {
+      const page = target.getBoundingClientRect();
+      return (viewport.getBoundingClientRect().top - page.top) / page.height;
+    };
+    viewport.scrollTop += (0.25 - position()) * target.offsetHeight;
+    await new Promise((resolve) => {
+      requestAnimationFrame(() => requestAnimationFrame(resolve));
+    });
+    expect(position()).toBeCloseTo(0.25, 1);
+
+    await screen.rerender(
+      <NovelViewer composed={composed} typography={typography} zoom={zoom(to)} />,
+    );
+
+    expect(position()).toBeCloseTo(0.25, 1);
+  });
+}
+
 test("selects manuscript characters natively without a break between each glyph", async ({
   renderViewer,
 }) => {
