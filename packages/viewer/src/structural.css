@@ -48,7 +48,7 @@
 .kgv-folio::before,
 .kgv-ruby-character[data-text]::before,
 .kgv-upright-part::before,
-.kgv-glyph-tate-chu-yoko[data-text]::before,
+.kgv-glyph[data-text]::before,
 .kgv-emphasis-mark::before {
   content: attr(data-text);
 }
@@ -317,7 +317,7 @@
 }
 
 /* マウスは下に重ねた原稿の字に届かせる。生成コンテンツが受けると、選択の端がこまの先頭になる */
-.kgv-glyph-tate-chu-yoko[data-text]::before {
+.kgv-glyph[data-text]::before {
   pointer-events: none;
 }
 
@@ -333,8 +333,16 @@
   transform: translateX(-50%) scaleX(var(--kgv-tate-chu-yoko-source-scale, 1));
 }
 
+/* 描く字と違う 1 字の原稿の字（`〝` として描く `“`）。選択とコピーのために、こまに透明で重ねる */
+.kgv-glyph-source {
+  position: absolute;
+  inset: 0;
+  color: transparent;
+}
+
 /* 選択した字を白く塗り直すブラウザーがあり、透明にした原稿の字が描いた字に重なって見える。
    ::selection に色を指定すると既定の背景も外れるので、選択の色を指定し直す */
+.kgv-glyph-source::selection,
 .kgv-tate-chu-yoko-source::selection {
   color: transparent;
   background-color: Highlight;

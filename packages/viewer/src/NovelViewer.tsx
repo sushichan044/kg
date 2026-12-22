@@ -231,6 +231,7 @@ type RenderedCell = Readonly<{
   advanceEm: number;
   disposition: SingleGlyphUnit["disposition"];
   presentation: PresentationKind;
+  drawnText: string;
   horizontal: Readonly<{ text: string; advanceEm: number }> | null;
   fallback: boolean;
   diagnostics: readonly ManuscriptDiagnostic[];
@@ -441,6 +442,7 @@ function lineDiagnostics(
         advanceEm: item.renderSpan.advanceEm,
         disposition: item.disposition,
         presentation: item.presentation,
+        drawnText: (item.kind === "glyph" ? item.drawnText : undefined) ?? item.value,
         horizontal:
           item.kind === "combined-glyph" && item.presentation === "tate-chu-yoko"
             ? { text: item.horizontalText, advanceEm: item.horizontalAdvanceEm }
@@ -763,21 +765,30 @@ function NovelPage({
                             cell.horizontal === null ? (
                               <span
                                 lang={
-                                  glyphOrientation(cell.value, cell.presentation) === "sideways"
+                                  glyphOrientation(cell.drawnText, cell.presentation) === "sideways"
                                     ? "en"
                                     : "ja"
                                 }
                                 className={joinClassNames(
                                   "kgv-glyph",
-                                  presentationClass(cell.value, cell.presentation),
+                                  presentationClass(cell.drawnText, cell.presentation),
                                   cell.fallback &&
-                                    glyphOrientation(cell.value, cell.presentation) === "upright" &&
+                                    glyphOrientation(cell.drawnText, cell.presentation) ===
+                                      "upright" &&
                                     "kgv-glyph-fallback",
                                 )}
+                                data-text={
+                                  cell.drawnText === cell.value ? undefined : cell.drawnText
+                                }
                               >
-                                {glyphOrientation(cell.value, cell.presentation) === "upright"
-                                  ? uprightText(cell.value)
-                                  : cell.value}
+                                {cell.drawnText !== cell.value ? (
+                                  <span className="kgv-glyph-source">{cell.value}</span>
+                                ) : glyphOrientation(cell.value, cell.presentation) ===
+                                  "upright" ? (
+                                  uprightText(cell.value)
+                                ) : (
+                                  cell.value
+                                )}
                               </span>
                             ) : (
                               <TateChuYoko

@@ -80,6 +80,16 @@ Half-width numbers and names keep their symbols in one sideways run: `3.14`,
 `12:30`, `3-5`, `$100`, `C++`. `⋯` (U+22EF) is not listed in the appendix but is
 typed in place of `…`, so it is a full-em cl-08 character.
 
+The curly quotes `“ ”` belong to horizontal writing, so vertical text draws them as
+`〝 〟`. The composed unit keeps the authored character in `value` and the drawn one in
+`drawnText`, and measurement uses the drawn one. The straight quotes `"` and `'`
+do not say which side they are on; kg counts them within a paragraph and treats
+every second one as a closing bracket.
+
+Adjacent full-width digits stand upright as cl-19, which would allow a break
+between them. kg keeps them on one line, because splitting `１２月` misreads the
+number, and applies the numeral punctuation rules above to them as well.
+
 Boundary preparation distinguishes identical cl-08 characters from unlike marks.
 The upper/lower kana-repeat pairs `〳〵` and `〴〵` also bind. Supported dash
 variants `―`, `—`, and `─` remain distinct source characters: identical

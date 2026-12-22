@@ -19,6 +19,15 @@ export function tateChuYokoHorizontalText(text: string): string {
   return text.replaceAll("！", "!").replaceAll("？", "?");
 }
 
+/**
+ * 縦組で描く文字列。横組専用のダブル引用符を、縦組で使うダブルミニュートに替える。
+ *
+ * SEE: https://www.w3.org/TR/jlreq/#cl-01
+ */
+export function verticalText(text: string): string {
+  return text.replaceAll("“", "〝").replaceAll("”", "〟");
+}
+
 export const SENTENCE_ENDING_MARKS = `${DIVIDING_PUNCTUATION}♡♪☆`;
 export const validAdditionalSentenceEndingMarks = (value: string): boolean =>
   /^[\p{S}]*$/u.test(value);
