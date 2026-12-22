@@ -315,6 +315,9 @@ export function ManuscriptView({
             results={manuscriptState.results}
             notation={notation}
             editable={save !== "read-only"}
+            onCaretChange={(caret) => {
+              viewRef.current?.scrollToSource(caret);
+            }}
           />
         </section>
         <section className="pane-preview" aria-label="プレビュー">

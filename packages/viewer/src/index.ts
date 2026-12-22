@@ -11,6 +11,7 @@ export type {
   NovelViewHandle,
   NovelViewEvent,
 } from "./NovelViewer";
+export type { SourcePosition } from "./source-point";
 export type { ReadyTypography, RenderTypography } from "./typography";
 export { useTypography } from "./use-typography";
 export type { TypographyState } from "./use-typography";

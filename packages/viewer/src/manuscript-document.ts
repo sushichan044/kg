@@ -2,6 +2,8 @@ import type { Editor, JSONContent } from "@tiptap/core";
 import { Fragment, Slice } from "@tiptap/pm/model";
 import type { Node, Schema } from "@tiptap/pm/model";
 
+import type { SourcePosition } from "./source-point";
+
 const LINE_BREAK = /\r\n?|\n/u;
 
 /**
@@ -105,6 +107,19 @@ function lastIndexWhere<T>(items: readonly T[], matches: (item: T) => boolean): 
     else high = middle - 1;
   }
   return low;
+}
+
+/**
+ * カーソルのある場所を、原稿の中での位置として読む
+ */
+export function readCaret(doc: Node, head: number): SourcePosition {
+  const { source, segments } = readManuscript(doc);
+  const segment = segments[lastIndexWhere(segments, ({ position }) => position <= head)];
+  if (segment === undefined) return { source, offset: 0 };
+  const distance = head - segment.position;
+  // 分割できないノードは、手前か後ろのどちらかにしかカーソルを置けない
+  const within = segment.atomSize !== null && distance > 0 ? segment.length : distance;
+  return { source, offset: segment.start + Math.min(within, segment.length) };
 }
 
 export type PositionResolver = Readonly<{

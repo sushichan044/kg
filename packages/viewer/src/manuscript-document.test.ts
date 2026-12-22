@@ -3,7 +3,12 @@ import { Node } from "@tiptap/pm/model";
 import StarterKit from "@tiptap/starter-kit";
 import { expect, test } from "vite-plus/test";
 
-import { readManuscript, resolvePositions, toManuscriptContent } from "./manuscript-document";
+import {
+  readCaret,
+  readManuscript,
+  resolvePositions,
+  toManuscriptContent,
+} from "./manuscript-document";
 
 // 利用者が原稿の記法を独自のノードで表す場合
 const RubyNode = TipTapNode.create({
@@ -86,4 +91,30 @@ test("does not resolve offsets of another source", () => {
   const positions = resolvePositions("編集前の原稿", doc);
 
   expect(positions).toBeNull();
+});
+
+test.each([
+  { name: "blank lines at both ends", source: "\n　前半\n\n　後半\n\n" },
+  { name: "notation", source: "[[rb:猫>ねこ]]と犬。\n《《強調》》" },
+])("reads the caret at every offset: $name", ({ source }) => {
+  const doc = Node.fromJSON(schema, toManuscriptContent(source));
+  const positions = resolvePositions(source, doc);
+  expect.assert(positions !== null);
+  const offsets = Array.from({ length: source.length + 1 }, (_, offset) => offset);
+
+  const carets = offsets.map((offset) => readCaret(doc, positions.rangeAt(offset, offset).from));
+
+  expect(carets).toEqual(offsets.map((offset) => ({ source, offset })));
+});
+
+test("reads the caret on either side of a custom notation node", () => {
+  const doc = schema.node("doc", null, [
+    schema.node("paragraph", null, [schema.text("前"), schema.node("ruby"), schema.text("後")]),
+  ]);
+
+  const before = readCaret(doc, 2);
+  const after = readCaret(doc, 3);
+
+  expect(before.offset).toBe("前".length);
+  expect(after.offset).toBe("前[[rb:猫>ねこ]]".length);
 });
