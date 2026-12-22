@@ -4,11 +4,16 @@ import (
 	"bufio"
 	"os"
 	"path/filepath"
+	"slices"
+	"strings"
 
-	gitignore "github.com/sabhiram/go-gitignore"
+	"github.com/go-git/go-git/v5/plumbing/format/gitignore"
 )
 
-const gitDirName = ".git"
+const (
+	gitDirName        = ".git"
+	gitignoreFileName = ".gitignore"
+)
 
 // ignoreMatcher reports whether paths are excluded by the enclosing git
 // repository's ignore rules, so kg does not surface files the writer keeps out
@@ -16,22 +21,43 @@ const gitDirName = ".git"
 // the root is not inside a git repository, in which case only the .git directory
 // itself is skipped.
 type ignoreMatcher struct {
-	base string
-	gi   *gitignore.GitIgnore
+	repoRoot string
+	// patterns is in ascending order of priority, as git defines it:
+	// .git/info/exclude first, then each .gitignore from the repository root down.
+	patterns []gitignore.Pattern
 }
 
-// newIgnoreMatcher builds a matcher from the .gitignore and .git/info/exclude of
-// the git repository enclosing root. It returns nil when root is not in a repo.
+// newIgnoreMatcher builds a matcher from .git/info/exclude and the .gitignore
+// files above root. Those in root and below are added by enterDir as the walk
+// reaches them. It returns nil when root is not in a repo.
 func newIgnoreMatcher(root string) *ignoreMatcher {
 	repoRoot, ok := findGitRoot(root)
 	if !ok {
 		return nil
 	}
 
-	lines := readIgnoreLines(filepath.Join(repoRoot, ".gitignore"))
-	lines = append(lines, readIgnoreLines(filepath.Join(repoRoot, gitDirName, "info", "exclude"))...)
+	m := &ignoreMatcher{repoRoot: repoRoot}
+	m.addFile(filepath.Join(repoRoot, gitDirName, "info", "exclude"), nil)
 
-	return &ignoreMatcher{base: repoRoot, gi: gitignore.CompileIgnoreLines(lines...)}
+	var parents []string
+	for dir := root; dir != repoRoot; {
+		dir = filepath.Dir(dir)
+		parents = append(parents, dir)
+	}
+	for _, dir := range slices.Backward(parents) {
+		m.enterDir(dir)
+	}
+
+	return m
+}
+
+// enterDir adds the rules of dir's own .gitignore, which apply only inside dir.
+// Call it for a directory before asking about its entries.
+func (m *ignoreMatcher) enterDir(dir string) {
+	if m == nil {
+		return
+	}
+	m.addFile(filepath.Join(dir, gitignoreFileName), m.segments(dir))
 }
 
 // ignored reports whether path is excluded. The .git directory is always
@@ -44,12 +70,27 @@ func (m *ignoreMatcher) ignored(path string, isDir bool) bool {
 		return false
 	}
 
-	rel, err := filepath.Rel(m.base, path)
+	return gitignore.NewMatcher(m.patterns).Match(m.segments(path), isDir)
+}
+
+// segments splits path into its components below the repository root. The
+// repository root itself has none.
+func (m *ignoreMatcher) segments(path string) []string {
+	rel, err := filepath.Rel(m.repoRoot, path)
 	if err != nil || rel == "." {
-		return false
+		return nil
 	}
 
-	return m.gi.MatchesPath(filepath.ToSlash(rel))
+	return strings.Split(filepath.ToSlash(rel), "/")
+}
+
+func (m *ignoreMatcher) addFile(path string, domain []string) {
+	for _, line := range readIgnoreLines(path) {
+		if strings.HasPrefix(line, "#") || strings.TrimSpace(line) == "" {
+			continue
+		}
+		m.patterns = append(m.patterns, gitignore.ParsePattern(line, domain))
+	}
 }
 
 // findGitRoot walks up from start looking for a .git entry and returns the
