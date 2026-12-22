@@ -75,6 +75,9 @@ other extensions, and its look stay yours. Use only the ones you need.
 | `PlainText`             | Treats the content as plain text, one paragraph a line. [Why it is needed](#plain-text) |
 | `ManuscriptUpdate`      | Reports the text for `useManuscript` on each edit, but not during IME composition       |
 | `ManuscriptDiagnostics` | Highlights the diagnostics of each `useManuscript` result in the text                   |
+| `LineNumbers`           | Shows line numbers, and stresses the one at the caret                                   |
+| `ParagraphIndent`       | Indents a new paragraph with a full-width space, except before an opening bracket       |
+| `ManuscriptNotation`    | Helps type ruby and emphasis dots. [Keys](#ruby-and-emphasis)                           |
 
 ```tsx
 import { NovelCompositionSettings } from "@sushichan044/kg-core";
@@ -157,11 +160,65 @@ is made for rich text, so by default it changes what you write:
 | Copy     | Adds a blank line between paragraphs, and includes the HTML  | Copies the lines as they are, as text |
 | Paste    | Reads any number of line breaks in a row as one, and formats | Keeps every line, without formatting  |
 
+- Shift+Enter and Ctrl+Enter also start a new paragraph, because a line is a paragraph.
 - To keep an input or paste rule of your own, name its extension in TipTap's
   `enableInputRules` or `enablePasteRules`, such as `enableInputRules: ["ruby"]`.
 - `PlainText` does not remove commands and shortcuts, such as bold in `StarterKit`.
   To leave them out, use only the `Document`, `Paragraph`, `Text`, and `UndoRedo`
   extensions of TipTap instead of `StarterKit`.
+
+### Ruby and emphasis
+
+`ManuscriptNotation` writes the notation into the text, so the preview shows it.
+TipTap's own ruby extension keeps the reading outside the text, where the preview
+cannot read it.
+
+| Key                                         | What it does                                                                               |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| `Ctrl+Alt+R` (`Cmd+Option+R`)               | Puts ruby on the selection, or on the kanji at the caret. Inside ruby, selects the reading |
+| `Ctrl+Alt+B` (`Cmd+Option+B`)               | Puts emphasis dots on the selection, or removes them                                       |
+| `Tab`, `Shift+Tab`                          | Moves between the base text and the reading. `Tab` in the reading moves past the notation  |
+| `Enter` at the end of a reading or emphasis | Moves past the notation instead of breaking it                                             |
+| `←`, `→`                                    | Steps over a marker such as `[[rb:` at once                                                |
+| `Backspace` in an empty reading             | Removes the notation and keeps the base text                                               |
+
+For example, with the caret after `山脈`, press `Ctrl+Alt+R`, type `さんみゃく`, and
+press `Enter`. The text becomes `｜山脈《さんみゃく》`, and you can go on writing.
+
+```ts
+ManuscriptNotation.configure({
+  notation: "pixiv", // default: "kakuyomu"
+  shortcuts: { ruby: "Mod-Shift-y", emphasis: null }, // null for no key
+});
+
+editor.commands.setManuscriptNotation("kakuyomu"); // to switch later
+```
+
+### Show spaces
+
+Use TipTap's own `@tiptap/extension-invisible-characters`. It does not mark full-width
+spaces by default, so add them:
+
+```ts
+import {
+  InvisibleCharacter,
+  InvisibleCharacters,
+  SpaceCharacter,
+} from "@tiptap/extension-invisible-characters";
+
+InvisibleCharacters.configure({
+  builders: [
+    new SpaceCharacter(),
+    new InvisibleCharacter({ type: "full-width-space", predicate: (text) => text === "　" }),
+  ],
+});
+```
+
+```css
+.tiptap-invisible-character--full-width-space::before {
+  content: "□";
+}
+```
 
 ## Change the look
 
@@ -180,20 +237,21 @@ are calculated from `settings`, so the text would no longer fit.
 
 Set these on `:root` or on any element around the components:
 
-| Variable            | Default                      | Applies to                                    |
-| ------------------- | ---------------------------- | --------------------------------------------- |
-| `--kgv-surface`     | `#fff`                       | Background around the pages                   |
-| `--kgv-padding`     | `2rem`                       | Space between the viewer's edge and the pages |
-| `--kgv-page-gap`    | `2rem`                       | Space between pages                           |
-| `--kgv-paper`       | `#fff`                       | Page background                               |
-| `--kgv-text`        | `#000`                       | Page text                                     |
-| `--kgv-page-shadow` | `0 1px 4px rgb(0 0 0 / 15%)` | Page `box-shadow`                             |
-| `--kgv-grid`        | `rgb(0 174 204 / 30%)`       | Grid line color                               |
-| `--kgv-grid-width`  | `1px`                        | Grid line width                               |
-| `--kgv-diagnostic`  | `#c94d54`                    | Highlight on text with a diagnostic           |
-| `--kgv-panel`       | `#fff`                       | Background of diagnostic popovers and buttons |
-| `--kgv-panel-text`  | `#000`                       | Text of diagnostic popovers and buttons       |
-| `--kgv-focus`       | `#738299`                    | Focus ring and selected diagnostic            |
+| Variable             | Default                                             | Applies to                                    |
+| -------------------- | --------------------------------------------------- | --------------------------------------------- |
+| `--kgv-surface`      | `#fff`                                              | Background around the pages                   |
+| `--kgv-padding`      | `2rem`                                              | Space between the viewer's edge and the pages |
+| `--kgv-page-gap`     | `2rem`                                              | Space between pages                           |
+| `--kgv-paper`        | `#fff`                                              | Page background                               |
+| `--kgv-text`         | `#000`                                              | Page text                                     |
+| `--kgv-page-shadow`  | `0 1px 4px rgb(0 0 0 / 15%)`                        | Page `box-shadow`                             |
+| `--kgv-grid`         | `rgb(0 174 204 / 30%)`                              | Grid line color                               |
+| `--kgv-grid-width`   | `1px`                                               | Grid line width                               |
+| `--kgv-diagnostic`   | `#c94d54`                                           | Highlight on text with a diagnostic           |
+| `--kgv-panel`        | `#fff`                                              | Background of diagnostic popovers and buttons |
+| `--kgv-panel-text`   | `#000`                                              | Text of diagnostic popovers and buttons       |
+| `--kgv-focus`        | `#738299`                                           | Focus ring and selected diagnostic            |
+| `--kgv-editor-muted` | `color-mix(in srgb, currentColor 45%, transparent)` | Line numbers in your TipTap editor            |
 
 For example, a dark preview:
 
@@ -216,24 +274,26 @@ For example, a dark preview:
 For anything else, load your CSS after `styles.css` and select these classes. One
 class is enough to override a default color, border, or shadow.
 
-| Class                                                     | Element                                   | Attributes to select on                                                                        |
-| --------------------------------------------------------- | ----------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| `.kgv-viewer`                                             | Viewer root                               |                                                                                                |
-| `.kgv-viewport`                                           | Scroll container                          |                                                                                                |
-| `.kgv-page`                                               | Page                                      | `data-page-index` (from 0), `data-page-side="left"` or `"right"`                               |
-| `.kgv-folio`                                              | Page number                               |                                                                                                |
-| `.kgv-running-head`                                       | Running head (柱) of a book               |                                                                                                |
-| `.kgv-stage`                                              | Column block (段) in a page               |                                                                                                |
-| `.kgv-line`                                               | Line                                      |                                                                                                |
-| `.kgv-cell`                                               | Character                                 | `data-diagnostic`, `data-diagnostic-active`, `data-diagnostic-severity="warning"` or `"error"` |
-| `.kgv-diagnostic-popover`                                 | Popover on highlighted text               |                                                                                                |
-| `.kgv-diagnostics`                                        | `DiagnosticList`                          |                                                                                                |
-| `.kgv-diagnostic-item`                                    | Item in the list                          | `data-diagnostic-severity`                                                                     |
-| `.kgv-diagnostic-location`, `.kgv-diagnostic-description` | Position and message                      |                                                                                                |
-| `.kgv-diagnostic-jump`                                    | Button in a list item                     | `aria-current="true"` when selected                                                            |
-| `.kgv-diagnostics-empty`                                  | `emptyMessage` of the list                |                                                                                                |
-| `.kgv-editor-diagnostic`                                  | Highlighted text in your TipTap editor    | `data-diagnostic-severity`                                                                     |
-| `.kgv-editor-point`                                       | The same highlight where there is no text | `data-diagnostic-severity`                                                                     |
+| Class                                                     | Element                                                                             | Attributes to select on                                                                        |
+| --------------------------------------------------------- | ----------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| `.kgv-viewer`                                             | Viewer root                                                                         |                                                                                                |
+| `.kgv-viewport`                                           | Scroll container                                                                    |                                                                                                |
+| `.kgv-page`                                               | Page                                                                                | `data-page-index` (from 0), `data-page-side="left"` or `"right"`                               |
+| `.kgv-folio`                                              | Page number                                                                         |                                                                                                |
+| `.kgv-running-head`                                       | Running head (柱) of a book                                                         |                                                                                                |
+| `.kgv-stage`                                              | Column block (段) in a page                                                         |                                                                                                |
+| `.kgv-line`                                               | Line                                                                                |                                                                                                |
+| `.kgv-cell`                                               | Character                                                                           | `data-diagnostic`, `data-diagnostic-active`, `data-diagnostic-severity="warning"` or `"error"` |
+| `.kgv-diagnostic-popover`                                 | Popover on highlighted text                                                         |                                                                                                |
+| `.kgv-diagnostics`                                        | `DiagnosticList`                                                                    |                                                                                                |
+| `.kgv-diagnostic-item`                                    | Item in the list                                                                    | `data-diagnostic-severity`                                                                     |
+| `.kgv-diagnostic-location`, `.kgv-diagnostic-description` | Position and message                                                                |                                                                                                |
+| `.kgv-diagnostic-jump`                                    | Button in a list item                                                               | `aria-current="true"` when selected                                                            |
+| `.kgv-diagnostics-empty`                                  | `emptyMessage` of the list                                                          |                                                                                                |
+| `.kgv-editor-diagnostic`                                  | Highlighted text in your TipTap editor                                              | `data-diagnostic-severity`                                                                     |
+| `.kgv-editor-point`                                       | The same highlight where there is no text                                           | `data-diagnostic-severity`                                                                     |
+| `.kgv-editor-lines`                                       | Your TipTap editor with `LineNumbers`. Its `padding-inline-start` holds the numbers |                                                                                                |
+| `.kgv-editor-active-line`                                 | Line at the caret, with `LineNumbers`                                               |                                                                                                |
 
 For example, a different highlight for errors, in the viewer and in your TipTap
 editor:
@@ -368,6 +428,10 @@ from `@sushichan044/kg-viewer`.
 | `selectManuscriptDiagnostic(id)`                    | Command. Selects the text of a diagnostic and scrolls to it                                                      |
 | `onHover`                                           | Option of `ManuscriptDiagnostics`. Called with `{ anchor, diagnostics }`, or `null` when the pointer leaves      |
 | `onSourceChange`                                    | Option of `ManuscriptUpdate`. Called with the edited text                                                        |
+| `setManuscriptNotation(notation)`                   | Command. Switches the notation, `"kakuyomu"` or `"pixiv"`                                                        |
+| `setManuscriptRuby({ reading })`                    | Command. Same as the ruby key. With `reading`, also fills it in                                                  |
+| `toggleManuscriptEmphasis()`                        | Command. Same as the emphasis key                                                                                |
+| `openingBrackets`                                   | Option of `ParagraphIndent`. Characters that start a paragraph without an indent. Default: `「『（〈【〝“`       |
 | `toManuscriptContent(source)`                       | Text to TipTap content, one paragraph a line                                                                     |
 | `getManuscriptSource(editor)`                       | Editor content to text, with LF line breaks                                                                      |
 | `DiagnosticPopover`                                 | Shows `diagnostics` next to `anchor`. Calls `onClose` on Escape. Inherits CSS variables from where you render it |
@@ -376,6 +440,8 @@ from `@sushichan044/kg-viewer`.
   the current one are ignored, so outdated results are safe to pass.
 - Each text block is a line. Other nodes are read with their TipTap `renderText`,
   so a custom node can stand for notation such as ruby.
+- The ruby and emphasis commands do nothing if the notation cannot hold the selected
+  text, such as text over two lines.
 - TipTap reads options once, when the editor is created. Pass functions that stay
   valid, such as state setters.
 
