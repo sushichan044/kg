@@ -140,8 +140,7 @@ appendix F shoulder and proportional-spacing procedure now uses measured reading
 widths and directs line-edge shares inward. Reference coverage remains limited
 to the logical profile, without font shaping. Oversized groups carry a cluster
 cursor through paragraph transitions and assign their readings before scoring, without
-post-selection redistribution. The [body-text plan](../plans/adr-0006-phase-4/overview.md)
-records the implemented dependent changes and their acceptance cases. Ruby and
+post-selection redistribution. Ruby and
 emphasis clearance is checked before line scoring in the fixed right-side area;
 collisions are refused without changing body pitch. Half-em emphasis boxes retain
 their original centers and omit brackets, commas, and full stops. Sidelines, selectable sides, and mixed

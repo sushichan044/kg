@@ -56,8 +56,9 @@ implemented: oriented runs and ruby indexes feed independent boundary records,
 a candidate resolver, a numeric allocator, and paragraph DP. Adjustment order
 and visual cost are separate. Public render units retain exact or shared source
 placements. The synchronous run measurement contract distinguishes aggregate
-advance from cluster mappings; the default provider remains logical and a real
-font-shaping provider remains later work. Ruby reading units and emphasis marks
+advance from cluster mappings. The default provider estimates widths without a
+font; `createShapedRunMeasurer` measures through a `Shaper`, which the viewer
+implements with HarfBuzz. Ruby reading units and emphasis marks
 carry explicit inline and block placement. Candidate-local ruby placement and
 cluster-aligned group reading allocation feed paragraph scoring. Paragraphs are
 searched in stages, starting with lines that fit within the bounded adjustments,
@@ -111,31 +112,43 @@ typed internal code.
 
 ## Viewer
 
-`@sushichan044/kg-viewer` is rendering-only. `NovelViewer` receives a composed
-novel snapshot, diagnostics, active diagnostic ID, zoom, and a `showGrid`
-presentation option through controlled props. `DiagnosticList` receives the
-same diagnostic selection state. The optional ruling is a decoration layer;
-turning it off does not recompose or reposition the text.
+`@sushichan044/kg-viewer` has two halves that meet at a composed manuscript.
 
-The viewer does not parse source, compose pages, run rules, register plugins,
-manage settings, or persist preferences. DOM-only navigation remains available
-through the viewer ref handle. Visible-page and effective-zoom changes are
-reported as events. The viewer draws combined units directly, maps diagnostic
-bands through exact/shared source placements, and consumes core's decoration
-coordinates without deciding typography.
+`useManuscript` turns source text into one. It parses, composes with real font
+metrics, and proofreads, in a Web Worker when the application supplies one and
+on the main thread otherwise. It processes one input at a time, drops inputs
+that a newer one replaced, and keeps the last result while the next is pending
+or after it fails. The worker entry is `@sushichan044/kg-viewer/worker`; the
+message protocol lives in the private `packages/worker-rpc`, which is bundled
+into the viewer.
+
+`NovelViewer` draws one. It receives the composed snapshot, the fonts used to
+compose it, diagnostics, the active diagnostic ID, and presentation options such
+as zoom, spread, and `showGrid`. `DiagnosticList` receives the same diagnostic
+selection state. The optional ruling is a decoration layer; turning it off does
+not recompose or reposition the text. Given a snapshot without fonts,
+`NovelViewer` loads them and composes the text again with their metrics.
+
+The viewer does not load manuscripts, choose settings, accept proofreading rules,
+or persist preferences. DOM-only navigation remains available through the viewer
+ref handle. Visible-page changes are reported as events. The viewer draws
+combined units directly, maps diagnostic bands through exact/shared source
+placements, and consumes core's decoration coordinates without deciding
+typography.
 
 Viewer CSS is explicitly imported and scoped with the `kgv-` namespace. React
 and React DOM remain peer dependencies.
 
 ## Frontend application
 
-`internal/frontend` owns the application reducer and derives processing results
-with a synchronous parse, compose, and proofread pipeline. It also owns:
+`internal/frontend` owns the application reducer, creates the worker, and gets
+processing results from the viewer's `useManuscript`. It also owns:
 
 - file catalog and content requests;
 - server-sent file events;
 - selected document and diagnostic state;
-- composition settings, grid visibility, zoom, and presets;
+- composition settings, grid visibility, and zoom;
+- PNG export, encoded in a worker of its own;
 - desktop and mobile shells; and
 - local and session persistence.
 
