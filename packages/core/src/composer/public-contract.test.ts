@@ -66,6 +66,7 @@ describe("public render units", () => {
         kind: "combined-glyph",
         value: "12",
         presentation: "tate-chu-yoko",
+        horizontalText: "12",
         horizontalAdvanceEm: 1,
         layoutSpan: { offsetEm: 1, advanceEm: 1 },
         sources: [
@@ -85,7 +86,8 @@ describe("public render units", () => {
     expect(unit).toMatchObject({
       value: "！？！",
       presentation: "tate-chu-yoko",
-      horizontalAdvanceEm: 3,
+      horizontalText: "!?!",
+      horizontalAdvanceEm: 1.5,
     });
     expect(unit.layoutSpan.offsetEm).toBe(1);
     expect(unit.layoutSpan.advanceEm).toBeCloseTo(1);

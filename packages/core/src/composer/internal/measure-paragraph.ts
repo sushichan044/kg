@@ -1,4 +1,7 @@
-import { isSentenceEndingMark } from "../../internal/japanese-punctuation";
+import {
+  isSentenceEndingMark,
+  tateChuYokoHorizontalText,
+} from "../../internal/japanese-punctuation";
 import { graphemeSegmenter } from "../../internal/segmenter";
 import type { ManuscriptAnnotation } from "../../parser/annotation/manuscript-annotation";
 import type { ParsedGrapheme } from "../../parser/parsed-grapheme";
@@ -101,7 +104,7 @@ export function measureParagraph(
         measurements.get(text, "base", run.presentation, style)?.kind === "clustered";
       const horizontalAdvanceEm =
         run.presentation === "tate-chu-yoko"
-          ? measurements.get(text, "base", "sideways", style)?.advanceEm
+          ? measurements.get(tateChuYokoHorizontalText(text), "base", "sideways", style)?.advanceEm
           : null;
       if (horizontalAdvanceEm === undefined || horizontalAdvanceEm === 0) return undefined;
       const combineRun =

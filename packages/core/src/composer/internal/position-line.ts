@@ -1,3 +1,4 @@
+import { tateChuYokoHorizontalText } from "../../internal/japanese-punctuation";
 import { ManuscriptRange } from "../../range/manuscript-range";
 import type { CombinedGlyphUnit } from "../combined-glyph-unit";
 import type { InlineSpan } from "../inline-span";
@@ -119,6 +120,7 @@ function renderUnits(
           kind: "combined-glyph",
           presentation,
           disposition: "placed",
+          horizontalText: tateChuYokoHorizontalText(common.value),
           horizontalAdvanceEm,
         });
       }
