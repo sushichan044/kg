@@ -159,7 +159,8 @@ const SMALL_KANA = new Set(
   "ァィゥェォッャュョヮヵヶㇰㇱㇲㇳㇴㇵㇶㇷㇸㇹㇺㇻㇼㇽㇾㇿぁぃぅぇぉっゃゅょゎゕゖ",
 );
 const ITERATION_MARKS = new Set("ヽヾゝゞ々〻");
-const INSEPARABLE = new Set("—―…‥─〳〴〵");
+// `⋯`（U+22EF）は附属書にないが、`…` の代わりに入力されるので同じに扱う。
+const INSEPARABLE = new Set("—―…‥⋯─〳〴〵");
 const PREFIXED_ABBREVIATIONS = new Set("￥¥＄$£￡#＃€№");
 const POSTFIXED_ABBREVIATIONS = new Set("°′″％%‰¢￠ℓ㏋");
 /**
@@ -200,7 +201,7 @@ function classify({ value, presentation }: JapaneseCharacter): JapaneseCharacter
 
     case "sideways":
     case "mixed": {
-      if (presentation === "sideways" && /^[!-~]$/u.test(value) && !/^[A-Za-z0-9]$/u.test(value))
+      if (presentation === "sideways" && /^[!-~¥£€]$/u.test(value) && !/^[A-Za-z0-9]$/u.test(value))
         return "cl-27";
 
       if (OPENING.has(value)) return "cl-01";

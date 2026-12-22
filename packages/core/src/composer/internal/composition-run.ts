@@ -6,9 +6,15 @@ import type { PresentationKind } from "../presentation-kind";
 
 const ASCII_ALPHANUMERIC = /^[A-Za-z0-9]$/u;
 /**
- * 小数点、位取りのコンマ、時刻のコロンでつながった半角の数。
+ * 記号を含んだまま、ひとまとまりで横倒しにする半角の数と名前。
+ *
+ * - `3.14`、`1,000`、`12:30`、`3-5`、`12/22` のように、区切りでつながった数
+ * - `$100`、`¥1,000` のように、通貨記号の付いた数
+ * - `C++`、`F#` のように、記号で終わる名前
  */
-const ASCII_NUMBER = /^[0-9]+(?:[.,:][0-9]+)+/u;
+const ASCII_UNIT =
+  /^(?:[$¥£€][0-9]+(?:[.,][0-9]+)*|[0-9]+(?:[.,:/-][0-9]+)+|[A-Za-z][A-Za-z0-9]*(?:\+{1,2}|#)(?![A-Za-z0-9]))/u;
+const ASCII_UNIT_CHARACTER = /^[A-Za-z0-9$¥£€.,:/+#-]$/u;
 const ASCII_TWO_DIGITS = /^[0-9]{2}$/u;
 const UPRIGHT_LATIN_ABBREVIATION = /^(?:[A-Z]+|[A-Z][a-z]{1,2})$/u;
 const TATE_CHU_YOKO_MARK = new RegExp(`^[${characterClass(TATE_CHU_YOKO_MARKS)}]$`, "u");
@@ -38,16 +44,16 @@ function presentationOf(text: string): PresentationKind {
 }
 
 /**
- * `start` から始まる `3.14` や `1,000` の終わり。区切りを含む数でなければ `start` を返す。
+ * `start` から始まる `ASCII_UNIT` の終わり。当てはまらなければ `start` を返す。
  */
-function punctuatedNumberEnd(graphemes: readonly ParsedGrapheme[], start: number): number {
+function asciiUnitEnd(graphemes: readonly ParsedGrapheme[], start: number): number {
   let end = start;
-  while (/^[0-9.,:]$/u.test(graphemes[end]?.value ?? "")) end += 1;
+  while (ASCII_UNIT_CHARACTER.test(graphemes[end]?.value ?? "")) end += 1;
   const text = graphemes
     .slice(start, end)
     .map(({ value }) => value)
     .join("");
-  return start + (ASCII_NUMBER.exec(text)?.[0].length ?? 0);
+  return start + (ASCII_UNIT.exec(text)?.[0].length ?? 0);
 }
 
 /**
@@ -99,10 +105,10 @@ function recognizeText(graphemes: readonly ParsedGrapheme[]): CompositionRun[] {
       continue;
     }
     // 区切りの前後を別々に組むと、`3.14` の `14` だけが縦中横になり、数の途中で行が分かれる。
-    const numberEnd = punctuatedNumberEnd(graphemes, cursor);
-    if (numberEnd > cursor) {
-      push(graphemes.slice(cursor, numberEnd), "sideways");
-      cursor = numberEnd;
+    const unitEnd = asciiUnitEnd(graphemes, cursor);
+    if (unitEnd > cursor) {
+      push(graphemes.slice(cursor, unitEnd), "sideways");
+      cursor = unitEnd;
       continue;
     }
     const end = ASCII_ALPHANUMERIC.test(first.value)
