@@ -9,6 +9,16 @@ const DIVIDING_PUNCTUATION = "！？‼⁇⁈⁉";
  */
 export const TATE_CHU_YOKO_MARKS = "!?！？";
 
+/**
+ * 縦中横を横に組むときの文字列。全角の約物は対応する半角の字に替える。
+ *
+ * 全角の字形を並べたまま全角 1 字分に縮めると、字も線も 1/2 や 1/3 に細くなるためだ
+ * SEE: https://drafts.csswg.org/css-writing-modes-4/#text-combine-fullwidth
+ */
+export function tateChuYokoHorizontalText(text: string): string {
+  return text.replaceAll("！", "!").replaceAll("？", "?");
+}
+
 export const SENTENCE_ENDING_MARKS = `${DIVIDING_PUNCTUATION}♡♪☆`;
 export const validAdditionalSentenceEndingMarks = (value: string): boolean =>
   /^[\p{S}]*$/u.test(value);

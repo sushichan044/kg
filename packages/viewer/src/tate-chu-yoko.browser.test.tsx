@@ -84,6 +84,7 @@ function measureGlyph(glyph: HTMLElement) {
     value: glyph.textContent,
     cell: cell.getBoundingClientRect(),
     glyph: glyph.getBoundingClientRect(),
+    naturalWidth: glyph.offsetWidth,
     naturalWidthEm: glyph.offsetWidth / Number.parseFloat(getComputedStyle(glyph).fontSize),
     head: characterBox(first, 0),
     tail: characterBox(last, last.length - 1),
@@ -125,6 +126,22 @@ test.for(PRESETS)("draws upright tate-chu-yoko (%s)", async (preset, { typograph
           glyph.width > cell.width + 0.5 ||
           Math.abs(glyph.height - cell.height) > 0.5 ||
           Math.abs(glyph.left + glyph.width / 2 - cell.left - cell.width / 2) > 0.5,
+      )
+      .map(({ value }) => value),
+  ).toEqual([]);
+  // 全角の約物を全角の字形のまま縮めると、2 字で 1/2、3 字で 1/3 に潰れる
+  expect(
+    drawn
+      .filter(({ glyph, naturalWidth }) => glyph.width / naturalWidth < 0.8)
+      .map(({ value }) => value),
+  ).toEqual([]);
+  // 選択用の原稿の字がこまとずれると、こまの端までドラッグしても原稿の字が選択から漏れる
+  expect(
+    drawn
+      .filter(({ value }) => /[！？]/u.test(value))
+      .filter(
+        ({ cell, head, tail }) =>
+          Math.abs(head.left - cell.left) > 0.5 || Math.abs(tail.right - cell.right) > 0.5,
       )
       .map(({ value }) => value),
   ).toEqual([]);

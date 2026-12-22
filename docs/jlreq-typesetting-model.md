@@ -396,7 +396,11 @@ type CombinedGlyphUnit = RenderUnitCommon &
   }> &
   (
     | Readonly<{ presentation: "sideways" }>
-    | Readonly<{ presentation: "tate-chu-yoko"; horizontalAdvanceEm: number }>
+    | Readonly<{
+        presentation: "tate-chu-yoko";
+        horizontalText: string;
+        horizontalAdvanceEm: number;
+      }>
   );
 
 type PositionedInlineItem =
@@ -417,7 +421,10 @@ synthetic cluster coverage does not establish that agreement.
 Source placement offsets, layout spans, and render spans are line-relative.
 A tate-chu-yoko run such as `12` or `！？！` occupies one logical em whatever its member
 count, and its members share that advance equally; that mapping is not a claim about the digits' vertical
-ink positions. `horizontalAdvanceEm` is the run's advance when set horizontally, measured by the
+ink positions. `horizontalText` is the text drawn for the run: full-width `！` and `？` become `!` and
+`?`, as [CSS Writing Modes](https://drafts.csswg.org/css-writing-modes-4/#text-combine-fullwidth)
+requires, so that `！？` is not squeezed to half its width. `value` keeps the authored text for selection
+and copying. `horizontalAdvanceEm` is the advance of `horizontalText` when set horizontally, measured by the
 same provider (HarfBuzz for shaped fonts, the logical widths otherwise). The renderer draws the run
 horizontally and compresses it by `min(1, 1 / horizontalAdvanceEm)` to fit the one em instead of
 relying on `text-combine-upright`. A shaped `ffi` cluster can instead share one layout span across
