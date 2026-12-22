@@ -459,6 +459,36 @@ describe("composeManuscript", () => {
     expect(contentLines(result.value).map(lineText)).toEqual(["漢漢漢漢漢漢漢漢漢", "１２月"]);
   });
 
+  test("divides a word with a hyphen instead of loosening the line past its limits", () => {
+    const manuscript = parsed("漢漢漢漢漢international漢漢");
+
+    const result = composeManuscript(manuscript, { composer: novelComposer, settings: settings() });
+
+    expect.assert(result.ok, "expected composition to succeed");
+    const lines = contentLines(result.value);
+    expect(lines.map(lineText)).toEqual(["漢漢漢漢漢interna", "tional漢漢"]);
+    const drawn = lines.map((line) => {
+      const last = line.items.findLast((item) => item.kind === "glyph");
+      expect.assert(last !== undefined, "expected a drawn character");
+      return last;
+    });
+    expect(drawn.map(({ value, drawnText }) => drawnText ?? value)).toEqual(["a-", "漢"]);
+    expect.assert(drawn[0] !== undefined);
+    expect(drawn[0].renderSpan.offsetEm + drawn[0].renderSpan.advanceEm).toBeCloseTo(10, 6);
+  });
+
+  test("keeps a word whole when the line holds without dividing it", () => {
+    const manuscript = parsed("漢漢漢漢漢漢漢漢漢漢international漢漢");
+
+    const result = composeManuscript(manuscript, { composer: novelComposer, settings: settings() });
+
+    expect.assert(result.ok, "expected composition to succeed");
+    expect(contentLines(result.value).map(lineText)).toEqual([
+      "漢漢漢漢漢漢漢漢漢漢",
+      "international漢漢",
+    ]);
+  });
+
   test("breaks a Western word that no single line can hold", () => {
     const word = "abcdefghijklmnopqrstuv";
     const manuscript = parsed(`${word}い`);
