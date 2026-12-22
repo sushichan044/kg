@@ -7,12 +7,17 @@ import type { RunMeasurement } from "./run-measurement";
 
 export type RunMeasurer = (request: MeasurementRequest) => RunMeasurement;
 
+/**
+ * East Asian Width では半角だが、本文では全角 1 字分に組む字。
+ */
+const FULL_EM_MARKS = `${SENTENCE_ENDING_MARKS}⋯`;
+
 function graphemeWidth(grapheme: string): number {
   let width = 1;
   for (const character of grapheme) {
     const codePoint = character.codePointAt(0);
     if (codePoint !== undefined) {
-      const characterWidth = SENTENCE_ENDING_MARKS.includes(character)
+      const characterWidth = FULL_EM_MARKS.includes(character)
         ? 2
         : eastAsianWidth(codePoint, { ambiguousAsWide: true });
       width = Math.max(width, characterWidth);

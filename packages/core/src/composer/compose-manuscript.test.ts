@@ -344,26 +344,56 @@ describe("composeManuscript", () => {
     expect(contentLines(result.value).map(lineText)).toEqual(["あ".repeat(9), "BGM"]);
   });
 
-  test.each(["3.14", "1,000", "12:30", "1,234.5"])(
-    "sets the number %s as one sideways unit",
-    (number) => {
-      const manuscript = parsed(`約${number}だ`);
+  test.each([
+    "3.14",
+    "1,000",
+    "12:30",
+    "1,234.5",
+    "3-5",
+    "2026/12/22",
+    "$100",
+    "¥1,000",
+    "C++",
+    "F#",
+  ])("sets %s as one sideways unit", (unit) => {
+    const manuscript = parsed(`約${unit}だ`);
 
-      const result = composeManuscript(manuscript, {
-        composer: novelComposer,
-        settings: settings(),
-      });
+    const result = composeManuscript(manuscript, {
+      composer: novelComposer,
+      settings: settings(),
+    });
 
-      expect.assert(result.ok, "expected composition to succeed");
-      const line = contentLines(result.value)[0];
-      expect.assert(line !== undefined, "layout has no content line");
-      const digits = lineGlyphs(line).filter(({ value }) => /[0-9.,:]/u.test(value));
-      expect(digits.map(({ value }) => value).join("")).toBe(number);
-      expect(new Set(digits.map(({ presentation }) => presentation))).toEqual(
-        new Set(["sideways"]),
-      );
-    },
-  );
+    expect.assert(result.ok, "expected composition to succeed");
+    const line = contentLines(result.value)[0];
+    expect.assert(line !== undefined, "layout has no content line");
+    const members = lineGlyphs(line).slice(1, -1);
+    expect(members.map(({ value }) => value).join("")).toBe(unit);
+    expect(new Set(members.map(({ presentation }) => presentation))).toEqual(new Set(["sideways"]));
+  });
+
+  test.each(["$100", "¥100"])("separates %s from the preceding kana by a quarter em", (price) => {
+    const manuscript = parsed(`と${price}`);
+
+    const result = composeManuscript(manuscript, { composer: novelComposer, settings: settings() });
+
+    expect.assert(result.ok, "expected composition to succeed");
+    const currency = contentLines(result.value)[0]?.items.find(
+      (item) => item.kind === "glyph" && item.value === price[0],
+    );
+    expect.assert(currency?.kind === "glyph", "layout has no currency sign");
+    expect(currency.layoutSpan.offsetEm).toBeCloseTo(1.25, 10);
+  });
+
+  test("keeps a pair of midline ellipses together at full width", () => {
+    const manuscript = parsed("漢漢漢漢漢漢漢漢漢⋯⋯漢");
+
+    const result = composeManuscript(manuscript, { composer: novelComposer, settings: settings() });
+
+    expect.assert(result.ok, "expected composition to succeed");
+    const lines = contentLines(result.value);
+    expect(lines.map(lineText)).toEqual(["漢漢漢漢漢漢漢漢漢", "⋯⋯漢"]);
+    expect(lines[1]?.inlineSizeEm).toBeCloseTo(3, 10);
+  });
 
   test("does not break a line inside a number with a decimal point", () => {
     const manuscript = parsed("漢漢漢漢漢漢漢漢漢99.9漢漢");
