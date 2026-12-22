@@ -70,17 +70,19 @@ and omit the punctuation classes named in JLReq 3.3.9.
 Each concept is one module holding a type and a companion object of the same
 name, which owns that type's schema and operations. `index.ts` only re-exports.
 
-The package has three entry points, split by what the importer is doing rather
+The package has four entry points, split by what the importer is doing rather
 than by where the code lives:
 
 - `@sushichan044/kg-core` — running the pipeline and reading its result.
 - `@sushichan044/kg-core/lint` — proofreading, including authoring rules.
 - `@sushichan044/kg-core/plugin` — supplying an implementation to core: a
   parser, a composer, or a measurer.
+- `@sushichan044/kg-core/transfer` — handing a composed manuscript to another
+  thread.
 
-A name is exported only when one of those three has to write it. Helpers core
+A name is exported only when one of those four has to write it. Helpers core
 keeps for itself are not exported at all, and a companion object is exported as
-a value only when one of the three calls something on it — a companion holding
+a value only when one of the four calls something on it — a companion holding
 nothing but a schema, or whose operations only core itself calls, is exported
 with `export type`, which keeps its schema out of the API.
 
@@ -105,7 +107,9 @@ carries exactly one of its variants so callers can branch exhaustively. A
 plugin reports its own refusal as a `Rejection` carrying a reason, which core
 converts into a variant of that stage's union.
 
-Internal code trusts values after they cross a validated boundary. React props
+Internal code trusts values after they cross a validated boundary. Manuscripts and
+layouts that core built itself are remembered by identity and are not parsed again
+at the next boundary; a copied or altered value is validated in full. React props
 and reducer actions are not repeatedly parsed when their producers are already
 typed internal code.
 
@@ -140,9 +144,10 @@ with a synchronous parse, compose, and proofread pipeline. It also owns:
 - local and session persistence.
 
 Processing failures replace the preview with an explicit error instead of
-showing a stale composed snapshot. The initial implementation recomputes the
-full pipeline synchronously; async or incremental processing can be introduced
-at the application boundary without changing core or viewer ownership.
+showing a stale composed snapshot. The pipeline runs in a worker. After an edit,
+only the changed paragraphs are composed and sent back, and the viewer draws the
+pages near the visible one first
+([ADR 0008](adr/0008-recompose-only-the-paragraphs-that-changed.md)).
 
 ## Persistence
 
@@ -173,7 +178,6 @@ from outside the type system.
 ## Non-goals
 
 The architecture does not provide print-accurate typesetting, source editing,
-automatic correction, generic annotations, asynchronous processing, or
-incremental recomposition. The optional ruling is not a promise that the layout
+automatic correction, or generic annotations. The optional ruling is not a promise that the layout
 behaves like manuscript paper. Those capabilities require concrete use cases
 before their contracts are added.
