@@ -8,155 +8,10 @@ import {
   PaperSize,
   PaperSizeId,
 } from "@sushichan044/kg-core";
-import type { NovelComposedManuscript } from "@sushichan044/kg-core";
 import { useState } from "react";
 import * as v from "valibot";
-import DownloadIcon from "~icons/lucide/download";
-import DiagnosticsIcon from "~icons/lucide/message-square-warning";
-import MinusIcon from "~icons/lucide/minus";
-import PanelLeftIcon from "~icons/lucide/panel-left";
-import PlusIcon from "~icons/lucide/plus";
-import FitIcon from "~icons/lucide/scan";
-import SearchIcon from "~icons/lucide/search";
 
 import type { ManuscriptNotation } from "../lib/storage";
-import { IconButton } from "./IconButton";
-
-type ZoomControlsProps = Readonly<{
-  zoom: number;
-  fit: boolean;
-  className?: string;
-  onZoomChange: (zoom: number) => void;
-  onFitChange: (fit: boolean) => void;
-}>;
-
-export const ZOOM = { min: 25, max: 400, step: 25 } as const;
-
-function classNames(...values: Array<string | undefined>): string {
-  return values.filter(Boolean).join(" ");
-}
-
-export function ZoomControls({
-  zoom,
-  fit,
-  className,
-  onZoomChange,
-  onFitChange,
-}: ZoomControlsProps) {
-  const zoomOut = zoom > ZOOM.min ? Math.max(ZOOM.min, zoom - ZOOM.step) : null;
-  const zoomIn = zoom < ZOOM.max ? Math.min(ZOOM.max, zoom + ZOOM.step) : null;
-  return (
-    <div className={classNames("zoom-controls", className)} aria-label="ズーム">
-      <IconButton
-        label="縮小"
-        disabled={zoomOut === null}
-        onClick={() => {
-          if (zoomOut !== null) onZoomChange(zoomOut);
-        }}
-      >
-        <MinusIcon aria-hidden="true" />
-      </IconButton>
-      <span className="zoom-value" role="status" aria-label="現在のズーム">
-        {Math.round(zoom)}%
-      </span>
-      <IconButton
-        label="拡大"
-        disabled={zoomIn === null}
-        onClick={() => {
-          if (zoomIn !== null) onZoomChange(zoomIn);
-        }}
-      >
-        <PlusIcon aria-hidden="true" />
-      </IconButton>
-      <IconButton
-        label="ページに合わせる"
-        aria-pressed={fit}
-        onClick={() => {
-          onFitChange(true);
-        }}
-      >
-        <FitIcon aria-hidden="true" />
-      </IconButton>
-    </div>
-  );
-}
-
-type ViewerToolbarProps = ZoomControlsProps &
-  Readonly<{
-    documentLabel: string;
-    composed: NovelComposedManuscript | null;
-    diagnosticCount: number;
-    onDiagnosticsOpen: () => void;
-    sidebarOpen: boolean;
-    onSidebarToggle: () => void;
-    onFilesOpen: () => void;
-    onExport: () => void;
-    exporting: boolean;
-  }>;
-
-export function ViewerToolbar({
-  documentLabel,
-  composed,
-  diagnosticCount,
-  onDiagnosticsOpen,
-  sidebarOpen,
-  onSidebarToggle,
-  onFilesOpen,
-  onExport,
-  exporting,
-  ...zoomProps
-}: ViewerToolbarProps) {
-  return (
-    <div className={classNames("toolbar-container", zoomProps.className)}>
-      <div className="toolbar">
-        <IconButton
-          label="サイドバー"
-          aria-expanded={sidebarOpen}
-          aria-controls="workspace-sidebar"
-          onClick={onSidebarToggle}
-        >
-          <PanelLeftIcon aria-hidden="true" />
-        </IconButton>
-        <IconButton
-          label="ファイルを検索"
-          shortcut="⌘K / Ctrl K"
-          aria-keyshortcuts="Meta+K Control+K"
-          className="file-search-trigger"
-          onClick={onFilesOpen}
-        >
-          <SearchIcon aria-hidden="true" />
-        </IconButton>
-        <div className="toolbar-document">
-          <strong className="toolbar-label" title={documentLabel}>
-            {documentLabel}
-          </strong>
-          {composed !== null ? (
-            <span className="toolbar-summary">
-              {composed.layout.stats.chars}字・{composed.layout.stats.pages}ページ
-            </span>
-          ) : null}
-        </div>
-        <div className="toolbar-actions">
-          <ZoomControls {...zoomProps} className={undefined} />
-          <IconButton
-            label="PNGをZIPで出力"
-            disabled={composed === null || exporting}
-            onClick={onExport}
-          >
-            <DownloadIcon aria-hidden="true" />
-          </IconButton>
-          <IconButton
-            label={`診断 ${diagnosticCount}件`}
-            className="diagnostics-trigger"
-            onClick={onDiagnosticsOpen}
-          >
-            <DiagnosticsIcon aria-hidden="true" /> <span>{diagnosticCount}</span>
-          </IconButton>
-        </div>
-      </div>
-    </div>
-  );
-}
 
 type SettingsPanelProps = Readonly<{
   notation: ManuscriptNotation;
@@ -203,8 +58,7 @@ export function SettingsPanel({
   }> | null>(null);
   const draft = pending?.base === savedComposition ? pending.value : null;
   const composition = draft ?? savedComposition;
-  const fixed =
-    composition.appearance.paperSize === "a5" || composition.appearance.paperSize === "a6";
+  const fixed = NovelCompositionSettings.isFixedPaper(composition.appearance.paperSize);
 
   const accept = (candidate: NovelCompositionSettings) => {
     const result = v.safeParse(NovelCompositionSettings.schema, candidate);
