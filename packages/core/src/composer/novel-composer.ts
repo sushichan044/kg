@@ -1,4 +1,4 @@
-import { isSentenceEndingMark } from "../internal/japanese-punctuation";
+import { isSentenceEndingMark, tateChuYokoHorizontalText } from "../internal/japanese-punctuation";
 import { graphemeSegmenter } from "../internal/segmenter";
 import { NamespacedId } from "../namespaced-id";
 import type { EmphasisAnnotation } from "../parser/annotation/emphasis-annotation";
@@ -168,7 +168,7 @@ function measureSourceLine(
         measurements.get(text, "base", run.presentation, style)?.kind === "clustered";
       const horizontalAdvanceEm =
         run.presentation === "tate-chu-yoko"
-          ? measurements.get(text, "base", "sideways", style)?.advanceEm
+          ? measurements.get(tateChuYokoHorizontalText(text), "base", "sideways", style)?.advanceEm
           : null;
       if (horizontalAdvanceEm === undefined || horizontalAdvanceEm === 0) return undefined;
       const combineRun =
@@ -528,6 +528,7 @@ function renderUnits(
           kind: "combined-glyph",
           presentation,
           disposition: "placed",
+          horizontalText: tateChuYokoHorizontalText(common.value),
           horizontalAdvanceEm,
         });
       }

@@ -84,6 +84,7 @@ function measureGlyph(glyph: HTMLElement) {
     value: glyph.textContent,
     cell: cell.getBoundingClientRect(),
     glyph: glyph.getBoundingClientRect(),
+    naturalWidth: glyph.offsetWidth,
     naturalWidthEm: glyph.offsetWidth / Number.parseFloat(getComputedStyle(glyph).fontSize),
     head: characterBox(first, 0),
     tail: characterBox(last, last.length - 1),
@@ -126,6 +127,12 @@ test.for(PRESETS)("draws upright tate-chu-yoko (%s)", async (preset, { typograph
           Math.abs(glyph.height - cell.height) > 0.5 ||
           Math.abs(glyph.left + glyph.width / 2 - cell.left - cell.width / 2) > 0.5,
       )
+      .map(({ value }) => value),
+  ).toEqual([]);
+  // 全角の約物を全角の字形のまま縮めると、2 字で 1/2、3 字で 1/3 に潰れる
+  expect(
+    drawn
+      .filter(({ glyph, naturalWidth }) => glyph.width / naturalWidth < 0.8)
       .map(({ value }) => value),
   ).toEqual([]);
   // 横倒しや、組まずに縦に並べた字は、先頭と末尾の字が上下に並ぶ

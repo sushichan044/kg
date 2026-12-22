@@ -39,6 +39,7 @@
 .kgv-folio::before,
 .kgv-ruby-character[data-text]::before,
 .kgv-upright-part::before,
+.kgv-glyph-tate-chu-yoko[data-text]::before,
 .kgv-emphasis-mark::before {
   content: attr(data-text);
 }
@@ -305,6 +306,22 @@
   transform: translate(-50%, -50%) scaleX(var(--kgv-tate-chu-yoko-scale, 1));
   writing-mode: horizontal-tb;
   white-space: pre;
+}
+
+/* 描く字と違う原稿の字。選択の色が描いた字に重なるよう、同じ大きさの箱に切り詰めて透明にする */
+.kgv-tate-chu-yoko-source {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: clip;
+  color: transparent;
+}
+
+/* 選択した字を白く塗り直すブラウザーがあり、透明にした原稿の字が描いた字に重なって見える。
+   ::selection に色を指定すると既定の背景も外れるので、選択の色を指定し直す */
+.kgv-tate-chu-yoko-source::selection {
+  color: transparent;
+  background-color: Highlight;
 }
 
 /* 原稿のアキは字面を持たないが、選択とコピーのために文字として置く。半角スペースが

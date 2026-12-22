@@ -206,7 +206,7 @@ type RenderedCell = Readonly<{
   advanceEm: number;
   disposition: SingleGlyphUnit["disposition"];
   presentation: PresentationKind;
-  horizontalAdvanceEm: number | null;
+  horizontal: Readonly<{ text: string; advanceEm: number }> | null;
   fallback: boolean;
   diagnostics: readonly ManuscriptDiagnostic[];
 }>;
@@ -308,19 +308,28 @@ function presentationClass(value: string, kind: PresentationKind): string | unde
 
 // 縦中横は text-combine-upright に任せず、横組みの字をコンポーザーが測った幅から全角 1 字分に縮める
 // WebKit は text-combine-upright の字を選択範囲の文字列で U+FFFC に置き換え、1em に収まらない連なりを組まずに縦に並べる
+// 描く字が原稿と違うとき（`！？` は `!?` で描く）は、字を生成コンテンツで描き、選択とコピーのための原稿の字を透明にして重ねる
 function TateChuYoko({
   value,
+  horizontalText,
   horizontalAdvanceEm,
 }: Readonly<{
   value: string;
+  horizontalText: string;
   horizontalAdvanceEm: number;
 }>) {
   const style: TateChuYokoStyle = {
     "--kgv-tate-chu-yoko-scale": Math.min(1, 1 / horizontalAdvanceEm),
   };
+  const substituted = horizontalText !== value;
   return (
-    <span lang="ja" className="kgv-glyph kgv-glyph-tate-chu-yoko" style={style}>
-      {value}
+    <span
+      lang="ja"
+      className="kgv-glyph kgv-glyph-tate-chu-yoko"
+      data-text={substituted ? horizontalText : undefined}
+      style={style}
+    >
+      {substituted ? <span className="kgv-tate-chu-yoko-source">{value}</span> : value}
     </span>
   );
 }
@@ -403,9 +412,9 @@ function lineDiagnostics(
         advanceEm: item.renderSpan.advanceEm,
         disposition: item.disposition,
         presentation: item.presentation,
-        horizontalAdvanceEm:
+        horizontal:
           item.kind === "combined-glyph" && item.presentation === "tate-chu-yoko"
-            ? item.horizontalAdvanceEm
+            ? { text: item.horizontalText, advanceEm: item.horizontalAdvanceEm }
             : null,
         fallback: item.kind === "glyph" && item.fallback === true,
         diagnostics: [] as ManuscriptDiagnostic[],
@@ -722,7 +731,7 @@ function NovelPage({
                         >
                           {wrapAnnotations(
                             annotationsForRange(line, cell.range),
-                            cell.horizontalAdvanceEm === null ? (
+                            cell.horizontal === null ? (
                               <span
                                 lang={
                                   glyphOrientation(cell.value, cell.presentation) === "sideways"
@@ -744,7 +753,8 @@ function NovelPage({
                             ) : (
                               <TateChuYoko
                                 value={cell.value}
-                                horizontalAdvanceEm={cell.horizontalAdvanceEm}
+                                horizontalText={cell.horizontal.text}
+                                horizontalAdvanceEm={cell.horizontal.advanceEm}
                               />
                             ),
                           )}
