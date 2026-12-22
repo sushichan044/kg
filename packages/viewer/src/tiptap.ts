@@ -1,5 +1,4 @@
 export { getManuscriptSource, toManuscriptContent } from "./manuscript-document";
-export { ManuscriptClipboard } from "./ManuscriptClipboard";
 export { ManuscriptDiagnostics } from "./ManuscriptDiagnostics";
 export type {
   HoveredDiagnostics,
@@ -8,3 +7,4 @@ export type {
 } from "./ManuscriptDiagnostics";
 export { ManuscriptUpdate } from "./ManuscriptUpdate";
 export type { ManuscriptUpdateOptions } from "./ManuscriptUpdate";
+export { PlainText } from "./PlainText";

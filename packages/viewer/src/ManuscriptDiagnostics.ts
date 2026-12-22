@@ -62,17 +62,22 @@ const NO_MARKS: DiagnosticMarks = { marks: [], decorations: DecorationSet.empty 
 const diagnosticsKey = new PluginKey<DiagnosticMarks>("kgvManuscriptDiagnostics");
 
 function toDecoration({ from, to, diagnostic }: DiagnosticMark): Decoration {
-  const className = `kgv-editor-diagnostic kgv-editor-${diagnostic.severity}`;
-  if (from < to) return Decoration.inline(from, to, { class: className });
+  const { severity } = diagnostic;
+  if (from < to)
+    return Decoration.inline(from, to, {
+      class: "kgv-editor-diagnostic",
+      "data-diagnostic-severity": severity,
+    });
   return Decoration.widget(
     from,
     () => {
       const point = document.createElement("span");
-      point.className = `${className} kgv-editor-point`;
+      point.className = "kgv-editor-diagnostic kgv-editor-point";
+      point.dataset["diagnosticSeverity"] = severity;
       point.setAttribute("aria-hidden", "true");
       return point;
     },
-    { key: className },
+    { key: `kgv-editor-point-${severity}` },
   );
 }
 

@@ -141,7 +141,7 @@
   text-underline-offset: 0.16em;
 }
 
-.kgv-editor-error {
+.kgv-editor-diagnostic:where([data-diagnostic-severity="error"]) {
   text-decoration-style: wavy;
 }
 

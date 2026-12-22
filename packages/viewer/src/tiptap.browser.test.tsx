@@ -3,15 +3,17 @@ import { createDefaultProofreadingRules, proofreadManuscript } from "@sushichan0
 import { Editor } from "@tiptap/core";
 import type { Extensions } from "@tiptap/core";
 import StarterKit from "@tiptap/starter-kit";
+import type { CSSProperties } from "react";
 import { expect, test as base, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 import { render } from "vitest-browser-react";
 
 import { DiagnosticPopover } from "./DiagnosticPopover";
 import {
-  ManuscriptClipboard,
+  getManuscriptSource,
   ManuscriptDiagnostics,
   ManuscriptUpdate,
+  PlainText,
   toManuscriptContent,
 } from "./tiptap";
 import type { HoveredDiagnostics } from "./tiptap";
@@ -63,7 +65,10 @@ function markedTexts(editor: Editor): Array<string | null> {
   );
 }
 
-function clipboardEvent(type: "copy" | "paste", data: Readonly<Record<string, string>> = {}) {
+function clipboardEvent(
+  type: "copy" | "cut" | "paste",
+  data: Readonly<Record<string, string>> = {},
+) {
   const clipboardData = new DataTransfer();
   for (const [format, value] of Object.entries(data)) clipboardData.setData(format, value);
   return new ClipboardEvent(type, { bubbles: true, cancelable: true, clipboardData });
@@ -106,10 +111,7 @@ test("withholds the source until the IME composition is committed", async ({ cre
 
 test("pastes only the plain text and keeps blank lines", ({ createEditor }) => {
   const onSourceChange = vi.fn<(source: string) => void>();
-  const editor = createEditor("", [
-    ManuscriptClipboard,
-    ManuscriptUpdate.configure({ onSourceChange }),
-  ]);
+  const editor = createEditor("", [PlainText, ManuscriptUpdate.configure({ onSourceChange })]);
 
   editor.view.dom.dispatchEvent(
     clipboardEvent("paste", {
@@ -121,16 +123,38 @@ test("pastes only the plain text and keeps blank lines", ({ createEditor }) => {
   expect(onSourceChange).toHaveBeenLastCalledWith("　前半\n\n　後半\n");
 });
 
-test("copies the selected source with its line breaks", ({ createEditor }) => {
+test("copies the selected lines as plain text only", ({ createEditor }) => {
   const source = "\n　前半\n\n　後半\n\n";
-  const editor = createEditor(source, [ManuscriptClipboard]);
+  const editor = createEditor(source, [PlainText]);
   editor.view.focus();
   editor.commands.selectAll();
   const copy = clipboardEvent("copy");
 
   editor.view.dom.dispatchEvent(copy);
 
+  expect(copy.clipboardData?.types).toEqual(["text/plain"]);
   expect(copy.clipboardData?.getData("text/plain")).toBe(source);
+});
+
+test("cuts the selected lines", ({ createEditor }) => {
+  const editor = createEditor("前半\n\n後半", [PlainText]);
+  editor.view.focus();
+  editor.commands.selectAll();
+  const cut = clipboardEvent("cut");
+
+  editor.view.dom.dispatchEvent(cut);
+
+  expect(cut.clipboardData?.getData("text/plain")).toBe("前半\n\n後半");
+  expect(getManuscriptSource(editor)).toBe("");
+});
+
+test("keeps typed symbols instead of turning them into formatting", async ({ createEditor }) => {
+  const editor = createEditor("", [PlainText]);
+  editor.view.focus();
+
+  await userEvent.keyboard("- a{Enter}# b{Enter}**c** d");
+
+  await expect.poll(() => getManuscriptSource(editor)).toBe("- a\n# b\n**c** d");
 });
 
 test("marks diagnostics and selects one by id", async ({ createEditor }) => {
@@ -143,7 +167,7 @@ test("marks diagnostics and selects one by id", async ({ createEditor }) => {
 
   await expect
     .element(page.getByText("修", { exact: true }))
-    .toHaveClass(`kgv-editor-${target.severity}`);
+    .toHaveAttribute("data-diagnostic-severity", target.severity);
   await expect.poll(() => window.getSelection()?.toString()).toBe("修");
 });
 
@@ -187,6 +211,29 @@ test("waits for the IME composition before marking", async ({ createEditor }) =>
 
   expect(marksWhileComposing).toEqual([]);
   await expect.poll(() => markedTexts(editor)).toEqual(["修"]);
+});
+
+test("follows the CSS variables of the app in the marks and the popover", async ({
+  createEditor,
+}) => {
+  const result = proofread("修正する。");
+  const target = diagnosticFor(result, "修");
+  const editor = createEditor(result.source, [ManuscriptDiagnostics]);
+  editor.commands.setManuscriptDiagnostics(result);
+  const mark = editor.view.dom.querySelector(".kgv-editor-diagnostic");
+  expect.assert(mark !== null);
+
+  const screen = await render(
+    <div style={{ "--kgv-panel": "rgb(1, 2, 3)" } as CSSProperties}>
+      <style>{`[data-diagnostic-severity="${target.severity}"] { --kgv-diagnostic: rgb(4, 5, 6); }`}</style>
+      <DiagnosticPopover anchor={mark} diagnostics={[target]} />
+    </div>,
+  );
+
+  await expect
+    .element(screen.getByRole("tooltip"))
+    .toHaveStyle({ backgroundColor: "rgb(1, 2, 3)" });
+  expect(getComputedStyle(mark).textDecorationColor).toBe("rgb(4, 5, 6)");
 });
 
 test("explains every diagnostic under the pointer", async ({ createEditor }) => {

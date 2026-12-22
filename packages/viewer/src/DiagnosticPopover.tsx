@@ -1,5 +1,6 @@
 import { Tooltip } from "@base-ui/react/tooltip";
 import type { ManuscriptDiagnostic } from "@sushichan044/kg-core";
+import { useState } from "react";
 
 import { DiagnosticMessage } from "./DiagnosticMessage";
 
@@ -17,32 +18,38 @@ export type DiagnosticPopoverProps = Readonly<{
 
 /**
  * 横書きの本文に添える、指摘の吹き出し
+ *
+ * 祖先で指定した CSS 変数を引き継ぐよう、body の直下ではなく、置かれた場所に描く
  */
 export function DiagnosticPopover({ anchor, diagnostics, onClose }: DiagnosticPopoverProps) {
+  const [container, setContainer] = useState<HTMLElement | null>(null);
+
   return (
-    <Tooltip.Root
-      open
-      onOpenChange={(open) => {
-        if (!open) onClose?.();
-      }}
-    >
-      <Tooltip.Portal>
-        <Tooltip.Positioner
-          className="kgv-diagnostic-positioner"
-          anchor={anchor}
-          positionMethod="fixed"
-          side="bottom"
-          align="start"
-          sideOffset={6}
-          collisionPadding={8}
-        >
-          <Tooltip.Popup className="kgv-diagnostic-popover" role="tooltip" aria-label="診断">
-            {diagnostics.map((diagnostic) => (
-              <DiagnosticMessage key={diagnostic.id} diagnostic={diagnostic} />
-            ))}
-          </Tooltip.Popup>
-        </Tooltip.Positioner>
-      </Tooltip.Portal>
-    </Tooltip.Root>
+    <div ref={setContainer} style={{ position: "absolute" }}>
+      <Tooltip.Root
+        open
+        onOpenChange={(open) => {
+          if (!open) onClose?.();
+        }}
+      >
+        <Tooltip.Portal container={container}>
+          <Tooltip.Positioner
+            className="kgv-diagnostic-positioner"
+            anchor={anchor}
+            positionMethod="fixed"
+            side="bottom"
+            align="start"
+            sideOffset={6}
+            collisionPadding={8}
+          >
+            <Tooltip.Popup className="kgv-diagnostic-popover" role="tooltip" aria-label="診断">
+              {diagnostics.map((diagnostic) => (
+                <DiagnosticMessage key={diagnostic.id} diagnostic={diagnostic} />
+              ))}
+            </Tooltip.Popup>
+          </Tooltip.Positioner>
+        </Tooltip.Portal>
+      </Tooltip.Root>
+    </div>
   );
 }
