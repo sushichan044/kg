@@ -40,10 +40,14 @@ export function composeBook(
   const parts: ComposedBookPart[] = [];
   const warnings: ManuscriptDiagnostic[] = [];
   for (const [index, part] of book.parts.entries()) {
-    const composed = composer.composePart(index, part, {
+    const options = {
       opening: openings.value[index] ?? [],
       settings: checked.output.composition,
-    });
+    };
+    const composed =
+      part.kind === "title-page"
+        ? composer.composeTitlePage(index, options)
+        : composer.composeSection(index, part.manuscript, options);
     if (!composed.ok) return composed;
     parts.push(composed.value);
     warnings.push(...composed.warnings);

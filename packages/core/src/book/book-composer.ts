@@ -13,24 +13,26 @@ import type { ComposedBookPart } from "./composed-book";
 import { composeOpening } from "./internal/compose-opening";
 import type { OpeningLine } from "./opening-line";
 
-export type BookPartSource =
-  | Readonly<{ kind: "title-page" }>
-  | Readonly<{ kind: "section"; manuscript: ParsedManuscript }>;
-
 type BookPartOptions = Readonly<{
   opening: readonly OpeningLine[];
   settings: NovelCompositionSettings;
 }>;
 
+type PartOf<TKind extends ComposedBookPart["kind"]> = ManuscriptResult<
+  Extract<ComposedBookPart, { kind: TKind }>,
+  ComposeBookError
+>;
+
 /**
- * 本を部分ごとに組むコンポーザー。直前に組んだ原稿を、部分の位置ごとに 1 つずつ覚える。
+ * 本を部分ごとに組むコンポーザー。直前に組んだ原稿を、部分の位置（`part`）ごとに 1 つずつ覚える。
  */
 export type BookComposer = Readonly<{
-  composePart: (
-    index: number,
-    source: BookPartSource,
+  composeTitlePage: (part: number, options: BookPartOptions) => PartOf<"title-page">;
+  composeSection: (
+    part: number,
+    manuscript: ParsedManuscript,
     options: BookPartOptions,
-  ) => ManuscriptResult<ComposedBookPart, ComposeBookError>;
+  ) => PartOf<"section">;
 }>;
 
 type SectionComposer = (
@@ -67,28 +69,29 @@ export function createBookComposer({
   const openingComposer = createNovelComposer({ measurer });
 
   return {
-    composePart: (index, source, { opening, settings }) => {
-      const composedOpening =
-        opening.length === 0
-          ? null
-          : composeOpening(opening, source.kind, openingComposer, settings);
-      if (composedOpening === undefined)
-        return ManuscriptResult.fail({ kind: "OpeningTooLong", part: index });
-      if (source.kind === "title-page")
-        return ManuscriptResult.succeed({
-          kind: source.kind,
-          opening: composedOpening ?? { reserved: { start: 0, end: 0 }, lines: [] },
-        });
+    composeTitlePage: (part, { opening, settings }) => {
+      const composed = composeOpening(opening, "title-page", openingComposer, settings);
+      return composed === undefined
+        ? ManuscriptResult.fail({ kind: "OpeningTooLong", part })
+        : ManuscriptResult.succeed({ kind: "title-page", opening: composed });
+    },
 
-      const compose = (sections[index] ??= createSectionComposer(measurer));
-      const reserved = composedOpening?.reserved ?? { start: 0, end: 0 };
-      const composed = compose(source.manuscript, settings, reserved.end - reserved.start);
+    composeSection: (part, manuscript, { opening: openingLines, settings }) => {
+      const opening =
+        openingLines.length === 0
+          ? null
+          : composeOpening(openingLines, "section", openingComposer, settings);
+      if (opening === undefined) return ManuscriptResult.fail({ kind: "OpeningTooLong", part });
+
+      const compose = (sections[part] ??= createSectionComposer(measurer));
+      const reservedLines = opening === null ? 0 : opening.reserved.end - opening.reserved.start;
+      const composed = compose(manuscript, settings, reservedLines);
       return composed.ok
         ? ManuscriptResult.succeed(
-            { kind: source.kind, composed: composed.value, opening: composedOpening },
+            { kind: "section", composed: composed.value, opening },
             composed.warnings,
           )
-        : ManuscriptResult.fail({ kind: "PartFailed", part: index, error: composed.error });
+        : ManuscriptResult.fail({ kind: "PartFailed", part, error: composed.error });
     },
   };
 }

@@ -10,7 +10,7 @@ export type { ManuscriptComposer } from "./composer/manuscript-composer";
 
 export { createNovelComposer } from "./composer/novel-composer";
 export { createBookComposer } from "./book/book-composer";
-export type { BookComposer, BookPartSource } from "./book/book-composer";
+export type { BookComposer } from "./book/book-composer";
 export { logicalRunMeasurer } from "./composer/run-measurer";
 export type { RunMeasurer } from "./composer/run-measurer";
 export { MeasurementRequest } from "./composer/measurement-request";
