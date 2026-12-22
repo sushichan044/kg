@@ -11,10 +11,4 @@ const NovelPageSchema = readonlyObject({
 
 export type NovelPage = v.InferOutput<typeof NovelPageSchema>;
 
-export const NovelPage = {
-  schema: NovelPageSchema,
-  of: (stages: readonly NovelStage[]): NovelPage => ({
-    stages,
-    range: ManuscriptRange.merge(stages.map(({ range }) => range)),
-  }),
-} as const;
+export const NovelPage = { schema: NovelPageSchema } as const;

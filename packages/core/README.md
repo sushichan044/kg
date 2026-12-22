@@ -86,6 +86,12 @@ and the margins do not add up to the paper size.
 - `@sushichan044/kg-core`: parse, compose, and configure.
 - `@sushichan044/kg-core/lint`: proofread.
 - `@sushichan044/kg-core/plugin`: write your own parser, composer, or measurer.
+- `@sushichan044/kg-core/transfer`: send a composed manuscript between threads. After
+  an edit, only the changed paragraphs are sent.
+
+A composer reuses the lines of paragraphs that did not change since its last call.
+When you compose the same manuscript repeatedly, keep one composer instead of
+creating it each time. A measurer must return the same result for the same request.
 
 ## License
 

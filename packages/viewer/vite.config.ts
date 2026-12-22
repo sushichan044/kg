@@ -32,6 +32,7 @@ export const viewerTestProjects = [
     optimizeDeps: {
       exclude: ["harfbuzzjs"],
       include: [
+        "react-dom/client",
         "vite-plus/test/browser",
         "@base-ui/react/tooltip",
         "@tiptap/core",

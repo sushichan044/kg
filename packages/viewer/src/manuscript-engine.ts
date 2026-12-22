@@ -1,4 +1,6 @@
 import { ManuscriptResult } from "@sushichan044/kg-core";
+import { createManuscriptReceiver } from "@sushichan044/kg-core/transfer";
+import type { ManuscriptReceiver } from "@sushichan044/kg-core/transfer";
 import { connectWorker } from "kg-worker-rpc";
 import type { WorkerClient } from "kg-worker-rpc";
 
@@ -18,7 +20,12 @@ export type ManuscriptEngine = Readonly<{
 
 // 利用者の Worker は、Comlink の proxy を解放すると Worker 側の待ち受けが外れて使い回せなくなる
 // そのため解放せず、同じ Worker には同じクライアントを使う
-const sharedClients = new WeakMap<Worker, WorkerClient<ManuscriptWorkerApi>>();
+// 受け取り側も Worker と対にする 差分は、その Worker から最後に受け取ったものに対して届く
+type Channel = Readonly<{
+  client: WorkerClient<ManuscriptWorkerApi>;
+  receiver: ManuscriptReceiver;
+}>;
+const sharedChannels = new WeakMap<Worker, Channel>();
 const deadWorkers = new WeakSet<Worker>();
 
 function workerFailure(message: string): ManuscriptOutcome {
@@ -36,7 +43,7 @@ export function createMainThreadEngine(): ManuscriptEngine {
 
 type Connection = Readonly<{
   worker: Worker;
-  client: WorkerClient<ManuscriptWorkerApi>;
+  channel: Channel;
   // 死んだとき、待っているすべての要求を失敗にするために解決する
   died: Promise<string>;
   detach: () => void;
@@ -56,24 +63,39 @@ function connect(worker: Worker, owned: boolean): Connection {
   };
   worker.addEventListener("error", onError);
   worker.addEventListener("messageerror", onError);
-  let client = sharedClients.get(worker);
-  if (client === undefined) {
-    client = connectWorker<ManuscriptWorkerApi>(worker);
-    if (!owned) sharedClients.set(worker, client);
+  let channel = sharedChannels.get(worker);
+  if (channel === undefined) {
+    channel = {
+      client: connectWorker<ManuscriptWorkerApi>(worker),
+      receiver: createManuscriptReceiver(),
+    };
+    if (!owned) sharedChannels.set(worker, channel);
   }
-  const shared = client;
+  const shared = channel;
   return {
     worker,
-    client: shared,
+    channel: shared,
     died,
     detach: () => {
       worker.removeEventListener("error", onError);
       worker.removeEventListener("messageerror", onError);
       if (owned) {
-        shared[Symbol.dispose]();
+        shared.client[Symbol.dispose]();
       }
     },
   };
+}
+
+async function receiveFrom(
+  { client, receiver }: Channel,
+  input: ManuscriptInput,
+): Promise<ManuscriptOutcome> {
+  const outcome = await client.process(input, receiver.known());
+  if (!outcome.ok) return outcome;
+  return ManuscriptResult.succeed({
+    ...outcome.value,
+    composed: receiver.receive(outcome.value.composed),
+  });
 }
 
 /**
@@ -107,7 +129,7 @@ export function createWorkerEngine(source: ManuscriptWorkerSource): ManuscriptEn
       if (current === null) return workerFailure("The worker is no longer available");
       try {
         const outcome = await Promise.race([
-          current.client.process(input),
+          receiveFrom(current.channel, input),
           current.died.then((message): never => {
             throw new Error(message);
           }),

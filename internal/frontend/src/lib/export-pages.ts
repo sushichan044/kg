@@ -20,6 +20,14 @@ export async function exportPages(
 ): Promise<void> {
   await document.fonts.ready;
   signal.throwIfAborted();
+  // ビューアーは離れたページを後から描くので、すべて描き終わるまで待つ
+  while (host.querySelector(".kgv-page[aria-busy]") !== null) {
+    // eslint-disable-next-line no-await-in-loop
+    await new Promise((resolve) => {
+      setTimeout(resolve, 50);
+    });
+    signal.throwIfAborted();
+  }
   const pages = Array.from(host.querySelectorAll<HTMLElement>(".kgv-page"));
   if (pages.length !== composed.layout.pages.length)
     throw new Error("ページを準備できませんでした");

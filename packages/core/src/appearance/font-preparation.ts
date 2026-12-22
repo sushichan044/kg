@@ -70,7 +70,7 @@ export function prepareManuscriptForFont(
         throw new Error("Font preparation lost a source member");
       graphemes.push({
         value: segment,
-        range: ManuscriptRange.of({
+        range: ManuscriptRange.derive({
           source: { start: first.range.source.start, end: last.range.source.end },
           display: { start: displayStart, end: displayEnd },
           graphemes: { start: graphemes.length, end: graphemes.length + 1 },
@@ -122,12 +122,15 @@ export function prepareManuscriptForFont(
     return { ...annotation, range, reading };
   });
   return {
-    parsed: v.parse(ParsedManuscript.contractFor(parsed.source), {
-      source: parsed.source,
-      displayText: parts.join(""),
-      graphemes,
-      annotations,
-    }),
+    parsed: v.parse(
+      ParsedManuscript.contractFor(parsed.source),
+      ParsedManuscript.trust({
+        source: parsed.source,
+        displayText: parts.join(""),
+        graphemes,
+        annotations,
+      }),
+    ),
     mapRange,
   };
 }

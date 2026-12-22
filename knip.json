@@ -8,7 +8,7 @@
       "project": ["mock/**/*.{ts,tsx}", "src/**/*.{ts,tsx}!", "!src/**/*.test.{ts,tsx}!"]
     },
     "packages/core": {
-      "entry": ["src/index.ts!", "src/lint.ts!", "src/plugin.ts!"],
+      "entry": ["src/index.ts!", "src/lint.ts!", "src/plugin.ts!", "src/transfer.ts!"],
       "ignoreDependencies": ["@arethetypeswrong/core", "publint", "unplugin-unused"]
     },
     "packages/worker-rpc": {
