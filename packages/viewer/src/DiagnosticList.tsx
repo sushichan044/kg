@@ -1,5 +1,6 @@
 import type { ManuscriptDiagnostic } from "@sushichan044/kg-core";
 
+import { joinClassNames } from "./class-names";
 import { DiagnosticMessage } from "./DiagnosticMessage";
 
 export type DiagnosticListProps = Readonly<{
@@ -28,15 +29,11 @@ export function DiagnosticList({
 }: DiagnosticListProps) {
   if (diagnostics.length === 0) {
     if (emptyMessage === "") return null;
-    return (
-      <p className={["kgv-diagnostics-empty", className].filter(Boolean).join(" ")}>
-        {emptyMessage}
-      </p>
-    );
+    return <p className={joinClassNames("kgv-diagnostics-empty", className)}>{emptyMessage}</p>;
   }
 
   return (
-    <ol className={["kgv-diagnostics", className].filter(Boolean).join(" ")}>
+    <ol className={joinClassNames("kgv-diagnostics", className)}>
       {diagnostics.map((item) => (
         <li
           key={item.id}
