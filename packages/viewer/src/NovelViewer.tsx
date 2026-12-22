@@ -445,7 +445,8 @@ function lineDiagnostics(
         advanceEm: item.renderSpan.advanceEm,
         disposition: item.disposition,
         presentation: item.presentation,
-        drawnText: (item.kind === "glyph" ? item.drawnText : undefined) ?? item.value,
+        drawnText:
+          (item.presentation === "tate-chu-yoko" ? undefined : item.drawnText) ?? item.value,
         horizontal:
           item.kind === "combined-glyph" && item.presentation === "tate-chu-yoko"
             ? { text: item.horizontalText, advanceEm: item.horizontalAdvanceEm }

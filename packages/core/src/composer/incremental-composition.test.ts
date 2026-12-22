@@ -47,6 +47,14 @@ function replaced(index: number, ...paragraphs: string[]): string {
   return PARAGRAPHS.toSpliced(index, 1, ...paragraphs).join("\n");
 }
 
+function drawnTexts({ layout }: NovelComposedManuscript): string[] {
+  return layout.pages
+    .flatMap(({ stages }) => stages)
+    .flatMap(({ lines }) => lines)
+    .flatMap(({ items }) => items)
+    .flatMap((item) => ("drawnText" in item && item.drawnText ? [item.drawnText] : []));
+}
+
 const EDITS = [
   { name: "a changed first paragraph", source: replaced(0, "　書き直した。") },
   { name: "an inserted paragraph", source: replaced(2, "　追記。", "") },
@@ -183,13 +191,29 @@ describe("manuscript transfer", () => {
       globalThis.structuredClone(createManuscriptSender().send(composed, null)),
     );
 
-    const drawn = received.layout.pages
-      .flatMap(({ stages }) => stages)
-      .flatMap(({ lines }) => lines)
-      .flatMap(({ items }) => items)
-      .flatMap((item) => (item.kind === "glyph" && item.drawnText ? [item.drawnText] : []));
-    expect(drawn).toEqual(["〝", "〟"]);
+    expect(drawnTexts(received)).toEqual(["〝", "〟"]);
     expect(received.layout).toEqual(composed.layout);
+  });
+
+  test("keeps hyphenated line ends through edits", ({ compose }) => {
+    const sender = createManuscriptSender();
+    const receiver = createManuscriptReceiver();
+    // 単語の途中で行末になり、詰められるアキが無いので、ハイフンで分けるほかない
+    const divided = `${"漢".repeat(SETTINGS.flow.lineLengthEm - 5)}international漢漢`;
+    const sources = [
+      `　前の段落。\n${divided}`,
+      `　前の段落を、長く書き直した。\n　段落も増やした。\n${divided}`,
+      `　前の段落を、長く書き直した。\n　段落も増やした。\n${divided}漢`,
+    ];
+
+    const received = sources.map((source) =>
+      receiver.receive(globalThis.structuredClone(sender.send(compose(source), receiver.known()))),
+    );
+
+    const fresh = sources.map((source) => composerOf()(source));
+    expect(received).toEqual(fresh);
+    for (const composed of received)
+      expect(drawnTexts(composed)).toContainEqual(expect.stringMatching(/[a-z]-$/u));
   });
 
   test("sends only the paragraphs that changed", ({ compose }) => {
