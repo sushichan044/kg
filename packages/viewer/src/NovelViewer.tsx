@@ -128,6 +128,10 @@ function fallbackFontFamily(family: string): string {
   return separator === -1 ? family : family.slice(separator + 1).trim();
 }
 
+function diagnosticKey(pageIndex: number, id: string): string {
+  return `${pageIndex}:${id}`;
+}
+
 function NovelViewerRenderer({
   ref,
   composed,
@@ -148,7 +152,8 @@ function NovelViewerRenderer({
   const { pages, geometry } = composed.layout;
   const rootRef = useRef<HTMLDivElement>(null);
   const viewportRef = useRef<HTMLDivElement>(null);
-  const pageRefs = useRef<Array<HTMLElement | null>>([]);
+  const pageRefs = useRef(new Map<number, HTMLElement>());
+  // 描き直しを待つページには前の診断が残り、同じ診断の要素が 2 つのページにあることがある
   const diagnosticRefs = useRef(new Map<string, HTMLElement>());
   const pendingDiagnosticRef = useRef<string | null>(null);
   const [diagnosticRequests, setDiagnosticRequests] = useState(0);
@@ -181,14 +186,14 @@ function NovelViewerRenderer({
   // まだ描いていないページの診断へは、そのページを先に描かせてから移動する
   const showDiagnostic = useEffectEvent((id: string) => {
     pendingDiagnosticRef.current = null;
-    const element = diagnosticRefs.current.get(id);
+    const target = diagnostics.find((diagnostic) => diagnostic.id === id);
+    if (target === undefined) return;
+    const page = pages.findIndex((candidate) => pageDiagnostics(candidate, [target]).length > 0);
+    const element = diagnosticRefs.current.get(diagnosticKey(page, id));
     if (element !== undefined) {
       element.scrollIntoView({ block: "center", inline: "center" });
       return;
     }
-    const target = diagnostics.find((diagnostic) => diagnostic.id === id);
-    if (target === undefined) return;
-    const page = pages.findIndex((candidate) => pageDiagnostics(candidate, [target]).length > 0);
     // 描いてあっても帯が無い診断は、待っても現れない
     if (page === -1 || contents[page]?.content?.diagnostics === diagnostics) return;
     pendingDiagnosticRef.current = id;
@@ -202,7 +207,7 @@ function NovelViewerRenderer({
         const target = Math.min(Math.max(Math.trunc(index), 0), pages.length - 1);
         visiblePageRef.current = target;
         setVisiblePage(target);
-        pageRefs.current[target]?.scrollIntoView({ block: "start" });
+        pageRefs.current.get(target)?.scrollIntoView({ block: "start" });
       },
       scrollToDiagnostic: (id: string) => {
         pendingDiagnosticRef.current = id;
@@ -270,7 +275,7 @@ function NovelViewerRenderer({
       },
       { root: viewport, threshold: [0.25, 0.5, 0.75] },
     );
-    for (const page of pageRefs.current) if (page !== null) observer.observe(page);
+    for (const page of pageRefs.current.values()) observer.observe(page);
     return () => {
       observer.disconnect();
     };
@@ -316,12 +321,18 @@ function NovelViewerRenderer({
     "--kgv-folio-top": `${10 * (value / 100)}mm`,
   };
   const ruleCellCount = Math.ceil(composed.settings.flow.lineLengthEm);
-  const registerPage = (pageIndex: number, element: HTMLElement | null) => {
-    pageRefs.current[pageIndex] = element;
+  const registerPage = (pageIndex: number, element: HTMLElement) => {
+    pageRefs.current.set(pageIndex, element);
+    return () => {
+      pageRefs.current.delete(pageIndex);
+    };
   };
-  const registerDiagnostic = (id: string, element: HTMLButtonElement | null) => {
-    if (element === null) diagnosticRefs.current.delete(id);
-    else diagnosticRefs.current.set(id, element);
+  const registerDiagnostic = (pageIndex: number, id: string, element: HTMLElement) => {
+    const key = diagnosticKey(pageIndex, id);
+    diagnosticRefs.current.set(key, element);
+    return () => {
+      diagnosticRefs.current.delete(key);
+    };
   };
 
   return (

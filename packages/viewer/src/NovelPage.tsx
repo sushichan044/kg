@@ -1,6 +1,6 @@
 import type { DiagnosticSeverity, ManuscriptDiagnostic } from "@sushichan044/kg-core";
 import { memo, useState } from "react";
-import type { CSSProperties, RefCallback, RefObject } from "react";
+import type { CSSProperties, RefObject } from "react";
 
 import { annotationsForRange, decorationStyle, renderRuby, wrapAnnotations } from "./annotations";
 import type { PositionedStyle } from "./annotations";
@@ -44,8 +44,8 @@ type NovelPageProps = Readonly<{
   ruleCellCount: number;
   activeDiagnosticId: string | null;
   container: RefObject<HTMLDivElement | null>;
-  registerPage: (pageIndex: number, element: HTMLElement | null) => void;
-  registerDiagnostic: (id: string, element: HTMLButtonElement | null) => void;
+  registerPage: (pageIndex: number, element: HTMLElement) => () => void;
+  registerDiagnostic: (pageIndex: number, id: string, element: HTMLElement) => () => void;
   onDiagnosticSelect: (diagnostic: ManuscriptDiagnostic) => void;
 }>;
 
@@ -107,9 +107,8 @@ const PageBody = memo(function PageBody({
       "--kgv-band-offset": offsetEm,
     };
     const active = diagnostic.id === activeDiagnosticId;
-    const register: RefCallback<HTMLButtonElement> = (element) => {
-      registerDiagnostic(diagnostic.id, element);
-    };
+    const register = (element: HTMLButtonElement) =>
+      registerDiagnostic(pageIndex, diagnostic.id, element);
 
     return (
       <span key={diagnostic.id}>
@@ -137,9 +136,7 @@ const PageBody = memo(function PageBody({
 
   return (
     <section
-      ref={(element) => {
-        registerPage(pageIndex, element);
-      }}
+      ref={(element: HTMLElement) => registerPage(pageIndex, element)}
       data-page-index={pageIndex}
       data-page-side={pageSide}
       style={gridRow === undefined ? undefined : { gridRow }}
