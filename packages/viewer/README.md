@@ -55,6 +55,9 @@ export function Preview({ source }: { source: string }) {
 `output` is `null` until the first result. `NovelViewer` then shows a blank page in the
 paper size of `settings`. An empty manuscript is a blank page too.
 
+Pass `source` on every edit, without a debounce. `useManuscript` skips outdated input itself,
+and with a long manuscript, a state update from a timer can wait until every page is drawn.
+
 `NovelViewer` fills the height of its parent, so give the parent a height.
 
 With Vite, add this to `vite.config.ts`:
