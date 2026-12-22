@@ -1,31 +1,33 @@
 /* 任意の既定の見た目。小説プレビューの描画に、ここにある規則は必要ない。利用者は
-   このファイルを読み込まず、文書化されたクラスと data 属性の取り決めに沿って
-   自分でスタイルを付けてもよい。
+   このファイルを読み込まず、README に載せたクラスと data 属性に自分でスタイルを
+   付けてもよい。
 
    structural.css と同じく、このファイルも意図的にレイヤーに入れず、パッケージの
    クラスで指定する。これにより、全称セレクターや要素セレクターのリセットで既定の
-   見た目が消えるのを防ぐ。意図して上書きするときは、このファイルの後に読み込む
-   同じ詳細度のセレクターを使う。
+   見た目が消えるのを防ぐ。
 
-   DiagnosticList は、ドロワーやダイアログなど .kgv-viewer の外に描画されることが
-   多く、その場合は以下で宣言するトークンが届かない。そのため、その規則では
-   リテラルのフォールバック付きでトークンを読む。 */
+   どの規則も詳細度をクラス 1 つ分にそろえ、状態や属性の条件は :where() に入れる。
+   利用者は、このファイルの後に読み込むクラス 1 つのセレクターで必ず上書きできる。 */
 
-.kgv-viewer {
+/* 既定値を詳細度 0 で :root に置くので、どの祖先で指定しても、読み込み順によらず
+   利用者の値が勝つ。.kgv-viewer の外に描画する DiagnosticList にも届く。
+
+   紙面（paper と text）と、診断の吹き出しやボタン（panel と panel-text）は、
+   それぞれ地と文字の組で指定する。境界線は文字色から作る。 */
+:where(:root, :host) {
   --kgv-surface: #fff;
   --kgv-paper: #fff;
   --kgv-text: #000;
-  /* 二次的なテキスト。--kgv-surface と --kgv-controls-surface のどちらの上でも
-       4.5:1 を上回るようにする。不透明度による減光では、これを保証できない。 */
-  --kgv-text-muted: #000;
+  --kgv-page-shadow: 0 1px 4px rgb(0 0 0 / 15%);
   --kgv-grid: rgb(0 174 204 / 30%);
-  --kgv-accent: #000;
-  --kgv-marker: #c94d54;
+  --kgv-grid-width: 1px;
+  --kgv-diagnostic: #c94d54;
+  --kgv-panel: #fff;
+  --kgv-panel-text: #000;
   --kgv-focus: #738299;
-  --kgv-controls-surface: #fff;
-  --kgv-padding: 2rem;
-  --kgv-rule-width: 1px;
+}
 
+.kgv-viewer {
   color-scheme: light;
   color: var(--kgv-text);
   background: var(--kgv-surface);
@@ -33,7 +35,7 @@
 
 .kgv-page {
   background: var(--kgv-paper);
-  box-shadow: 0 1px 4px rgb(0 0 0 / 15%);
+  box-shadow: var(--kgv-page-shadow);
 }
 
 /* 1 行分の罫線。罫線レイヤーの各ボックスが自分の天と左右を描き、最後のボックスが
@@ -46,26 +48,26 @@
    およそ 5 本に 1 本の罫が黙って抜け落ちる。罫を各ボックス自身のボーダーとして描けば、
    すべての罫が残る。 */
 .kgv-rule-cell {
-  border-block-start: var(--kgv-rule-width) solid var(--kgv-grid);
-  border-inline: var(--kgv-rule-width) solid var(--kgv-grid);
+  border-block-start: var(--kgv-grid-width) solid var(--kgv-grid);
+  border-inline: var(--kgv-grid-width) solid var(--kgv-grid);
 }
 
-.kgv-rule-cell:last-child {
-  border-block-end: var(--kgv-rule-width) solid var(--kgv-grid);
+.kgv-rule-cell:where(:last-child) {
+  border-block-end: var(--kgv-grid-width) solid var(--kgv-grid);
 }
 
 /* 診断のあるこま自体に色を付ける。縦に隣り合うこまが、1 つのマーカーを共有しないようにするため。 */
-.kgv-cell[data-diagnostic] {
-  background: color-mix(in srgb, var(--kgv-marker) 16%, transparent);
+.kgv-cell:where([data-diagnostic]) {
+  background: color-mix(in srgb, var(--kgv-diagnostic) 16%, transparent);
 }
 
-.kgv-cell[data-diagnostic]:is(:hover, [data-popup-open], [data-diagnostic-active]) {
-  background: color-mix(in srgb, var(--kgv-marker) 24%, transparent);
-  outline: 1px solid color-mix(in srgb, var(--kgv-marker) 60%, transparent);
+.kgv-cell:where([data-diagnostic]:is(:hover, [data-popup-open], [data-diagnostic-active])) {
+  background: color-mix(in srgb, var(--kgv-diagnostic) 24%, transparent);
+  outline: 1px solid color-mix(in srgb, var(--kgv-diagnostic) 60%, transparent);
   outline-offset: -1px;
 }
 
-.kgv-diagnostic-trigger:focus-visible {
+.kgv-diagnostic-trigger:where(:focus-visible) {
   outline: 2px solid var(--kgv-focus);
   outline-offset: 2px;
 }
@@ -74,31 +76,41 @@
   gap: 0.4rem;
 }
 
-.kgv-diagnostics button {
+.kgv-diagnostic-jump {
+  margin-block-start: 0.5rem;
   padding: 0.55rem;
-  border: 1px solid rgb(0 0 0 / 35%);
+  border: 1px solid color-mix(in srgb, currentColor 35%, transparent);
   border-radius: 3px;
-  background: var(--kgv-controls-surface, #fff);
+  background: var(--kgv-panel);
+  color: var(--kgv-panel-text);
 }
 
-.kgv-diagnostics button:focus-visible {
-  outline: 2px solid var(--kgv-focus, #738299);
+.kgv-diagnostic-jump:where(:focus-visible) {
+  outline: 2px solid var(--kgv-focus);
   outline-offset: 2px;
 }
 
-.kgv-diagnostics button[aria-current="true"] {
-  border-color: var(--kgv-focus, #738299);
-  outline: 1px solid var(--kgv-focus, #738299);
+.kgv-diagnostic-jump:where([aria-current="true"]) {
+  border-color: var(--kgv-focus);
+  outline: 1px solid var(--kgv-focus);
 }
 
 .kgv-diagnostic-location {
-  color: var(--kgv-text-muted, #000);
   font-size: 0.8rem;
   font-variant-numeric: tabular-nums;
 }
 
-.kgv-diagnostics-empty {
-  color: var(--kgv-text-muted, #000);
+.kgv-diagnostic-popover {
+  border: 1px solid color-mix(in srgb, currentColor 35%, transparent);
+  border-radius: 4px;
+  background: var(--kgv-panel);
+  color: var(--kgv-panel-text);
+  box-shadow: 0 4px 20px rgb(0 0 0 / 18%);
+}
+
+.kgv-diagnostic-item {
+  padding: 0.75rem;
+  border-block-end: 1px solid color-mix(in srgb, currentColor 15%, transparent);
 }
 
 @media (forced-colors: active) {
@@ -106,34 +118,17 @@
     border-color: CanvasText;
   }
 
-  .kgv-cell[data-diagnostic] {
+  .kgv-cell:where([data-diagnostic]) {
     outline: 1px dashed LinkText;
     outline-offset: -1px;
   }
 
-  .kgv-cell[data-diagnostic]:is(:hover, [data-popup-open], [data-diagnostic-active]) {
+  .kgv-cell:where([data-diagnostic]:is(:hover, [data-popup-open], [data-diagnostic-active])) {
     outline: 1px solid Highlight;
   }
 
-  .kgv-diagnostics button[aria-current="true"] {
+  .kgv-diagnostic-jump:where([aria-current="true"]) {
     border-color: Highlight;
     outline-color: Highlight;
   }
-}
-
-.kgv-diagnostic-popover {
-  border: 1px solid rgb(0 0 0 / 35%);
-  border-radius: 4px;
-  background: var(--kgv-controls-surface, #fff);
-  color: var(--kgv-text, #000);
-  box-shadow: 0 4px 20px rgb(0 0 0 / 18%);
-}
-
-.kgv-diagnostics > li {
-  padding: 0.75rem;
-  border-block-end: 1px solid rgb(0 0 0 / 15%);
-}
-
-.kgv-diagnostic-jump {
-  margin-block-start: 0.5rem;
 }

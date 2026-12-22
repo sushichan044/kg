@@ -42,15 +42,39 @@ const DEFAULT_ZOOM = { value: 100, min: 1, max: Number.MAX_SAFE_INTEGER, step: 1
 
 export type NovelViewerProps = Readonly<{
   composed: NovelComposedManuscript;
+  /**
+   * 組版に使った書体 省略すると書体を読み込み、その実測値で組版し直す
+   */
   typography?: RenderTypography;
   diagnostics?: readonly ManuscriptDiagnostic[];
+  /**
+   * 選択中の診断 変わるとその位置までスクロールする
+   */
   activeDiagnosticId?: string | null;
+  /**
+   * 拡大率をアプリ側で持つときに渡す
+   */
   zoom?: NovelViewerZoom;
+  /**
+   * ページ全体が収まる拡大率に合わせ続ける
+   */
   fit?: boolean;
+  /**
+   * 原稿用紙のような罫線を描く 既定は `true`
+   */
   showGrid?: boolean;
+  /**
+   * 見開きで並べる
+   */
   spread?: boolean;
+  /**
+   * 1 ページ目を置く側 既定は `"right"`
+   */
   startPageSide?: "left" | "right";
   ariaLabel?: string;
+  /**
+   * ルート要素 `.kgv-viewer` に足すクラス
+   */
   className?: string;
   onViewEvent?: (event: NovelViewEvent) => void;
   onDiagnosticSelect?: (diagnostic: ManuscriptDiagnostic) => void;

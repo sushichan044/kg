@@ -7,7 +7,16 @@
    気づかないうちに崩しかねない。クラスセレクターなら、これらの要素セレクターや
    全称セレクターより優先される。規則を意図して上書きするときは、このファイルの
    後に読み込む同じ詳細度のセレクターを使う。theme.css も、既定の見た目について
-   同じ方針を取る。 */
+   同じ方針を取る。
+
+   公開するカスタムプロパティは README の表に載せたものだけで、他は内部の値である。
+   既定値は :root に詳細度 0 で置く。.kgv-viewer に置くと、祖先で指定した値が
+   そこで上書きされて届かない。 */
+
+:where(:root, :host) {
+  --kgv-padding: 2rem;
+  --kgv-page-gap: 2rem;
+}
 
 .kgv-viewer {
   container: kgv-viewer / inline-size;
@@ -50,9 +59,8 @@
   min-block-size: 0;
   block-size: 100%;
   overflow: auto;
-  /* fit-zoom のエフェクトがこのパディングを測定するので、--kgv-padding を宣言する
-     theme.css を読み込まない場合にも値が要る。 */
-  padding: var(--kgv-padding, 2rem);
+  /* fit-zoom のエフェクトがこのパディングを測定する。 */
+  padding: var(--kgv-padding);
   overscroll-behavior: contain;
 }
 
@@ -62,7 +70,7 @@
   align-items: center;
   inline-size: max-content;
   min-inline-size: 100%;
-  gap: 2rem;
+  gap: var(--kgv-page-gap);
 }
 
 .kgv-stack[data-spread] {
@@ -433,7 +441,7 @@
   }
 }
 
-.kgv-diagnostic-message p {
+.kgv-diagnostic-message :where(p) {
   margin: 0 0 0.5rem;
   overflow-wrap: anywhere;
   user-select: text;
@@ -447,7 +455,7 @@
   list-style: none;
 }
 
-.kgv-diagnostics button {
+.kgv-diagnostic-jump {
   box-sizing: border-box;
   display: grid;
   inline-size: 100%;
@@ -465,7 +473,7 @@
 }
 
 @media (pointer: coarse) {
-  .kgv-diagnostics button {
+  .kgv-diagnostic-jump {
     min-inline-size: 2.75rem;
     min-block-size: 2.75rem;
   }
