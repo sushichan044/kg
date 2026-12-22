@@ -74,8 +74,11 @@ the comma of an approximate number (`二、三人`) or a digit group (`一、二
 the middle dot of a decimal (`三・一四`) solid, and kg also keeps them on one line.
 Kanji alone cannot always tell a number from a list, so kg requires consecutive
 digits for an approximation and exactly three digits after a group separator;
-`一、二、三` and `唯一、二人` keep ordinary comma spacing. A half-width number with a
-decimal point, comma, or colon, such as `3.14`, is one sideways run.
+`一、二、三` and `唯一、二人` keep ordinary comma spacing.
+
+Half-width numbers and names keep their symbols in one sideways run: `3.14`,
+`12:30`, `3-5`, `$100`, `C++`. `⋯` (U+22EF) is not listed in the appendix but is
+typed in place of `…`, so it is a full-em cl-08 character.
 
 Boundary preparation distinguishes identical cl-08 characters from unlike marks.
 The upper/lower kana-repeat pairs `〳〵` and `〴〵` also bind. Supported dash
