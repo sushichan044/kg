@@ -65,36 +65,32 @@ export const CandidateLine = {
       pairValues.find(({ slot }) => slot.kind === "gap" && slot.boundary === end)?.spacing
         .naturalWidthEm ?? 0;
     const hasFinalStretch = finalExpansion.slots.length > 0;
+    // 行を調整しないときの値。アキは候補ごとに一度だけ計算すればよいので、ここには含めない。
+    const unadjusted = {
+      start,
+      contentStart,
+      end,
+      suppressedIndexes,
+      inlineSizeEm: naturalSizeEm,
+      hangingIndex: null,
+      deformationRatio: 0,
+      deformationCost: 0,
+      finalExpansionBadness: 0,
+    } as const;
 
     if (terminal && overflow <= EPSILON) {
       return {
-        start,
-        contentStart,
-        end,
-        suppressedIndexes,
+        ...unadjusted,
         ...naturalSpacings(pairValues),
-        inlineSizeEm: naturalSizeEm,
         break: { kind: "paragraph-end" },
-        hangingIndex: null,
-        deformationRatio: 0,
-        deformationCost: 0,
-        finalExpansionBadness: 0,
       };
     }
 
     if (Math.abs(overflow) <= EPSILON) {
       return {
-        start,
-        contentStart,
-        end,
-        suppressedIndexes,
+        ...unadjusted,
         ...naturalSpacings(pairValues),
-        inlineSizeEm: naturalSizeEm,
         break: { kind: "natural" },
-        hangingIndex: null,
-        deformationRatio: 0,
-        deformationCost: 0,
-        finalExpansionBadness: 0,
       };
     }
 
@@ -108,17 +104,12 @@ export const CandidateLine = {
       const chargeableCapacity = capacity - freeShrinkCapacity;
       const chargeableShrink = Math.max(0, overflow - shrunk.freeEm);
       return {
-        start,
-        contentStart,
-        end,
-        suppressedIndexes,
+        ...unadjusted,
         ...shrunk.spacings,
         inlineSizeEm: lineLengthEm,
         break: { kind: "shrunk" },
-        hangingIndex: null,
         deformationRatio: chargeableCapacity <= EPSILON ? 0 : chargeableShrink / chargeableCapacity,
         deformationCost: shrunk.deformationCost,
-        finalExpansionBadness: 0,
       };
     }
 
@@ -130,17 +121,12 @@ export const CandidateLine = {
       naturalSizeEm - lastAdvance - trailingSpacing <= lineLengthEm + EPSILON
     ) {
       return {
-        start,
-        contentStart,
-        end,
-        suppressedIndexes,
+        ...unadjusted,
         ...hangingSpacings(pairValues, end),
         inlineSizeEm: naturalSizeEm - lastAdvance - trailingSpacing,
         break: { kind: "hanging" },
         hangingIndex: lastVisible,
         deformationRatio: overflow / Math.max(lastAdvance, EPSILON),
-        deformationCost: 0,
-        finalExpansionBadness: 0,
       };
     }
 
@@ -152,14 +138,10 @@ export const CandidateLine = {
 
     if (stretched !== null && stretched.unabsorbedEm <= EPSILON) {
       return {
-        start,
-        contentStart,
-        end,
-        suppressedIndexes,
+        ...unadjusted,
         ...stretched.spacings,
         inlineSizeEm: lineLengthEm,
         break: { kind: "stretched" },
-        hangingIndex: null,
         deformationRatio:
           stretched.finalStretchPerSlotEm > 0
             ? 1 + stretched.finalStretchPerSlotEm
@@ -172,17 +154,10 @@ export const CandidateLine = {
     }
 
     return {
-      start,
-      contentStart,
-      end,
-      suppressedIndexes,
+      ...unadjusted,
       ...naturalSpacings(pairValues),
-      inlineSizeEm: naturalSizeEm,
       break: { kind: "forced" },
-      hangingIndex: null,
       deformationRatio: Math.abs(naturalSizeEm - lineLengthEm) / Math.max(lineLengthEm, EPSILON),
-      deformationCost: 0,
-      finalExpansionBadness: 0,
     };
   },
 } as const;

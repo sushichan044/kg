@@ -1,6 +1,8 @@
 import { Tooltip } from "@base-ui/react/tooltip";
 import type { ComponentProps } from "react";
 
+import { classNames } from "./class-names";
+
 type IconButtonProps = Omit<ComponentProps<"button">, "aria-label"> & {
   label: string;
   shortcut?: string;
@@ -11,7 +13,7 @@ export function IconButton({ label, shortcut, children, className, ...props }: I
     <Tooltip.Root>
       <Tooltip.Trigger
         render={<button type="button" {...props} />}
-        className={["icon-button", className].filter(Boolean).join(" ")}
+        className={classNames("icon-button", className)}
         aria-label={label}
         delay={400}
       >
