@@ -23,6 +23,7 @@ const maxRequestBodyBytes = 1 << 20
 //   - Cross-site POST: a hostile page can send a POST without a CORS preflight
 //     if it uses text/plain or a form encoding.
 //     Requiring application/json forces a preflight, which kg never answers.
+//     A PUT always needs a preflight, whatever its content type.
 //
 // The kg CLI sends no Origin and always sets Content-Type: application/json.
 func loopbackGuard(port int, next http.Handler) http.Handler {

@@ -1,6 +1,6 @@
 // Package server owns filesystem access and watching for kg. It exposes a small
-// HTTP interface: listing the watched text files, reading one file, and
-// notifying the browser over server-sent events when the catalog or a file
+// HTTP interface: listing the watched text files, reading and saving one file,
+// and notifying the browser over server-sent events when the catalog or a file
 // changes. It is the only filesystem watcher in the application.
 package server
 
@@ -29,6 +29,10 @@ type Server struct {
 	mu    sync.RWMutex
 	byID  map[string]File
 	order []File
+
+	// saveMu serializes saves, so two saves based on the same revision cannot
+	// both pass the revision check.
+	saveMu sync.Mutex
 
 	hub    *hub
 	logger *slog.Logger
@@ -134,6 +138,7 @@ func (s *Server) Handler(spa http.Handler, port int) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /_/api/files", s.handleListFiles)
 	mux.HandleFunc("GET /_/api/files/{id}/content", s.handleFileContent)
+	mux.HandleFunc("PUT /_/api/files/{id}/content", s.handleSaveFileContent)
 	mux.HandleFunc("GET /_/api/status", s.handleStatus)
 	mux.HandleFunc("POST /_/api/roots", s.handleAddRoots)
 	mux.HandleFunc("POST /_/api/shutdown", s.handleShutdown)
@@ -194,28 +199,6 @@ func (s *Server) handleStatus(w http.ResponseWriter, _ *http.Request) {
 		FileCount: len(s.Files()),
 		Roots:     roots,
 	})
-}
-
-func (s *Server) handleFileContent(w http.ResponseWriter, r *http.Request) {
-	f, ok := s.fileByID(r.PathValue("id"))
-	if !ok {
-		http.Error(w, "file not found", http.StatusNotFound)
-
-		return
-	}
-
-	content, err := os.ReadFile(f.AbsPath)
-	if err != nil {
-		s.logger.WarnContext(r.Context(), "read file", "path", f.AbsPath, "error", err)
-		http.Error(w, "read failed", http.StatusInternalServerError)
-
-		return
-	}
-
-	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
-	if _, writeErr := w.Write(content); writeErr != nil {
-		s.logger.WarnContext(r.Context(), "write response", "path", f.AbsPath, "error", writeErr)
-	}
 }
 
 // statusResponse describes the daemon itself, not its catalog: the CLI polls it
