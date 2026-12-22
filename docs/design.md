@@ -92,6 +92,13 @@ it, so an application that only parses and composes never pulls the rules in.
 Diagnostics stay in the root entry regardless, because parser warnings travel as
 the same type.
 
+### Books
+
+`composeBook` composes each part of a book separately, then arranges the composed pages: it assigns page numbers and
+sides, inserts blank pages, and asks the caller's callbacks for running heads and folios. Composed sections know
+nothing about their page numbers, so a change in one section never recomposes another
+([ADR 0009](adr/0009-arrange-composed-sections-into-a-book.md)).
+
 ## Runtime validation
 
 Core exports Valibot schemas for its public DTOs and settings. TypeScript types
