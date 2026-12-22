@@ -86,6 +86,8 @@ export function ManuscriptEditor({
   const [composing, setComposing] = useState(false);
   const [hovered, setHovered] = useState<HoveredMark | null>(null);
   const root = useRef<HTMLDivElement>(null);
+  // ProseMirror の composing は確定した文字を反映する前に下りることがあるので、自分で覚える
+  const withholding = useRef(false);
   const compositionEnd = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   const editor = useEditor({
@@ -104,7 +106,7 @@ export function ManuscriptEditor({
     },
     onUpdate: ({ editor: updated }) => {
       setHovered(null);
-      if (!updated.view.composing) onSourceChange?.(readSource(updated.state.doc.content));
+      if (!withholding.current) onSourceChange?.(readSource(updated.state.doc.content));
     },
   });
 
@@ -177,6 +179,7 @@ export function ManuscriptEditor({
         }}
         onCompositionStart={() => {
           clearTimeout(compositionEnd.current);
+          withholding.current = true;
           setComposing(true);
           onComposingChange?.(true);
         }}
@@ -184,6 +187,7 @@ export function ManuscriptEditor({
           clearTimeout(compositionEnd.current);
           // ProseMirror が確定した文字を文書に反映するのを待つ
           compositionEnd.current = setTimeout(() => {
+            withholding.current = false;
             if (editor !== null) onSourceChange?.(readSource(editor.state.doc.content));
             setComposing(false);
             onComposingChange?.(false);
