@@ -1,4 +1,10 @@
-import { composeManuscript, FontPreset } from "@sushichan044/kg-core";
+import {
+  composeManuscript,
+  FontPreset,
+  NovelCompositionSettings,
+  novelComposer,
+  parseManuscript,
+} from "@sushichan044/kg-core";
 import type {
   ComposedBook,
   ManuscriptDiagnostic,
@@ -71,7 +77,14 @@ type CommonProps = Readonly<{
 
 export type NovelViewerProps = CommonProps &
   Readonly<{
-    composed: NovelComposedManuscript;
+    /**
+     * 組版結果 まだ無いときは null を渡すと、白いページを 1 枚表示する
+     */
+    composed: NovelComposedManuscript | null;
+    /**
+     * 白いページの判型と余白を決める組版設定 省略すると既定の設定を使う
+     */
+    settings?: NovelCompositionSettings;
     /**
      * 組版に使った書体 省略すると書体を読み込み、その実測値で組版し直す
      */
@@ -96,6 +109,9 @@ export type BookViewerProps = CommonProps &
   }>;
 
 type ViewerProps = NovelViewerProps | BookViewerProps;
+
+type ComposedNovelViewerProps = Omit<NovelViewerProps, "composed" | "settings"> &
+  Readonly<{ composed: NovelComposedManuscript }>;
 
 export type NovelViewerZoom = Readonly<{
   value: number;
@@ -190,7 +206,8 @@ function NovelViewerRenderer({
   className,
   onViewEvent,
   onDiagnosticSelect,
-}: ViewerProps) {
+  blank = false,
+}: (ComposedNovelViewerProps | BookViewerProps) & Readonly<{ blank?: boolean }>) {
   const byPart = useDiagnosticsByPart(diagnostics, isBook(composed) ? composed.parts.length : 1);
   const {
     kind,
@@ -402,6 +419,7 @@ function NovelViewerRenderer({
       ref={rootRef}
       className={joinClassNames("kgv-viewer", className)}
       aria-label={ariaLabel}
+      aria-busy={blank || undefined}
       lang="ja"
       data-typography={usesTypography ? selectedFont.id : undefined}
     >
@@ -455,7 +473,7 @@ function useMeasuredComposition(
   return { prepared, composed };
 }
 
-function MeasuredNovelViewer(props: NovelViewerProps) {
+function MeasuredNovelViewer(props: ComposedNovelViewerProps) {
   const state = useTypography(props.composed.settings.appearance.fontPreset);
   if (state.kind === "failed") return <TypographyStatus state={state} />;
   return <ComposedNovelViewer {...props} typography={state.typography} />;
@@ -464,7 +482,7 @@ function MeasuredNovelViewer(props: NovelViewerProps) {
 function ComposedNovelViewer({
   typography,
   ...props
-}: NovelViewerProps & Readonly<{ typography: ReadyTypography }>) {
+}: ComposedNovelViewerProps & Readonly<{ typography: ReadyTypography }>) {
   const { prepared, composed } = useMeasuredComposition(
     props.composed.parsed,
     props.composed.settings,
@@ -485,7 +503,7 @@ function ComposedNovelViewer({
   );
 }
 
-function AutomaticNovelViewer(props: NovelViewerProps) {
+function AutomaticNovelViewer(props: ComposedNovelViewerProps) {
   const cache = use(TypographyContext);
   const viewer = (
     <Suspense fallback={<TypographyLoading />}>
@@ -503,15 +521,39 @@ function AutomaticNovelViewer(props: NovelViewerProps) {
 }
 
 function showsBook(props: ViewerProps): props is BookViewerProps {
-  return isBook(props.composed);
+  return props.composed !== null && isBook(props.composed);
+}
+
+// 本文が無ければ字幅を測らないので、書体を待たずに組める
+function composeBlankPage(settings: NovelCompositionSettings): NovelComposedManuscript | null {
+  const parsed = parseManuscript("");
+  if (!parsed.ok) return null;
+  const composed = composeManuscript(parsed.value, { composer: novelComposer, settings });
+  return composed.ok ? composed.value : null;
+}
+
+function TypographyMismatch() {
+  return <p role="alert">書体と組版設定が一致しません。</p>;
 }
 
 export function NovelViewer(props: ViewerProps) {
-  const { appearance } = showsBook(props)
-    ? props.composed.settings.composition
-    : props.composed.settings;
-  if (props.typography !== undefined && props.typography.fontPreset !== appearance.fontPreset)
-    return <p role="alert">書体と組版設定が一致しません。</p>;
-  if (showsBook(props) || props.typography !== undefined) return <NovelViewerRenderer {...props} />;
-  return <AutomaticNovelViewer {...props} />;
+  if (showsBook(props)) {
+    const { fontPreset } = props.composed.settings.composition.appearance;
+    if (props.typography.fontPreset !== fontPreset) return <TypographyMismatch />;
+    return <NovelViewerRenderer {...props} />;
+  }
+  const { composed, settings = NovelCompositionSettings.defaults, ...rest } = props;
+  if (composed === null) {
+    const blankPage = composeBlankPage(settings);
+    if (blankPage === null) return <p role="alert">原稿を組版できませんでした。</p>;
+    // 組版結果が届いたあとも同じ要素を使い、拡大率などの状態を引き継ぐ
+    return (
+      <NovelViewerRenderer {...rest} composed={blankPage} diagnostics={NO_DIAGNOSTICS} blank />
+    );
+  }
+  const { typography } = rest;
+  if (typography === undefined) return <AutomaticNovelViewer {...rest} composed={composed} />;
+  if (typography.fontPreset !== composed.settings.appearance.fontPreset)
+    return <TypographyMismatch />;
+  return <NovelViewerRenderer {...rest} composed={composed} />;
 }

@@ -258,3 +258,18 @@ test("does not draw anything again when new callbacks decide the same text", asy
   observer.disconnect();
   expect(mutations).toEqual([]);
 });
+
+test("shows a blank page in the same viewer until the book arrives", async ({ output }) => {
+  const { container, rerender } = await render(
+    <NovelViewer composed={null} settings={SETTINGS.composition} />,
+  );
+  const viewer = find(container, ".kgv-viewer");
+  const blank = { busy: viewer.ariaBusy, pages: container.querySelectorAll(".kgv-page").length };
+
+  await rerender(<NovelViewer {...output} />);
+
+  expect(blank).toEqual({ busy: "true", pages: 1 });
+  expect(find(container, ".kgv-viewer")).toBe(viewer);
+  expect(viewer.ariaBusy).toBeNull();
+  expect(container.querySelectorAll(".kgv-page")).toHaveLength(output.composed.pages.length);
+});

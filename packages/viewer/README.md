@@ -26,29 +26,34 @@ import "@sushichan044/kg-viewer/styles.css";
 const createWorker = () =>
   new Worker(new URL("./kg.worker.ts", import.meta.url), { type: "module" });
 
+const settings = NovelCompositionSettings.defaults;
+
 export function Preview({ source }: { source: string }) {
   const { output } = useManuscript({
     source,
     notation: "kakuyomu", // or "pixiv"
-    settings: NovelCompositionSettings.defaults,
+    settings,
     worker: createWorker,
   });
-  if (output === null) return <p>Loading...</p>;
 
   return (
     <>
       <div className="preview" style={{ height: "80dvh" }}>
         <NovelViewer
-          composed={output.composed}
-          typography={output.typography}
-          diagnostics={output.diagnostics}
+          composed={output?.composed ?? null}
+          settings={settings}
+          typography={output?.typography}
+          diagnostics={output?.diagnostics}
         />
       </div>
-      <DiagnosticList diagnostics={output.diagnostics} />
+      {output && <DiagnosticList diagnostics={output.diagnostics} />}
     </>
   );
 }
 ```
+
+`output` is `null` until the first result. `NovelViewer` then shows a blank page in the
+paper size of `settings`. An empty manuscript is a blank page too.
 
 `NovelViewer` fills the height of its parent, so give the parent a height.
 
@@ -93,13 +98,15 @@ import { EditorContent, useEditor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import { useState } from "react";
 
+const settings = NovelCompositionSettings.defaults;
+
 function Workspace({ initialSource }: { initialSource: string }) {
   const [source, setSource] = useState(initialSource);
   const [hovered, setHovered] = useState<HoveredDiagnostics | null>(null);
   const { output, results } = useManuscript({
     source,
     notation: "kakuyomu",
-    settings: NovelCompositionSettings.defaults,
+    settings,
     worker: createWorker, // from the quick start
   });
   const editor = useEditor({
@@ -116,16 +123,15 @@ function Workspace({ initialSource }: { initialSource: string }) {
     <>
       <EditorContent editor={editor} />
       {hovered && <DiagnosticPopover {...hovered} onClose={() => setHovered(null)} />}
-      {output && (
-        <NovelViewer
-          composed={output.composed}
-          typography={output.typography}
-          diagnostics={output.diagnostics}
-          onDiagnosticSelect={({ id }) =>
-            editor?.chain().focus().selectManuscriptDiagnostic(id).run()
-          }
-        />
-      )}
+      <NovelViewer
+        composed={output?.composed ?? null}
+        settings={settings}
+        typography={output?.typography}
+        diagnostics={output?.diagnostics}
+        onDiagnosticSelect={({ id }) =>
+          editor?.chain().focus().selectManuscriptDiagnostic(id).run()
+        }
+      />
     </>
   );
 }
@@ -356,7 +362,8 @@ Only `composed` is required.
 
 | Prop                 | Description                                                                         |
 | -------------------- | ----------------------------------------------------------------------------------- |
-| `composed`           | The typeset manuscript                                                              |
+| `composed`           | The typeset manuscript, or `null` for a blank page                                  |
+| `settings`           | Layout settings of the blank page. Defaults to `NovelCompositionSettings.defaults`  |
 | `typography`         | The fonts used to typeset it. See [below](#display-a-manuscript-composed-elsewhere) |
 | `diagnostics`        | Diagnostics to highlight                                                            |
 | `activeDiagnosticId` | The selected diagnostic. The viewer scrolls to it                                   |
@@ -390,6 +397,8 @@ running heads (柱), and page numbers. Pass its output to `NovelViewer`:
 import { BookSettings } from "@sushichan044/kg-core";
 import { NovelViewer, useBook } from "@sushichan044/kg-viewer";
 
+const settings = BookSettings.defaults;
+
 const { output } = useBook({
   book: {
     title: "夜の図書館",
@@ -399,11 +408,11 @@ const { output } = useBook({
       { kind: "section", source, notation: "kakuyomu" },
     ],
   },
-  settings: BookSettings.defaults,
+  settings,
   worker: createWorker,
 });
 
-if (output === null) return <p>Loading...</p>;
+if (output === null) return <NovelViewer composed={null} settings={settings.composition} spread />;
 return <NovelViewer {...output} spread />;
 ```
 
