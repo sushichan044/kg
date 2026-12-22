@@ -26,7 +26,8 @@ type EncodedItem = EncodedGlyph | PositionedInlineItem;
 type EncodedLine = Omit<NovelLine, "items"> & Readonly<{ items: readonly EncodedItem[] }>;
 
 function encodeItem(item: PositionedInlineItem): EncodedItem {
-  if (item.kind !== "glyph") return item;
+  // 原稿の字と違う字で描くものは少ないので、並びに項目を増やさず元の形のまま渡す
+  if (item.kind !== "glyph" || item.drawnText !== undefined) return item;
   const { range, layoutSpan, renderSpan, sources } = item;
   const [source] = sources;
   if (

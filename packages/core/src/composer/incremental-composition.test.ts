@@ -150,6 +150,22 @@ describe("manuscript transfer", () => {
     expect(received).toEqual(composed);
   });
 
+  test("keeps a glyph that is drawn differently from the manuscript", ({ compose }) => {
+    const composed = compose("　彼は“例の件”と言った。");
+
+    const received = createManuscriptReceiver().receive(
+      globalThis.structuredClone(createManuscriptSender().send(composed, null)),
+    );
+
+    const drawn = received.layout.pages
+      .flatMap(({ stages }) => stages)
+      .flatMap(({ lines }) => lines)
+      .flatMap(({ items }) => items)
+      .flatMap((item) => (item.kind === "glyph" && item.drawnText ? [item.drawnText] : []));
+    expect(drawn).toEqual(["〝", "〟"]);
+    expect(received.layout).toEqual(composed.layout);
+  });
+
   test("sends only the paragraphs that changed", ({ compose }) => {
     const sender = createManuscriptSender();
     const receiver = createManuscriptReceiver();
