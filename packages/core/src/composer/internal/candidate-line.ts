@@ -1,10 +1,9 @@
 import { AdjustmentUnit } from "./adjustment-unit";
+import { EPSILON } from "./epsilon";
 import type { FinalExpansion } from "./final-expansion";
 import type { ParagraphLinePlan } from "./paragraph-line-plan";
 import { hangingSpacings, naturalSpacings, resolveSpacings } from "./spacing-allocation";
 import type { SpacingOpportunity } from "./spacing-opportunity";
-
-const EPSILON = 1e-9;
 
 export type CandidateLine = ParagraphLinePlan &
   Readonly<{

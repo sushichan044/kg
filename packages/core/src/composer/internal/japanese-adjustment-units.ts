@@ -1,9 +1,9 @@
 import { AdjustmentUnit } from "./adjustment-unit";
+import { EPSILON } from "./epsilon";
 import type { SpacingCapacity } from "./spacing";
 import type { PairSpacing } from "./spacing";
 import type { SpacingOpportunity } from "./spacing-opportunity";
 
-const EPSILON = 1e-9;
 export type JapaneseSpacingOpportunity = SpacingOpportunity &
   Readonly<{ absorbsPrecedingEm: number }>;
 

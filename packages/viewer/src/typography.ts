@@ -11,8 +11,7 @@ import type { ManuscriptComposer, RunMeasurer } from "@sushichan044/kg-core/plug
 
 import { loadFontFiles } from "./font-files";
 import type { FontFile, FontUrls, TypographyLoadError } from "./font-files";
-import { createHarfBuzzShaper } from "./harfbuzz-shaper";
-import type { HarfBuzzShaper } from "./harfbuzz-shaper";
+import { loadFontShaper } from "./font-shaper";
 
 export type { TypographyLoadError } from "./font-files";
 
@@ -120,15 +119,10 @@ export async function loadTypography({
         throw new Error("Typography font does not match the composition settings");
       return measure(request);
     };
-  const files = await loadFontFiles(fontPreset, fontUrls);
-  if (!files.ok) return files;
-  let shaper: HarfBuzzShaper;
-  try {
-    shaper = await createHarfBuzzShaper(files.value);
-  } catch {
-    return ManuscriptResult.fail({ kind: "shaper-load" });
-  }
-  const registered = await registerFonts(fontPreset, files.value);
+  const loaded = await loadFontShaper(fontPreset, fontUrls);
+  if (!loaded.ok) return loaded;
+  const { files, shaper } = loaded.value;
+  const registered = await registerFonts(fontPreset, files);
   if (!registered.ok) {
     shaper.dispose();
     return registered;

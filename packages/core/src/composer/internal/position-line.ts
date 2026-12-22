@@ -258,15 +258,8 @@ export function positionLine(
   if (rendered === undefined) return undefined;
   const positioned =
     plan.hyphenAdvanceEm === undefined ? rendered : hyphenated(rendered, plan.hyphenAdvanceEm);
-  const ranges = positioned.flatMap((item) =>
-    PositionedInlineItem.isRenderUnit(item) ||
-    item.kind === "suppressed" ||
-    (item.kind === "glue" && item.origin === "source")
-      ? [item.range]
-      : [],
-  );
   return {
-    range: ManuscriptRange.merge(ranges),
+    range: ManuscriptRange.merge(positioned.flatMap(PositionedInlineItem.sourceRanges)),
     inlineSizeEm: Math.max(0, plan.inlineSizeEm),
     items: positioned,
     break: plan.break,

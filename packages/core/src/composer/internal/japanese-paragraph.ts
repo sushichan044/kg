@@ -6,6 +6,7 @@ import type { JapaneseSpacingOpportunity } from "./japanese-adjustment-units";
 import type { JapaneseTypesettingProfile } from "./japanese-typesetting-profile";
 import type { JapaneseBoundaryClass, JapaneseCharacterClass } from "./japanese-typesetting-rules";
 import type { ParagraphElement } from "./paragraph-layout";
+import { nextVisibleIndexes } from "./visible-index";
 
 type JapaneseParagraphCharacter = ParagraphElement &
   Readonly<{ characterClass: JapaneseCharacterClass; effectiveClass: JapaneseBoundaryClass }>;
@@ -76,18 +77,10 @@ export const JapaneseParagraph = {
     const prefixEm = JapaneseParagraph.prefixAdvances(
       characters.map(({ boxAdvanceEm }) => boxAdvanceEm),
     );
-    const nextVisible = Array.from<number>({ length: characters.length + 1 }).fill(
-      characters.length,
-    );
+    const nextVisible = nextVisibleIndexes(characters);
     const previousVisible: Array<number | undefined> = Array.from({
       length: characters.length + 1,
     });
-    for (let index = characters.length - 1; index >= 0; index -= 1) {
-      nextVisible[index] =
-        characters[index]?.sourceGap === true
-          ? (nextVisible[index + 1] ?? characters.length)
-          : index;
-    }
     for (let end = 1; end <= characters.length; end += 1) {
       previousVisible[end] =
         characters[end - 1]?.sourceGap === true ? previousVisible[end - 1] : end - 1;

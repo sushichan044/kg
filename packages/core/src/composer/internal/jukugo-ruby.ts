@@ -1,4 +1,4 @@
-const EPSILON = 1e-9;
+import { EPSILON } from "./epsilon";
 
 type JukugoReading = Readonly<{
   baseOffsetEm: number;

@@ -19,9 +19,8 @@ import { createDefaultProofreadingRules, proofreadManuscript } from "@sushichan0
 import { createNovelComposer, createShapedRunMeasurer } from "@sushichan044/kg-core/plugin";
 import type { ManuscriptComposer } from "@sushichan044/kg-core/plugin";
 
-import { loadFontFiles } from "./font-files";
 import type { TypographyLoadError } from "./font-files";
-import { createHarfBuzzShaper } from "./harfbuzz-shaper";
+import { loadFontShaper } from "./font-shaper";
 
 export type ManuscriptNotation = "kakuyomu" | "pixiv";
 
@@ -81,17 +80,13 @@ type PresetRuntime = Readonly<{
 async function loadPresetRuntime(
   fontPreset: FontPresetId,
 ): Promise<ManuscriptResult<PresetRuntime, TypographyLoadError>> {
-  const files = await loadFontFiles(fontPreset);
-  if (!files.ok) return files;
-  try {
-    const shaper = await createHarfBuzzShaper(files.value);
-    return ManuscriptResult.succeed({
-      composer: createNovelComposer({ measurer: createShapedRunMeasurer(shaper) }),
-      dispose: shaper.dispose,
-    });
-  } catch {
-    return ManuscriptResult.fail({ kind: "shaper-load" });
-  }
+  const loaded = await loadFontShaper(fontPreset);
+  if (!loaded.ok) return loaded;
+  const { shaper } = loaded.value;
+  return ManuscriptResult.succeed({
+    composer: createNovelComposer({ measurer: createShapedRunMeasurer(shaper) }),
+    dispose: shaper.dispose,
+  });
 }
 
 /**
