@@ -1,0 +1,214 @@
+import { parseManuscript } from "@sushichan044/kg-core";
+import { createDefaultProofreadingRules, proofreadManuscript } from "@sushichan044/kg-core/lint";
+import { Editor } from "@tiptap/core";
+import type { Extensions } from "@tiptap/core";
+import StarterKit from "@tiptap/starter-kit";
+import { expect, test as base, vi } from "vite-plus/test";
+import { page, userEvent } from "vite-plus/test/browser";
+import { render } from "vitest-browser-react";
+
+import { DiagnosticPopover } from "./DiagnosticPopover";
+import {
+  ManuscriptClipboard,
+  ManuscriptDiagnostics,
+  ManuscriptUpdate,
+  toManuscriptContent,
+} from "./tiptap";
+import type { HoveredDiagnostics } from "./tiptap";
+
+import "./styles.css";
+
+type CreateEditor = (source: string, extensions: Extensions) => Editor;
+
+// 利用者のエディタの代わりに、StarterKit だけのエディタへ拡張を足す
+const test = base.extend<{ createEditor: CreateEditor }>({
+  createEditor: async ({}, use) => {
+    const cleanups: Array<() => void> = [];
+    await use((source, extensions) => {
+      const element = document.createElement("div");
+      document.body.append(element);
+      const editor = new Editor({
+        element,
+        extensions: [StarterKit, ...extensions],
+        content: toManuscriptContent(source),
+      });
+      cleanups.push(() => {
+        editor.destroy();
+        element.remove();
+      });
+      return editor;
+    });
+    for (const cleanup of cleanups) cleanup();
+  },
+});
+
+function proofread(source: string) {
+  const parsed = parseManuscript(source);
+  expect.assert(parsed.ok);
+  const report = proofreadManuscript(parsed.value, { rules: createDefaultProofreadingRules() });
+  expect.assert(report.ok);
+  return { source, diagnostics: report.value };
+}
+
+function diagnosticFor(result: ReturnType<typeof proofread>, text: string) {
+  const start = result.source.indexOf(text);
+  const found = result.diagnostics.find(({ range }) => range.source.start === start);
+  expect.assert(found !== undefined);
+  return found;
+}
+
+function markedTexts(editor: Editor): Array<string | null> {
+  return [...editor.view.dom.querySelectorAll(".kgv-editor-diagnostic")].map(
+    (mark) => mark.textContent,
+  );
+}
+
+function clipboardEvent(type: "copy" | "paste", data: Readonly<Record<string, string>> = {}) {
+  const clipboardData = new DataTransfer();
+  for (const [format, value] of Object.entries(data)) clipboardData.setData(format, value);
+  return new ClipboardEvent(type, { bubbles: true, cancelable: true, clipboardData });
+}
+
+function compose(editor: Editor, text: string): void {
+  editor.view.dom.dispatchEvent(new CompositionEvent("compositionstart", { bubbles: true }));
+  document.execCommand("insertText", false, text);
+}
+
+function commit(editor: Editor, text: string): void {
+  editor.view.dom.dispatchEvent(
+    new CompositionEvent("compositionend", { bubbles: true, data: text }),
+  );
+}
+
+test("reports the edited source", async ({ createEditor }) => {
+  const onSourceChange = vi.fn<(source: string) => void>();
+  const editor = createEditor("", [ManuscriptUpdate.configure({ onSourceChange })]);
+  editor.view.focus();
+
+  await userEvent.keyboard("a{Enter}{Enter}b{Shift>}{Enter}{/Shift}c");
+
+  await expect.poll(() => onSourceChange.mock.lastCall?.[0]).toBe("a\n\nb\nc");
+});
+
+test("withholds the source until the IME composition is committed", async ({ createEditor }) => {
+  const onSourceChange = vi.fn<(source: string) => void>();
+  const editor = createEditor("", [ManuscriptUpdate.configure({ onSourceChange })]);
+  editor.view.focus();
+
+  compose(editor, "かな");
+  await expect.poll(() => editor.getText()).toBe("かな");
+  const callsWhileComposing = onSourceChange.mock.calls.length;
+  commit(editor, "かな");
+
+  expect(callsWhileComposing).toBe(0);
+  await expect.poll(() => onSourceChange.mock.lastCall?.[0]).toBe("かな");
+});
+
+test("pastes only the plain text and keeps blank lines", ({ createEditor }) => {
+  const onSourceChange = vi.fn<(source: string) => void>();
+  const editor = createEditor("", [
+    ManuscriptClipboard,
+    ManuscriptUpdate.configure({ onSourceChange }),
+  ]);
+
+  editor.view.dom.dispatchEvent(
+    clipboardEvent("paste", {
+      "text/plain": "　前半\r\n\r\n　後半\r\n",
+      "text/html": "<b>書式付きの別テキスト</b>",
+    }),
+  );
+
+  expect(onSourceChange).toHaveBeenLastCalledWith("　前半\n\n　後半\n");
+});
+
+test("copies the selected source with its line breaks", ({ createEditor }) => {
+  const source = "\n　前半\n\n　後半\n\n";
+  const editor = createEditor(source, [ManuscriptClipboard]);
+  editor.view.focus();
+  editor.commands.selectAll();
+  const copy = clipboardEvent("copy");
+
+  editor.view.dom.dispatchEvent(copy);
+
+  expect(copy.clipboardData?.getData("text/plain")).toBe(source);
+});
+
+test("marks diagnostics and selects one by id", async ({ createEditor }) => {
+  const result = proofread("　😀です。\n\n修正する。");
+  const target = diagnosticFor(result, "修");
+  const editor = createEditor(result.source, [ManuscriptDiagnostics]);
+
+  editor.commands.setManuscriptDiagnostics(result);
+  editor.chain().focus().selectManuscriptDiagnostic(target.id).run();
+
+  await expect
+    .element(page.getByText("修", { exact: true }))
+    .toHaveClass(`kgv-editor-${target.severity}`);
+  await expect.poll(() => window.getSelection()?.toString()).toBe("修");
+});
+
+test("keeps marks on their text while editing and ignores outdated diagnostics", ({
+  createEditor,
+}) => {
+  const result = proofread("　前の行。\n修正する。");
+  const only = { ...result, diagnostics: [diagnosticFor(result, "修")] };
+  const editor = createEditor(only.source, [ManuscriptDiagnostics]);
+  editor.commands.setManuscriptDiagnostics(only);
+
+  editor.commands.insertContentAt(1, "追記");
+  const applied = editor.commands.setManuscriptDiagnostics({ ...only, diagnostics: [] });
+
+  expect(applied).toBe(false);
+  expect(markedTexts(editor)).toEqual(["修"]);
+});
+
+test("clears the marks", ({ createEditor }) => {
+  const result = proofread("修正する。");
+  const editor = createEditor(result.source, [ManuscriptDiagnostics]);
+  editor.commands.setManuscriptDiagnostics(result);
+  const before = markedTexts(editor);
+
+  editor.commands.clearManuscriptDiagnostics();
+
+  expect(before).toEqual(["修"]);
+  expect(markedTexts(editor)).toEqual([]);
+});
+
+test("waits for the IME composition before marking", async ({ createEditor }) => {
+  const result = proofread("修正する。");
+  const editor = createEditor("", [ManuscriptDiagnostics]);
+  editor.view.focus();
+
+  compose(editor, result.source);
+  await expect.poll(() => editor.getText()).toBe(result.source);
+  editor.commands.setManuscriptDiagnostics(result);
+  const marksWhileComposing = markedTexts(editor);
+  commit(editor, result.source);
+
+  expect(marksWhileComposing).toEqual([]);
+  await expect.poll(() => markedTexts(editor)).toEqual(["修"]);
+});
+
+test("explains every diagnostic under the pointer", async ({ createEditor }) => {
+  const result = proofread("修正する。");
+  const target = diagnosticFor(result, "修");
+  const second = { ...target, id: "test:second", message: "もう 1 つの指摘" };
+  const onHover = vi.fn<(hovered: HoveredDiagnostics | null) => void>();
+  const onClose = vi.fn<() => void>();
+  const editor = createEditor(result.source, [ManuscriptDiagnostics.configure({ onHover })]);
+  editor.commands.setManuscriptDiagnostics({ ...result, diagnostics: [target, second] });
+
+  await page.getByText("修", { exact: true }).hover();
+  await expect.poll(() => onHover.mock.lastCall?.[0]?.diagnostics).toEqual([target, second]);
+  const hovered = onHover.mock.lastCall?.[0];
+  expect.assert(hovered !== null && hovered !== undefined);
+  const screen = await render(<DiagnosticPopover {...hovered} onClose={onClose} />);
+  const tooltip = screen.getByRole("tooltip");
+  await expect.element(tooltip.getByText(target.message)).toBeVisible();
+  await expect.element(tooltip.getByText(second.message)).toBeVisible();
+  await userEvent.keyboard("{Escape}");
+
+  expect(onClose).toHaveBeenCalledOnce();
+  editor.commands.insertContentAt(1, "追記");
+  expect(onHover).toHaveBeenLastCalledWith(null);
+});

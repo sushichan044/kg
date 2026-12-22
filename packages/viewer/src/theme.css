@@ -132,3 +132,29 @@
     outline-color: Highlight;
   }
 }
+
+/* 利用者の TipTap エディタに ManuscriptDiagnostics が付ける印。 */
+.kgv-editor-diagnostic {
+  background: color-mix(in srgb, var(--kgv-diagnostic) 12%, transparent);
+  text-decoration: underline dotted 1.5px var(--kgv-diagnostic);
+  text-decoration-skip-ink: none;
+  text-underline-offset: 0.16em;
+}
+
+.kgv-editor-error {
+  text-decoration-style: wavy;
+}
+
+.kgv-editor-diagnostic:where(:hover) {
+  background: color-mix(in srgb, var(--kgv-diagnostic) 24%, transparent);
+}
+
+/* 文字の無い位置への指摘。前後の文字を動かさないよう、幅を打ち消す。 */
+.kgv-editor-point {
+  display: inline-block;
+  inline-size: 0.65em;
+  block-size: 1em;
+  margin-inline-end: -0.65em;
+  border-inline-start: 2px solid var(--kgv-diagnostic);
+  vertical-align: text-bottom;
+}

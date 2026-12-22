@@ -61,66 +61,71 @@ export default defineConfig({
 });
 ```
 
-## Edit a manuscript
+## Connect your TipTap editor
 
-`ManuscriptEditor` is a plain-text manuscript editor built on
-[TipTap](https://tiptap.dev). It keeps IME composition intact, pastes and copies
-plain text with the original line breaks, and marks proofreading diagnostics in
-the text. It is a separate entry point, so install TipTap only if you use it:
+If your app edits manuscripts with [TipTap](https://tiptap.dev), add these
+extensions to your editor from `@sushichan044/kg-viewer/tiptap`. The editor, its
+other extensions, and its look stay yours. Use only the ones you need.
 
-```sh
-pnpm add @tiptap/core @tiptap/pm @tiptap/react
-```
-
-With Vite, pre-bundle the editor together with TipTap. Otherwise the development
-server loads ProseMirror twice and the editor fails to start:
-
-```ts
-export default defineConfig({
-  worker: { format: "es" },
-  optimizeDeps: {
-    exclude: ["@sushichan044/kg-viewer", "harfbuzzjs"],
-    include: ["@sushichan044/kg-viewer/editor", "@tiptap/react"],
-  },
-});
-```
-
-Connect it to `useManuscript` for a live preview. `createWorker` is the function
-from the quick start.
+| Extension               | What it adds                                                                                          |
+| ----------------------- | ----------------------------------------------------------------------------------------------------- |
+| `ManuscriptUpdate`      | Reports the text for `useManuscript` on each edit, but not during IME composition                     |
+| `ManuscriptDiagnostics` | Highlights diagnostics in the text                                                                    |
+| `ManuscriptClipboard`   | Copies and pastes plain text. TipTap alone doubles line breaks on copy and drops blank lines on paste |
 
 ```tsx
 import { NovelCompositionSettings } from "@sushichan044/kg-core";
-import { NovelViewer, useManuscript } from "@sushichan044/kg-viewer";
-import { ManuscriptEditor } from "@sushichan044/kg-viewer/editor";
-import type { ManuscriptEditorHandle } from "@sushichan044/kg-viewer/editor";
-import { useRef, useState } from "react";
+import { DiagnosticPopover, NovelViewer, useManuscript } from "@sushichan044/kg-viewer";
+import {
+  ManuscriptClipboard,
+  ManuscriptDiagnostics,
+  ManuscriptUpdate,
+  toManuscriptContent,
+} from "@sushichan044/kg-viewer/tiptap";
+import type { HoveredDiagnostics } from "@sushichan044/kg-viewer/tiptap";
+import { EditorContent, useEditor } from "@tiptap/react";
+import StarterKit from "@tiptap/starter-kit";
+import { useEffect, useState } from "react";
 
-import "@sushichan044/kg-viewer/styles.css";
-import "@sushichan044/kg-viewer/editor.css";
-
-function Workspace({ defaultSource }: { defaultSource: string }) {
-  const editor = useRef<ManuscriptEditorHandle>(null);
-  const [source, setSource] = useState(defaultSource);
+function Workspace({ initialSource }: { initialSource: string }) {
+  const [source, setSource] = useState(initialSource);
+  const [hovered, setHovered] = useState<HoveredDiagnostics | null>(null);
+  const editor = useEditor({
+    extensions: [
+      StarterKit,
+      ManuscriptUpdate.configure({ onSourceChange: setSource }),
+      ManuscriptDiagnostics.configure({ onHover: setHovered }),
+      ManuscriptClipboard,
+    ],
+    content: toManuscriptContent(initialSource),
+  });
   const { output } = useManuscript({
     source,
     notation: "kakuyomu",
     settings: NovelCompositionSettings.defaults,
-    worker: createWorker,
+    worker: createWorker, // from the quick start
   });
+
+  useEffect(() => {
+    if (output === null) return;
+    editor?.commands.setManuscriptDiagnostics({
+      source: output.composed.parsed.source,
+      diagnostics: output.diagnostics,
+    });
+  }, [editor, output]);
+
   return (
     <>
-      <ManuscriptEditor
-        ref={editor}
-        defaultSource={defaultSource}
-        onSourceChange={setSource}
-        diagnostics={output && { source: output.composed.parsed.source, items: output.diagnostics }}
-      />
+      <EditorContent editor={editor} />
+      {hovered && <DiagnosticPopover {...hovered} onClose={() => setHovered(null)} />}
       {output && (
         <NovelViewer
           composed={output.composed}
           typography={output.typography}
           diagnostics={output.diagnostics}
-          onDiagnosticSelect={({ id }) => editor.current?.selectDiagnostic(id)}
+          onDiagnosticSelect={({ id }) =>
+            editor?.chain().focus().selectManuscriptDiagnostic(id).run()
+          }
         />
       )}
     </>
@@ -128,7 +133,17 @@ function Workspace({ defaultSource }: { defaultSource: string }) {
 }
 ```
 
-See [`ManuscriptEditor`](#manuscripteditor) for its props.
+With Vite, also pre-bundle the extensions together with TipTap. Otherwise the
+development server loads ProseMirror twice and the editor fails to start:
+
+```ts
+optimizeDeps: {
+  exclude: ["@sushichan044/kg-viewer", "harfbuzzjs"],
+  include: ["@sushichan044/kg-viewer/tiptap", "@tiptap/react", "@tiptap/starter-kit"],
+},
+```
+
+See [TipTap extensions](#tiptap-extensions) for the commands and helpers.
 
 ## Change the look
 
@@ -180,28 +195,26 @@ For example, a dark preview:
 
 ### Classes
 
-For anything else, load your CSS after `styles.css` (and `editor.css`) and select these classes. One
+For anything else, load your CSS after `styles.css` and select these classes. One
 class is enough to override a default color, border, or shadow.
 
-| Class                                                     | Element                                                           | Attributes to select on                                                                        |
-| --------------------------------------------------------- | ----------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| `.kgv-viewer`                                             | Viewer root                                                       |                                                                                                |
-| `.kgv-viewport`                                           | Scroll container                                                  |                                                                                                |
-| `.kgv-page`                                               | Page                                                              | `data-page-index` (from 0), `data-page-side="left"` or `"right"`                               |
-| `.kgv-folio`                                              | Page number                                                       |                                                                                                |
-| `.kgv-stage`                                              | Column block (段) in a page                                       |                                                                                                |
-| `.kgv-line`                                               | Line                                                              |                                                                                                |
-| `.kgv-cell`                                               | Character                                                         | `data-diagnostic`, `data-diagnostic-active`, `data-diagnostic-severity="warning"` or `"error"` |
-| `.kgv-diagnostic-popover`                                 | Popover on highlighted text                                       |                                                                                                |
-| `.kgv-diagnostics`                                        | `DiagnosticList`                                                  |                                                                                                |
-| `.kgv-diagnostic-item`                                    | Item in the list                                                  | `data-diagnostic-severity`                                                                     |
-| `.kgv-diagnostic-location`, `.kgv-diagnostic-description` | Position and message                                              |                                                                                                |
-| `.kgv-diagnostic-jump`                                    | Button in a list item                                             | `aria-current="true"` when selected                                                            |
-| `.kgv-diagnostics-empty`                                  | `emptyMessage` of the list                                        |                                                                                                |
-| `.kgv-editor`                                             | `ManuscriptEditor`. Set its font, font size, and line height here |                                                                                                |
-| `.kgv-editor-content`                                     | Text area of the editor                                           |                                                                                                |
-| `.kgv-editor-diagnostic`                                  | Highlighted text in the editor                                    |                                                                                                |
-| `.kgv-editor-warning`, `.kgv-editor-error`                | The same text, by severity                                        |                                                                                                |
+| Class                                                     | Element                                | Attributes to select on                                                                        |
+| --------------------------------------------------------- | -------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| `.kgv-viewer`                                             | Viewer root                            |                                                                                                |
+| `.kgv-viewport`                                           | Scroll container                       |                                                                                                |
+| `.kgv-page`                                               | Page                                   | `data-page-index` (from 0), `data-page-side="left"` or `"right"`                               |
+| `.kgv-folio`                                              | Page number                            |                                                                                                |
+| `.kgv-stage`                                              | Column block (段) in a page            |                                                                                                |
+| `.kgv-line`                                               | Line                                   |                                                                                                |
+| `.kgv-cell`                                               | Character                              | `data-diagnostic`, `data-diagnostic-active`, `data-diagnostic-severity="warning"` or `"error"` |
+| `.kgv-diagnostic-popover`                                 | Popover on highlighted text            |                                                                                                |
+| `.kgv-diagnostics`                                        | `DiagnosticList`                       |                                                                                                |
+| `.kgv-diagnostic-item`                                    | Item in the list                       | `data-diagnostic-severity`                                                                     |
+| `.kgv-diagnostic-location`, `.kgv-diagnostic-description` | Position and message                   |                                                                                                |
+| `.kgv-diagnostic-jump`                                    | Button in a list item                  | `aria-current="true"` when selected                                                            |
+| `.kgv-diagnostics-empty`                                  | `emptyMessage` of the list             |                                                                                                |
+| `.kgv-editor-diagnostic`                                  | Highlighted text in your TipTap editor |                                                                                                |
+| `.kgv-editor-warning`, `.kgv-editor-error`                | The same text, by severity             |                                                                                                |
 
 For example, a different highlight for errors:
 
@@ -278,26 +291,28 @@ Only `composed` is required.
 | `emptyMessage`       | Shown when there are no diagnostics                       |
 | `className`          | Class added to the list                                   |
 
-### `ManuscriptEditor`
+### TipTap extensions
 
-Imported from `@sushichan044/kg-viewer/editor`. Only `defaultSource` is required.
+Imported from `@sushichan044/kg-viewer/tiptap`. `DiagnosticPopover` is imported
+from `@sushichan044/kg-viewer`.
 
-| Prop                | Description                                                                                                     |
-| ------------------- | --------------------------------------------------------------------------------------------------------------- |
-| `defaultSource`     | The initial text. To open another manuscript, change the `key`, which also resets the undo history              |
-| `onSourceChange`    | Called with the edited text. Line breaks become LF. During IME composition it waits until the text is committed |
-| `onComposingChange` | Called with `true` when an IME composition starts and `false` when it ends                                      |
-| `diagnostics`       | `{ source, items }`, where `source` is the text that `items` were computed from                                 |
-| `extensions`        | TipTap extensions to add, such as a character counter. Read once, when the editor is created                    |
-| `autoFocus`         | Focus the editor when it is created. Default: `false`                                                           |
-| `ariaLabel`         | Accessible name                                                                                                 |
-| `className`         | Class added to `.kgv-editor`                                                                                    |
-| `ref`               | `focus()`, `selectDiagnostic(id)`, and `editor`, the TipTap `Editor` or `null`                                  |
+| Name                                                | Description                                                                                                 |
+| --------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `setManuscriptDiagnostics({ source, diagnostics })` | Command. Highlights `diagnostics`, which were computed from `source`                                        |
+| `clearManuscriptDiagnostics()`                      | Command. Removes the highlights                                                                             |
+| `selectManuscriptDiagnostic(id)`                    | Command. Selects the text of a diagnostic and scrolls to it                                                 |
+| `onHover`                                           | Option of `ManuscriptDiagnostics`. Called with `{ anchor, diagnostics }`, or `null` when the pointer leaves |
+| `onSourceChange`                                    | Option of `ManuscriptUpdate`. Called with the edited text                                                   |
+| `toManuscriptContent(source)`                       | Text to TipTap content, one paragraph a line                                                                |
+| `getManuscriptSource(editor)`                       | Editor content to text, with LF line breaks                                                                 |
+| `DiagnosticPopover`                                 | Shows `diagnostics` next to `anchor`. Calls `onClose` on Escape                                             |
 
-- While you type, highlights move with the text. New diagnostics are shown once
-  their `source` matches the text in the editor.
-- The manuscript is plain text. Nodes and marks from `extensions` do not reach
-  `onSourceChange`.
+- While you type, highlights move with the text. `setManuscriptDiagnostics` does
+  nothing if `source` is not the current text, so outdated results are safe to pass.
+- Each text block is a line. Other nodes are read with their TipTap `renderText`,
+  so a custom node can stand for notation such as ruby.
+- TipTap reads options once, when the editor is created. Pass functions that stay
+  valid, such as state setters.
 
 ### Display a manuscript composed elsewhere
 

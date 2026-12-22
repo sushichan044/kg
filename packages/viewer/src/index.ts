@@ -1,5 +1,7 @@
 export { DiagnosticList } from "./DiagnosticList";
 export type { DiagnosticListProps } from "./DiagnosticList";
+export { DiagnosticPopover } from "./DiagnosticPopover";
+export type { DiagnosticPopoverProps } from "./DiagnosticPopover";
 export { NovelViewer } from "./NovelViewer";
 export type {
   NovelViewerProps,
