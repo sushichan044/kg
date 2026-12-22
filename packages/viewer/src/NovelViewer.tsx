@@ -12,6 +12,7 @@ import {
   useEffect,
   useEffectEvent,
   useImperativeHandle,
+  useLayoutEffect,
   useRef,
   useState,
 } from "react";
@@ -237,7 +238,8 @@ function NovelViewerRenderer({
     [pages.length],
   );
 
-  useEffect(() => {
+  // 描画の前に合わせないと、紙の大きさが変わったときに前の拡大率のページが一瞬見える
+  useLayoutEffect(() => {
     if (!fit) return;
     const viewport = viewportRef.current;
     if (viewport === null) return;
