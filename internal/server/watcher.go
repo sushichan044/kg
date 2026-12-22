@@ -17,6 +17,12 @@ import (
 // single file-changed notification per file.
 const fileChangeDebounce = 200 * time.Millisecond
 
+// rescanDebounce delays a rescan until creates, removes, and renames settle.
+// Some editors save by moving the original away and writing a new file. Without
+// the delay the catalog would briefly lose that file, and the browser would
+// switch to another one.
+const rescanDebounce = 200 * time.Millisecond
+
 // Watcher is the single filesystem watcher. It keeps the Server catalog in sync
 // with the roots and emits SSE notifications on change. Directories are watched
 // (not individual files), so atomic saves that replace a file are handled by the
@@ -64,10 +70,16 @@ func (w *Watcher) Run(ctx context.Context) {
 		}
 	}()
 
+	rescanTimer := time.NewTimer(rescanDebounce)
+	rescanTimer.Stop()
+	defer rescanTimer.Stop()
+
 	for {
 		select {
 		case <-ctx.Done():
 			return
+		case <-rescanTimer.C:
+			w.rescan(ctx)
 		case err, ok := <-w.fsw.Errors:
 			if !ok {
 				return
@@ -77,23 +89,22 @@ func (w *Watcher) Run(ctx context.Context) {
 			if !ok {
 				return
 			}
-			w.handleEvent(ctx, ev)
+			if w.handleEvent(ev) {
+				rescanTimer.Reset(rescanDebounce)
+			}
 		}
 	}
 }
 
-func (w *Watcher) handleEvent(ctx context.Context, ev fsnotify.Event) {
-	// A write to a known text file only changes that file's content.
-	if ev.Op.Has(fsnotify.Write) && isTxt(ev.Name) {
+// handleEvent schedules content notifications and reports whether the event may
+// have changed the catalog or the directory set.
+func (w *Watcher) handleEvent(ev fsnotify.Event) bool {
+	// Replacing a file with a new one arrives as a create, not as a write.
+	if (ev.Op.Has(fsnotify.Write) || ev.Op.Has(fsnotify.Create)) && isTxt(ev.Name) {
 		w.scheduleFileChanged(ev.Name)
-
-		return
 	}
 
-	// Create, remove, and rename may change the catalog or the directory set.
-	if ev.Op.Has(fsnotify.Create) || ev.Op.Has(fsnotify.Remove) || ev.Op.Has(fsnotify.Rename) {
-		w.rescan(ctx)
-	}
+	return ev.Op.Has(fsnotify.Create) || ev.Op.Has(fsnotify.Remove) || ev.Op.Has(fsnotify.Rename)
 }
 
 // AddRoots extends the watched roots and rescans. It lets a second kg invocation

@@ -45,6 +45,65 @@ func TestWatcher_EmitsEventsOnFilesystemChanges(t *testing.T) {
 	waitFor(t, events, "update")
 }
 
+func TestWatcher_ReportsReplacedFileAsContentChange(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name string
+		save func(t *testing.T, target string)
+	}{
+		{
+			name: "temporary file renamed over the original",
+			save: func(t *testing.T, target string) {
+				t.Helper()
+				tmp := target + ".tmp"
+				writeFile(t, tmp, "new")
+				require.NoError(t, os.Rename(tmp, target))
+			},
+		},
+		{
+			name: "original renamed to a backup and written anew",
+			save: func(t *testing.T, target string) {
+				t.Helper()
+				require.NoError(t, os.Rename(target, target+"~"))
+				// Leave the path missing long enough for the watcher to see it.
+				time.Sleep(50 * time.Millisecond)
+				writeFile(t, target, "new")
+			},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			dir := t.TempDir()
+			target := filepath.Join(dir, "a.txt")
+			writeFile(t, target, "old")
+			srv := newRunningServer(t, dir, dir)
+			ts := httptest.NewUnstartedServer(nil)
+			port := ts.Listener.Addr().(*net.TCPAddr).Port
+			ts.Config.Handler = srv.Handler(dummySPA(), port)
+			ts.Start()
+			t.Cleanup(ts.Close)
+			events := subscribeSSE(t, ts.URL+"/_/events")
+			waitFor(t, events, "started")
+
+			tt.save(t, target)
+
+			// The catalog never changes, so no "update" may come first: it would
+			// make the browser leave the file being written.
+			select {
+			case e := <-events:
+				assert.Equal(t, "file-changed", e.name)
+				assert.Contains(t, e.data, server.FileID(target))
+			case <-time.After(3 * time.Second):
+				t.Fatal("timed out waiting for an event")
+			}
+		})
+	}
+}
+
 func TestWatcher_KeepsRescanningAfterRootIsRemoved(t *testing.T) {
 	t.Parallel()
 
