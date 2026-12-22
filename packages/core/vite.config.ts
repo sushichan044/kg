@@ -18,7 +18,7 @@ export default defineConfig({
       dts: {
         generator: "tsgo",
       },
-      entry: ["src/index.ts", "src/lint.ts", "src/plugin.ts"],
+      entry: ["src/index.ts", "src/lint.ts", "src/plugin.ts", "src/transfer.ts"],
       fixedExtension: true,
       format: "esm",
       fromVite: true,

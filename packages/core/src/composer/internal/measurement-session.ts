@@ -1,5 +1,4 @@
 import { graphemeSegmenter } from "../../internal/segmenter";
-import type { NovelCompositionSettings } from "../composition-settings";
 import type { MeasuredCluster } from "../measured-cluster";
 import type { MeasurementRequest } from "../measurement-request";
 import { MeasurementTextRange } from "../measurement-text-range";
@@ -7,6 +6,7 @@ import type { PresentationKind } from "../presentation-kind";
 import { RunMeasurement } from "../run-measurement";
 import type { RunMeasurer } from "../run-measurer";
 import { defaultBookStyle } from "./book-style";
+import type { LineSettings } from "./line-settings";
 
 export type MeasurementPiece = MeasuredCluster & Readonly<{ value: string }>;
 
@@ -26,9 +26,14 @@ export type MeasurementSession = Readonly<{
 }>;
 
 export const MeasurementSession = {
-  create: (provider: RunMeasurer, settings: NovelCompositionSettings): MeasurementSession => {
+  create: (
+    provider: RunMeasurer,
+    { fontPreset, fontSizeQ }: Pick<LineSettings, "fontPreset" | "fontSizeQ">,
+  ): MeasurementSession => {
     const cache = new Map<string, RunMeasurement | undefined>();
     const get: MeasurementSession["get"] = (text, kind, presentation = "mixed", style) => {
+      const key = `${kind}:${presentation}:${style?.weight ?? ""}:${style?.slant ?? ""}:${text}`;
+      if (cache.has(key)) return cache.get(key);
       const request: MeasurementRequest =
         kind === "base"
           ? {
@@ -36,8 +41,8 @@ export const MeasurementSession = {
               kind,
               ...(style === undefined ? {} : { style }),
               presentation,
-              fontPreset: settings.appearance.fontPreset,
-              fontSizeQ: settings.appearance.fontSizeQ,
+              fontPreset,
+              fontSizeQ,
               scale: 1,
               writingMode: "vertical-rl",
             }
@@ -46,13 +51,11 @@ export const MeasurementSession = {
               kind,
               ...(style === undefined ? {} : { style }),
               presentation: "mixed",
-              fontPreset: settings.appearance.fontPreset,
-              fontSizeQ: settings.appearance.fontSizeQ,
+              fontPreset,
+              fontSizeQ,
               scale: defaultBookStyle.annotation.sizeEm,
               writingMode: "vertical-rl",
             };
-      const key = JSON.stringify(request);
-      if (cache.has(key)) return cache.get(key);
       const measurement = RunMeasurement.parseFor(request, provider(request));
       cache.set(key, measurement);
       return measurement;
