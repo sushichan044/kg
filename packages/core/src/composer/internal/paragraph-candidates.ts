@@ -20,6 +20,7 @@ import type { RenderUnit } from "./position-line";
 import { RubyAssociation } from "./ruby-association";
 import { RubyLineLayout } from "./ruby-line-layout";
 import type { RubyLineBase, RubyLinePlacement, RubyLineSegment } from "./ruby-line-layout";
+import { nextVisibleIndexes } from "./visible-index";
 
 type AnnotatedCandidate = CandidateLine &
   Readonly<{ rubyPlacements?: readonly RubyLinePlacement[] }>;
@@ -139,11 +140,7 @@ export function paragraphCandidates(
   const boundaries = Array.from({ length: characters.length + 1 }, (_, boundary) =>
     resolveBoundary(boundary - 1, boundary),
   );
-  const nextVisible = Array.from<number>({ length: characters.length + 1 }).fill(characters.length);
-  for (let index = characters.length - 1; index >= 0; index -= 1) {
-    nextVisible[index] =
-      characters[index]?.sourceGap === true ? (nextVisible[index + 1] ?? characters.length) : index;
-  }
+  const nextVisible = nextVisibleIndexes(characters);
   const acrossGaps = characters.map((_, left) =>
     resolveBoundary(left, nextVisible[left + 1] ?? characters.length),
   );

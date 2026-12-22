@@ -17,7 +17,7 @@ export type ParagraphSource = Readonly<{
   annotations: readonly ManuscriptAnnotation[];
 }>;
 
-const LINE_BREAKS: ReadonlySet<string> = new Set(["\n", "\r", "\r\n"]);
+export const LINE_BREAKS: ReadonlySet<string> = new Set(["\n", "\r", "\r\n"]);
 const START: RangeOffset = { source: 0, display: 0, graphemes: 0 };
 
 type Bounds = Readonly<{ start: number; end: number }>;
