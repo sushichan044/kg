@@ -189,3 +189,7 @@
 .kgv-editor-lines > :where(.kgv-editor-active-line)::before {
   color: inherit;
 }
+
+.kgv-editor-notation {
+  color: var(--kgv-editor-muted);
+}

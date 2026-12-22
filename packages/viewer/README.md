@@ -189,6 +189,7 @@ press `Enter`. The text becomes `｜山脈《さんみゃく》`, and you can go
 ManuscriptNotation.configure({
   notation: "pixiv", // default: "kakuyomu"
   shortcuts: { ruby: "Mod-Shift-y", emphasis: null }, // null for no key
+  dimMarkers: true, // show markers such as `｜` and `《` in a muted color
 });
 
 editor.commands.setManuscriptNotation("kakuyomu"); // to switch later
@@ -237,21 +238,21 @@ are calculated from `settings`, so the text would no longer fit.
 
 Set these on `:root` or on any element around the components:
 
-| Variable             | Default                                             | Applies to                                    |
-| -------------------- | --------------------------------------------------- | --------------------------------------------- |
-| `--kgv-surface`      | `#fff`                                              | Background around the pages                   |
-| `--kgv-padding`      | `2rem`                                              | Space between the viewer's edge and the pages |
-| `--kgv-page-gap`     | `2rem`                                              | Space between pages                           |
-| `--kgv-paper`        | `#fff`                                              | Page background                               |
-| `--kgv-text`         | `#000`                                              | Page text                                     |
-| `--kgv-page-shadow`  | `0 1px 4px rgb(0 0 0 / 15%)`                        | Page `box-shadow`                             |
-| `--kgv-grid`         | `rgb(0 174 204 / 30%)`                              | Grid line color                               |
-| `--kgv-grid-width`   | `1px`                                               | Grid line width                               |
-| `--kgv-diagnostic`   | `#c94d54`                                           | Highlight on text with a diagnostic           |
-| `--kgv-panel`        | `#fff`                                              | Background of diagnostic popovers and buttons |
-| `--kgv-panel-text`   | `#000`                                              | Text of diagnostic popovers and buttons       |
-| `--kgv-focus`        | `#738299`                                           | Focus ring and selected diagnostic            |
-| `--kgv-editor-muted` | `color-mix(in srgb, currentColor 45%, transparent)` | Line numbers in your TipTap editor            |
+| Variable             | Default                                             | Applies to                                                     |
+| -------------------- | --------------------------------------------------- | -------------------------------------------------------------- |
+| `--kgv-surface`      | `#fff`                                              | Background around the pages                                    |
+| `--kgv-padding`      | `2rem`                                              | Space between the viewer's edge and the pages                  |
+| `--kgv-page-gap`     | `2rem`                                              | Space between pages                                            |
+| `--kgv-paper`        | `#fff`                                              | Page background                                                |
+| `--kgv-text`         | `#000`                                              | Page text                                                      |
+| `--kgv-page-shadow`  | `0 1px 4px rgb(0 0 0 / 15%)`                        | Page `box-shadow`                                              |
+| `--kgv-grid`         | `rgb(0 174 204 / 30%)`                              | Grid line color                                                |
+| `--kgv-grid-width`   | `1px`                                               | Grid line width                                                |
+| `--kgv-diagnostic`   | `#c94d54`                                           | Highlight on text with a diagnostic                            |
+| `--kgv-panel`        | `#fff`                                              | Background of diagnostic popovers and buttons                  |
+| `--kgv-panel-text`   | `#000`                                              | Text of diagnostic popovers and buttons                        |
+| `--kgv-focus`        | `#738299`                                           | Focus ring and selected diagnostic                             |
+| `--kgv-editor-muted` | `color-mix(in srgb, currentColor 45%, transparent)` | Line numbers and dimmed notation markers in your TipTap editor |
 
 For example, a dark preview:
 
@@ -294,6 +295,7 @@ class is enough to override a default color, border, or shadow.
 | `.kgv-editor-point`                                       | The same highlight where there is no text                                           | `data-diagnostic-severity`                                                                     |
 | `.kgv-editor-lines`                                       | Your TipTap editor with `LineNumbers`. Its `padding-inline-start` holds the numbers |                                                                                                |
 | `.kgv-editor-active-line`                                 | Line at the caret, with `LineNumbers`                                               |                                                                                                |
+| `.kgv-editor-notation`                                    | Notation marker, with `dimMarkers`                                                  |                                                                                                |
 
 For example, a different highlight for errors, in the viewer and in your TipTap
 editor:
