@@ -1,5 +1,32 @@
 # Changelog
 
+## [0.15.2](https://github.com/sushichan044/kg/compare/kg-viewer-v0.15.1...kg-viewer-v0.15.2) (2026-12-22)
+
+
+### Features
+
+* **frontend:** よく使う設定を手前に出し、紙をプレビューの大きさに合わせる ([ebcc399](https://github.com/sushichan044/kg/commit/ebcc399bea7142c5b224aa25ab86b36c929f0dfb))
+* **viewer:** 1 ページだけを描く ManuscriptPage を加える ([31f8036](https://github.com/sushichan044/kg/commit/31f80365d659d82b49f279634e306e009e1fdff5))
+* **viewer:** ManuscriptPage を加え、診断の位置へ移動しない不具合を直す ([2328579](https://github.com/sushichan044/kg/commit/2328579f4b4393a777df3019e1db35282ca2aa1e))
+* **viewer:** 編集画面のカーソルに合わせてプレビューを動かす ([f7d1543](https://github.com/sushichan044/kg/commit/f7d15433960dab3ccf409e53946338c079a55d93))
+* **viewer:** 編集画面のカーソルに合わせてプレビューを動かす ([2bde3cb](https://github.com/sushichan044/kg/commit/2bde3cbaf1c8fa1c1a0b04d592aea3699a0b4d9b))
+
+
+### Bug Fixes
+
+* **viewer:** 拡大率が変わっても、読んでいた位置を保つ ([f514c95](https://github.com/sushichan044/kg/commit/f514c95c3c5fbca1e9696a8d68fd3b00a74d0ab8))
+* **viewer:** 描き直しを待つページがあっても、診断の位置へ移動する ([2b68b57](https://github.com/sushichan044/kg/commit/2b68b571e81dff0b9bf3ea5d4f0d4c94ad71d351))
+* **viewer:** 本体の型定義が TipTap を必要としないよう、SourcePosition を分ける ([c31733d](https://github.com/sushichan044/kg/commit/c31733d01c364857559a1d88ac941b22fbf6c326))
+* **viewer:** 紙の大きさが変わったとき、前の拡大率のページが一瞬見えないようにする ([311c8b2](https://github.com/sushichan044/kg/commit/311c8b273f215d37d20e9a39e028b77a7daa45a1))
+* **viewer:** 紙の大きさが変わったとき、前の拡大率のページが一瞬見えないようにする ([d8c6565](https://github.com/sushichan044/kg/commit/d8c656557e524a504e682beaeb3beb228360c46e))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @sushichan044/kg-core bumped to 0.15.2
+
 ## [0.15.1](https://github.com/sushichan044/kg/compare/kg-viewer-v0.15.0...kg-viewer-v0.15.1) (2026-12-22)
 
 
