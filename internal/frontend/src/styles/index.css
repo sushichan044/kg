@@ -836,15 +836,6 @@ select {
   font-variant-numeric: tabular-nums;
 }
 
-.export-pages {
-  position: fixed;
-  top: 0;
-  left: -100000px;
-  width: 1000px;
-  height: 1000px;
-  pointer-events: none;
-}
-
 .diagnostic-drawer [data-stale] {
   opacity: 0.55;
 }
@@ -862,4 +853,103 @@ select {
   padding: 0.25rem 0.75rem;
   color: #6b7280;
   font-size: 0.875rem;
+}
+
+.file-create {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  inline-size: 100%;
+  margin-block-start: 0.25rem;
+  padding: 0.55rem 0.75rem;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.file-name-button {
+  display: block;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  overflow: hidden;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+  text-align: start;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+:is(.toolbar-document, .mobile-document) .file-name-button {
+  color: var(--text);
+}
+
+.file-create:hover,
+.file-name-button:hover {
+  background: rgb(0 0 0 / 5%);
+}
+
+.workspace-empty {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 1rem;
+  block-size: 100%;
+  padding: 1rem;
+  text-align: center;
+}
+
+.workspace-empty p {
+  margin: 0;
+}
+
+.workspace-empty p:last-child {
+  color: #595959;
+  font-size: 0.875rem;
+}
+
+.file-name-dialog {
+  position: fixed;
+  inset-block-start: min(18dvb, 8rem);
+  inset-inline: 1rem;
+  max-inline-size: 26rem;
+  margin-inline: auto;
+  padding: 1.25rem;
+  border: 1px solid rgb(0 0 0 / 25%);
+  border-radius: 6px;
+  background: var(--surface);
+  box-shadow: 0 12px 40px rgb(0 0 0 / 20%);
+  pointer-events: auto;
+}
+
+.file-name-dialog form {
+  display: grid;
+  gap: 1rem;
+}
+
+.file-name-dialog :is(h2, p) {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.file-name-dialog [role="alert"] {
+  color: #a4262c;
+  font-size: 0.875rem;
+}
+
+.file-name-dialog input {
+  box-sizing: border-box;
+  inline-size: 100%;
+  padding: 0.6rem 0.75rem;
+}
+
+.file-name-dialog footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.75rem;
 }

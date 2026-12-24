@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 )
@@ -34,18 +35,51 @@ func FileID(absPath string) string {
 	return hex.EncodeToString(sum[:])[:fileIDLength]
 }
 
-func newFile(absPath, baseDir string) File {
-	rel, err := filepath.Rel(baseDir, absPath)
-	if err != nil {
-		// A path on a different volume than baseDir cannot be made relative;
-		// fall back to the absolute path so the label stays meaningful.
-		rel = absPath
+// newFile labels a file relative to baseDir. A root outside baseDir would need a
+// label starting with "..", so its files start with the name of the folder the
+// root names, or the folder a file root is in.
+func newFile(absPath, root, baseDir string) File {
+	label, ok := relativeInside(baseDir, absPath)
+	if !ok {
+		folder := root
+		if folder == absPath {
+			folder = filepath.Dir(absPath)
+		}
+		if label, ok = relativeInside(filepath.Dir(folder), absPath); !ok {
+			label = absPath
+		}
 	}
 
 	return File{
 		ID:      FileID(absPath),
 		AbsPath: absPath,
-		RelPath: filepath.ToSlash(rel),
+		RelPath: filepath.ToSlash(label),
+	}
+}
+
+// relativeInside returns path relative to dir, or false when path is outside it.
+func relativeInside(dir, path string) (string, bool) {
+	rel, err := filepath.Rel(dir, path)
+	if err != nil || !filepath.IsLocal(rel) {
+		return "", false
+	}
+
+	return rel, true
+}
+
+// disambiguate replaces labels shared by several files with their absolute
+// paths, since the browser tells files apart by label.
+func disambiguate(files map[string]File) {
+	count := map[string]int{}
+	for _, f := range files {
+		count[f.RelPath]++
+	}
+
+	for key, f := range files {
+		if count[f.RelPath] > 1 {
+			f.RelPath = filepath.ToSlash(f.AbsPath)
+			files[key] = f
+		}
 	}
 }
 
@@ -77,11 +111,12 @@ func discover(ctx context.Context, roots []string, baseDir string, logger *slog.
 		}
 
 		if isTxt(root) && !matcher.ignored(root, false) {
-			f := newFile(root, baseDir)
-			files[f.AbsPath] = f
+			addFile(files, newFile(root, root, baseDir))
 			dirs[filepath.Dir(root)] = struct{}{}
 		}
 	}
+
+	disambiguate(files)
 
 	return sortedFiles(files), sortedKeys(dirs)
 }
@@ -121,12 +156,18 @@ func walkTxt(
 		}
 
 		if isTxt(path) && !matcher.ignored(path, false) {
-			f := newFile(path, baseDir)
-			files[f.AbsPath] = f
+			addFile(files, newFile(path, root, baseDir))
 		}
 
 		return nil
 	})
+}
+
+// addFile keeps the label from the first root that reaches a file.
+func addFile(files map[string]File, f File) {
+	if _, ok := files[f.AbsPath]; !ok {
+		files[f.AbsPath] = f
+	}
 }
 
 func isTxt(path string) bool {
@@ -139,8 +180,8 @@ func sortedFiles(files map[string]File) []File {
 		out = append(out, f)
 	}
 
-	sort.Slice(out, func(i, j int) bool {
-		return out[i].RelPath < out[j].RelPath
+	slices.SortFunc(out, func(a, b File) int {
+		return compareNatural(a.RelPath, b.RelPath)
 	})
 
 	return out

@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { Link, useSearchParams } from "react-router";
+import AddIcon from "~icons/lucide/plus";
 
 import type { FileEntry } from "../lib/api";
 import { searchWithFile } from "../workspace";
@@ -44,10 +45,11 @@ function FilePanel({ files, selectedPath, onSelect }: FilePanelProps) {
 
 type SidebarProps = FilePanelProps &
   Readonly<{
+    onCreate: () => void;
     children?: ReactNode;
   }>;
 
-export function Sidebar({ files, selectedPath, onSelect, children }: SidebarProps) {
+export function Sidebar({ files, selectedPath, onSelect, onCreate, children }: SidebarProps) {
   return (
     <aside className="sidebar" id="workspace-sidebar" aria-label="ワークスペース">
       <div className="brand">
@@ -58,6 +60,9 @@ export function Sidebar({ files, selectedPath, onSelect, children }: SidebarProp
           ファイル <span>{files.length}</span>
         </summary>
         <FilePanel files={files} selectedPath={selectedPath} onSelect={onSelect} />
+        <button type="button" className="file-create" onClick={onCreate}>
+          <AddIcon aria-hidden="true" /> 新しい原稿
+        </button>
       </details>
       {children}
     </aside>

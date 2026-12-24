@@ -9,6 +9,7 @@ type FileSwitcherProps = FilePanelProps &
   Readonly<{
     open: boolean;
     onOpenChange: (open: boolean) => void;
+    onCreate: () => void;
   }>;
 
 export function FileSwitcher({
@@ -17,6 +18,7 @@ export function FileSwitcher({
   onSelect,
   open,
   onOpenChange,
+  onCreate,
 }: FileSwitcherProps) {
   const toggle = useEffectEvent(() => {
     onOpenChange(!open);
@@ -65,6 +67,9 @@ export function FileSwitcher({
           <div className="command-footer">
             <span>↑ ↓ 選択</span>
             <span>Enter 開く</span>
+            <button type="button" onClick={onCreate}>
+              新しい原稿
+            </button>
             <Dialog.Close>閉じる Esc</Dialog.Close>
           </div>
         </Command>

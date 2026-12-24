@@ -143,6 +143,10 @@ combined units directly, maps diagnostic bands through exact/shared source
 placements, and consumes core's decoration coordinates without deciding
 typography.
 
+The `/export` entry turns pages into PNG files. It draws one page at a time off
+screen and encodes it in a worker of its own. It hands over one image per page, so
+progress, file names, and archives are left to the application.
+
 Viewer CSS is explicitly imported and scoped with the `kgv-` namespace. React
 and React DOM remain peer dependencies.
 
@@ -156,7 +160,7 @@ processing results from the viewer's `useManuscript`. It also owns:
 - server-sent file events;
 - selected document and diagnostic state;
 - composition settings, proofreading rules, grid visibility, and zoom;
-- PNG export, encoded in a worker of its own;
+- the ZIP of the PNG files that the viewer's `exportPageImages` makes;
 - desktop and mobile shells; and
 - local and session persistence.
 
@@ -195,7 +199,8 @@ The Go server is the only filesystem owner and watcher. It exposes file
 discovery and content through HTTP and reports catalog, file, and process
 changes through server-sent events. It also saves content: a save names the
 revision it was based on, and the server refuses it when the file has changed
-since. A saved file keeps its line endings and byte order mark. Files that are
+since. It creates and renames manuscripts without ever replacing a file. Files are
+listed with the numbers in their names in order. A saved file keeps its line endings and byte order mark. Files that are
 not UTF-8 are sent as they are on disk and cannot be saved; the frontend shows
 them as Shift_JIS, read-only. Release builds embed the frontend in the Go
 binary; development uses the same HTTP boundary through the frontend proxy.

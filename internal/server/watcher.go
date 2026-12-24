@@ -143,6 +143,27 @@ func (w *Watcher) AddRoots(paths []string) {
 	w.rescan(ctx)
 }
 
+// Include rescans at once, so the catalog has the file at path when it returns. A
+// file outside every root, or hidden by a .gitignore, becomes a root of its own.
+func (w *Watcher) Include(path string) {
+	w.rescan(context.Background())
+	if _, ok := w.srv.fileByID(FileID(path)); !ok {
+		w.AddRoots([]string{path})
+	}
+}
+
+// RenameRoot follows a rename of a file that is itself a root.
+func (w *Watcher) RenameRoot(from, to string) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+
+	if i := slices.Index(w.roots, from); i >= 0 {
+		// The slice may be shared with a caller, so it is not changed in place.
+		w.roots = slices.Clone(w.roots)
+		w.roots[i] = to
+	}
+}
+
 // Roots returns a snapshot of the watched roots, used when exporting state for a
 // restart.
 func (w *Watcher) Roots() []string {

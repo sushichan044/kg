@@ -1,3 +1,5 @@
+import { exportPageImages } from "@sushichan044/kg-viewer/export";
+import type { PageImage } from "@sushichan044/kg-viewer/export";
 import { RouterProvider } from "react-router/dom";
 import { expect, test as base, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
@@ -9,6 +11,8 @@ import { createAppRouter } from "./router";
 
 import "@sushichan044/kg-viewer/styles.css";
 import "./styles/index.css";
+
+vi.mock(import("@sushichan044/kg-viewer/export"), { spy: true });
 
 const nativeFetch = window.fetch.bind(window);
 
@@ -102,15 +106,38 @@ const test = base.extend<Fixtures>({
           }
           if (url.endsWith("/_/api/files")) {
             if (api.catalogFails) throw new Error("catalog unavailable");
+            if (init?.method === "POST") {
+              expect.assert(typeof init.body === "string");
+              const { name } = JSON.parse(init.body) as { name: string };
+              const file = { id: `new-${name}`, path: `testdata/${name}.txt` };
+              if (api.files.some(({ path }) => path === file.path))
+                return new Response("exists", { status: 409 });
+              api.files = [...api.files, file];
+              return new Response(JSON.stringify(file));
+            }
             return new Response(JSON.stringify(api.files), {
               headers: { "content-type": "application/json" },
             });
+          }
+          if (url.endsWith("/rename")) {
+            expect.assert(typeof init?.body === "string");
+            const { name } = JSON.parse(init.body) as { name: string };
+            const id = url.split("/").at(-2);
+            const file = { id: `renamed-${name}`, path: `testdata/${name}.txt` };
+            api.files = api.files.map((entry) => (entry.id === id ? file : entry));
+            // サーバーは応答より先に、一覧が変わったことを知らせる
+            FakeEventSource.latest?.emit("update", "{}");
+            return new Response(JSON.stringify(file));
           }
 
           if (url.includes("/_/api/files/")) {
             if ([...api.failingContent].some((id) => url.includes(`/_/api/files/${id}/`)))
               return new Response("unavailable", { status: 503 });
-            const content = url.includes("/shared/") ? "共有本文" : novelSource.current;
+            const content = url.includes("/shared/")
+              ? "共有本文"
+              : url.includes("/new-")
+                ? ""
+                : novelSource.current;
             if (init?.method === "PUT") {
               if (new Headers(init.headers).get("If-Match") !== revisionOf(content))
                 return new Response("changed", { status: 412 });
@@ -233,8 +260,9 @@ test("opens compact file, settings, and diagnostics sheets", async ({ renderApp 
   const buttons = Array.from(
     screen.container.querySelectorAll<HTMLButtonElement>(".mobile-toolbar button"),
   );
-  expect(buttons.map((button) => button.getAttribute("aria-label"))).toEqual([
+  expect(buttons.map((button) => button.getAttribute("aria-label") ?? button.textContent)).toEqual([
     "ファイル",
+    "novel.txt",
     "プレビューを表示",
     "PNGをZIPで出力",
     "診断 4件",
@@ -1145,30 +1173,25 @@ test("restores the export action and reports an image generation failure", async
   const screen = await renderApp();
   const exportButton = screen.getByRole("button", { name: "PNGをZIPで出力" }).first();
   await expect.element(exportButton).toBeEnabled();
-  const { snapdom } = await import("@zumer/snapdom");
-  let rejectCapture: ((reason: Error) => void) | undefined;
-  const capture = vi.spyOn(snapdom, "toCanvas").mockImplementation(
-    () =>
-      new Promise<HTMLCanvasElement>((_, reject) => {
-        rejectCapture = reject;
-      }),
-  );
-  try {
-    await exportButton.click();
-    await expect.element(exportButton).toBeDisabled();
-    await waitFor(() => {
-      expect(rejectCapture).toBeDefined();
-    });
-    expect.assert(rejectCapture !== undefined);
-    rejectCapture(new Error("画像の生成に失敗しました"));
-    await expect
-      .element(screen.getByRole("alert"))
-      .toHaveTextContent("PNG の出力に失敗しました: 画像の生成に失敗しました");
-    await expect.element(exportButton).toBeEnabled();
-    expect(screen.container.querySelector(".export-pages")).toBeNull();
-  } finally {
-    capture.mockRestore();
-  }
+  let fail: () => void = () => {};
+  const failing = new Promise<void>((resolve) => {
+    fail = resolve;
+  });
+  // 書き出しの処理は遅れて読み込まれるので、待つ側がいない Promise を reject しないよう、中で投げる
+  // eslint-disable-next-line require-yield
+  vi.mocked(exportPageImages).mockImplementationOnce(async function* () {
+    await failing;
+    throw new Error("画像の生成に失敗しました");
+  });
+
+  await exportButton.click();
+  await expect.element(exportButton).toBeDisabled();
+  fail();
+
+  await expect
+    .element(screen.getByRole("alert"))
+    .toHaveTextContent("PNG の出力に失敗しました: 画像の生成に失敗しました");
+  await expect.element(exportButton).toBeEnabled();
 });
 
 test("does not download an export after the app unmounts", async ({ renderApp }) => {
@@ -1176,53 +1199,29 @@ test("does not download an export after the app unmounts", async ({ renderApp })
   const screen = await renderApp();
   const exportButton = screen.getByRole("button", { name: "PNGをZIPで出力" }).first();
   await expect.element(exportButton).toBeEnabled();
-  const { snapdom } = await import("@zumer/snapdom");
-  let resolveCapture: ((canvas: HTMLCanvasElement) => void) | undefined;
-  const capture = vi.spyOn(snapdom, "toCanvas").mockImplementation(
-    () =>
-      new Promise<HTMLCanvasElement>((resolve) => {
-        resolveCapture = resolve;
-      }),
-  );
+  let resolve: (image: PageImage) => void = () => {};
+  const image = new Promise<PageImage>((done) => {
+    resolve = done;
+  });
+  vi.mocked(exportPageImages).mockClear();
+  vi.mocked(exportPageImages).mockImplementationOnce(async function* () {
+    yield await image;
+  });
   const download = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
   try {
     await exportButton.click();
     await waitFor(() => {
-      expect(resolveCapture).toBeDefined();
+      expect(exportPageImages).toHaveBeenCalled();
     });
-    await screen.unmount();
-    expect.assert(resolveCapture !== undefined);
-    resolveCapture(document.createElement("canvas"));
-    await new Promise((resolve) => {
-      setTimeout(resolve, 0);
-    });
-    expect(download).not.toHaveBeenCalled();
-    expect(document.querySelector(".export-pages")).toBeNull();
-  } finally {
-    capture.mockRestore();
-    download.mockRestore();
-  }
-});
 
-test("rejects an export when the browser returns a smaller canvas", async ({ renderApp }) => {
-  await page.viewport(1280, 800);
-  const screen = await renderApp();
-  const button = screen.getByRole("button", { name: "PNGをZIPで出力" }).first();
-  await expect.element(button).toBeEnabled();
-  const { snapdom } = await import("@zumer/snapdom");
-  const capture = vi.spyOn(snapdom, "toCanvas").mockResolvedValue(document.createElement("canvas"));
-  const download = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
-  try {
-    await button.click();
-    await expect
-      .element(screen.getByRole("alert"))
-      .toHaveTextContent(
-        "PNG の出力に失敗しました: このブラウザでは必要な解像度の画像を生成できませんでした",
-      );
-    await expect.element(button).toBeEnabled();
+    await screen.unmount();
+    resolve({ index: 0, png: new Uint8Array() });
+    await new Promise((done) => {
+      setTimeout(done, 0);
+    });
+
     expect(download).not.toHaveBeenCalled();
   } finally {
-    capture.mockRestore();
     download.mockRestore();
   }
 });
@@ -1471,6 +1470,77 @@ test("switches between the editor and the preview on a compact screen", async ({
 
   await expect.element(previewPane).toBeVisible();
   await expect.element(editorPane).not.toBeInTheDocument();
+});
+
+test("starts the first manuscript from an empty folder", async ({ api, renderApp }) => {
+  api.files = [];
+  await page.viewport(1280, 800);
+  const screen = await renderApp();
+
+  await screen.getByRole("button", { name: "新しい原稿を書く" }).click();
+  const name = screen.getByRole("textbox", { name: "名前" });
+  await expect.element(name).toHaveValue("第1話");
+  await userEvent.keyboard("{Enter}");
+
+  const editor = screen.getByRole("textbox", { name: "原稿本文" });
+  await expect.element(editor).toHaveFocus();
+  await expect.element(name).not.toBeInTheDocument();
+  expect(decodeURIComponent(window.location.search)).toBe("?file=testdata/第1話.txt");
+});
+
+test("opens the editor for a new manuscript even while it is hidden", async ({ renderApp }) => {
+  await page.viewport(1280, 800);
+  const screen = await renderApp();
+  await screen.getByRole("button", { name: "編集", exact: true }).click();
+
+  await screen.getByRole("button", { name: "新しい原稿", exact: true }).click();
+  await screen.getByRole("textbox", { name: "名前" }).fill("続き");
+  await screen.getByRole("button", { name: "書き始める" }).click();
+
+  await expect.element(screen.getByRole("textbox", { name: "原稿本文" })).toHaveFocus();
+});
+
+test("keeps the name dialog open and explains why a name is refused", async ({ renderApp }) => {
+  await page.viewport(1280, 800);
+  const screen = await renderApp();
+
+  await screen.getByRole("button", { name: "新しい原稿", exact: true }).click();
+  const name = screen.getByRole("textbox", { name: "名前" });
+  await name.fill("novel");
+  await userEvent.keyboard("{Enter}");
+
+  await expect.element(screen.getByText("同じ名前のファイルがあります。")).toBeVisible();
+  await expect.element(name).toHaveValue("novel");
+  await screen.getByRole("button", { name: "やめる" }).click();
+  await screen.getByRole("button", { name: "新しい原稿", exact: true }).click();
+  await expect.element(name).toBeVisible();
+  await expect.element(screen.getByText("同じ名前のファイルがあります。")).not.toBeInTheDocument();
+});
+
+test("renames the open manuscript after saving it, and stays on it", async ({
+  api,
+  novelSource,
+  renderApp,
+}) => {
+  novelSource.current = "一行目";
+  await page.viewport(1280, 800);
+  const screen = await renderApp();
+  await screen.getByRole("textbox", { name: "原稿本文" }).click();
+  await userEvent.keyboard("{Control>}{End}{/Control}の続き");
+
+  await screen.getByRole("button", { name: "testdata/novel.txt", exact: true }).click();
+  const name = screen.getByRole("textbox", { name: "名前" });
+  await expect.element(name).toHaveValue("novel");
+  await name.fill("第1話");
+  await userEvent.keyboard("{Enter}");
+
+  await expect
+    .element(screen.getByRole("button", { name: "testdata/第1話.txt", exact: true }))
+    .toBeVisible();
+  await expect.element(name).not.toBeInTheDocument();
+  expect(novelSource.current).toBe("一行目の続き");
+  expect(api.files.map(({ path }) => path)).toEqual(["testdata/第1話.txt", "共有 原稿.txt"]);
+  expect(new URLSearchParams(window.location.search).get("file")).toBe("testdata/第1話.txt");
 });
 
 test("fixes every fixable diagnostic at once, saves the text, and undoes it in one step", async ({

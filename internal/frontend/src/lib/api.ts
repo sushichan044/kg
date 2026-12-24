@@ -20,6 +20,43 @@ export type SaveResult =
   // 読んだあとにファイルが変わっていて、保存されなかった
   | Readonly<{ kind: "changed" }>;
 
+// 原稿を作るか名前を変えたときに、断られた理由 画面にそのまま出す
+export type CatalogChange =
+  | Readonly<{ kind: "changed"; file: FileEntry }>
+  | Readonly<{ kind: "refused"; reason: string }>;
+
+const REFUSALS: Readonly<Record<number, string>> = {
+  400: "この名前は使えません。",
+  404: "ファイルかフォルダーが見つかりませんでした。",
+  409: "同じ名前のファイルがあります。",
+};
+
+async function changeCatalog(url: string, body: unknown): Promise<CatalogChange> {
+  const res = await fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) {
+    return { kind: "refused", reason: REFUSALS[res.status] ?? "ファイルを変更できませんでした。" };
+  }
+  return { kind: "changed", file: v.parse(FileEntrySchema, await res.json()) };
+}
+
+/**
+ * Beside と同じフォルダーに空の原稿を作る beside が null なら、開いているフォルダーに作る
+ */
+export function createFile(name: string, beside: string | null): Promise<CatalogChange> {
+  return changeCatalog("/_/api/files", { name, beside: beside ?? "" });
+}
+
+/**
+ * 同じフォルダーの中で名前を変える id も変わる
+ */
+export function renameFile(id: string, name: string): Promise<CatalogChange> {
+  return changeCatalog(`/_/api/files/${encodeURIComponent(id)}/rename`, { name });
+}
+
 const contentUrl = (id: string) => `/_/api/files/${encodeURIComponent(id)}/content`;
 
 export async function fetchFiles(): Promise<readonly FileEntry[]> {

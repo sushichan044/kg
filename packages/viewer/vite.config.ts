@@ -16,6 +16,18 @@ function reactPlugin() {
   });
 }
 
+// `new URL()` の中のパスは pack が書き換えないので、配布する Worker の拡張子に合わせる。
+// テストはソースのまま動かすので、ソースには `.ts` を書いておく。
+function emittedWorkerUrl() {
+  return {
+    name: "emitted-worker-url",
+    transform: {
+      filter: { id: /\/src\/export\.ts$/ },
+      handler: (code: string) => code.replace("./export.worker.ts", "./export.worker.mjs"),
+    },
+  };
+}
+
 export const viewerTestProjects = [
   defineProject({
     root: import.meta.dirname,
@@ -79,13 +91,19 @@ export default defineConfig({
       // スタイルシートは src からそのまま素のアセットとして配布する（package.json の exports を
       // 参照）。pack は CSS のエントリーをすべて 1 つのファイルにまとめるので、
       // structural と theme の分割を表せず、これらのシートにはトランスパイルも要らない。
-      entry: ["src/index.ts", "src/tiptap.ts", "src/worker.ts"],
+      entry: [
+        "src/index.ts",
+        "src/export.ts",
+        "src/export.worker.ts",
+        "src/tiptap.ts",
+        "src/worker.ts",
+      ],
       fixedExtension: true,
       format: "esm",
       fromVite: true,
       minify: "dce-only",
       nodeProtocol: true,
-      plugins: [reactPlugin()],
+      plugins: [reactPlugin(), emittedWorkerUrl()],
       publint: true,
       sourcemap: false,
       treeshake: true,

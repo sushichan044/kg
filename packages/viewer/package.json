@@ -37,12 +37,17 @@
   "type": "module",
   "sideEffects": [
     "**/*.css",
+    "./dist/export.worker.mjs",
     "./dist/worker.mjs"
   ],
   "exports": {
     ".": {
       "types": "./dist/index.d.mts",
       "import": "./dist/index.mjs"
+    },
+    "./export": {
+      "types": "./dist/export.d.mts",
+      "import": "./dist/export.mjs"
     },
     "./tiptap": {
       "types": "./dist/tiptap.d.mts",
@@ -89,6 +94,7 @@
   "dependencies": {
     "@base-ui/react": "1.9.0",
     "@sushichan044/kg-core": "workspace:*",
+    "@zumer/snapdom": "3.7.0",
     "harfbuzzjs": "1.6.3"
   },
   "devDependencies": {

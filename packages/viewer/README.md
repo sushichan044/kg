@@ -403,7 +403,7 @@ Takes `source`, `notation`, `settings`, `worker`, and `proofreading`, and return
 
 Pages near the visible one are drawn at once, and the rest shortly after, nearest
 first. A page that is not drawn yet has `aria-busy="true"`. To capture pages as
-images, use [`ManuscriptPage`](#manuscriptpage).
+images, use [`exportPageImages`](#exportpageimages).
 
 Only `composed` is required.
 
@@ -427,24 +427,8 @@ Only `composed` is required.
 
 ### `ManuscriptPage`
 
-Draws one page at once, without scrolling, zoom, or a shadow. Use it to turn pages
-into images:
-
-```tsx
-const paper = createRef<HTMLDivElement>();
-flushSync(() => {
-  root.render(
-    <ManuscriptPage
-      composed={output.composed}
-      typography={output.typography}
-      index={0}
-      showGrid={false}
-      ref={paper}
-    />,
-  );
-});
-// Pass paper.current to your image library.
-```
+Draws one page at once, without scrolling, zoom, or a shadow. To save pages as images,
+use [`exportPageImages`](#exportpageimages), which draws them for you.
 
 | Prop            | Description                                                                              |
 | --------------- | ---------------------------------------------------------------------------------------- |
@@ -454,6 +438,36 @@ flushSync(() => {
 | `startPageSide` | Side of the first page, `"left"` or `"right"`. Default: `"right"`                        |
 | `showGrid`      | Draw grid lines. Default: `true`                                                         |
 | `ref`           | The element of the paper                                                                 |
+
+### `exportPageImages`
+
+Turns pages into black-and-white PNG files at 600 dpi, ready for printing. Imported from
+`@sushichan044/kg-viewer/export`, so an app that does not export images does not load it.
+The images are encoded in a worker that it creates itself.
+
+```ts
+import { exportPageImages } from "@sushichan044/kg-viewer/export";
+
+const { composed, typography } = output; // from useManuscript
+
+for await (const { index, png } of exportPageImages({ composed, typography })) {
+  files.push(new File([png], `${index + 1}.png`, { type: "image/png" }));
+  showProgress(files.length, composed.layout.pages.length);
+}
+```
+
+It draws a page only when the loop asks for it, outside the visible area of the document.
+Leaving the loop stops the export. Naming the files and putting them in a ZIP is up to you.
+An error has a message in Japanese that you can show to the user.
+
+| Option          | Description                                                                                                                   |
+| --------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `composed`      | The whole typeset manuscript. Required                                                                                        |
+| `typography`    | The fonts used to typeset it. Required                                                                                        |
+| `pages`         | The pages to export, from 0. Default: every page                                                                              |
+| `startPageSide` | Side of the first page, `"left"` or `"right"`. Default: `"right"`                                                             |
+| `decoratePage`  | Called with the element of the paper and the page's index just before it becomes an image. Use it to add a title, for example |
+| `signal`        | An `AbortSignal` that stops the export                                                                                        |
 
 ### `DiagnosticList`
 
