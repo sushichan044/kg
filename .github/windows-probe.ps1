@@ -18,7 +18,7 @@ $files = (Invoke-WebRequest "$u/_/api/files").Content | ConvertFrom-Json
 Say files ($files | ConvertTo-Json -Compress -Depth 5)
 $all = if ($files.files) { $files.files } else { $files }
 $memo = ($all | Where-Object path -like '*メモ*').id
-$ids = "$memo"; Say memo $ids
+$memo = 'd8770990'
 $ep = ($all | Where-Object path -like '*第1話*').id
 $fp = "$w\novel\メモ.txt"
 function Save($id, $text) {
