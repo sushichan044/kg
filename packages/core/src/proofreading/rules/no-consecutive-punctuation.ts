@@ -1,4 +1,3 @@
-import type { ParsedProofreadingRule } from "../proofreading-rule";
 import { defineMatchRule } from "./internal/define-rule";
 
 /**
@@ -6,9 +5,12 @@ import { defineMatchRule } from "./internal/define-rule";
  * それぞれ節を 1 度だけ終えるものなので、連なりは句読点ではなく、言葉が尾を引く表現である。
  * 日本語の文章はこれを `…` で書く。
  */
-export const noConsecutivePunctuationRule = (): ParsedProofreadingRule =>
-  defineMatchRule({
-    id: "kg/no-consecutive-punctuation",
-    pattern: /。。+|、、+/gu,
-    message: "句読点が連続しています",
-  });
+export const noConsecutivePunctuationRule = defineMatchRule({
+  description: "句読点を連続させない",
+  pattern: /。。+|、、+/gu,
+  message: "句読点が連続しています",
+  // 打ち間違いか「…」の代用かは文脈による
+  edit: ({ text, range }) => ({
+    suggest: (fixer) => fixer.replace(range, text.length === 2 ? text.slice(1) : "……"),
+  }),
+});

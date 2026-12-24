@@ -3,6 +3,7 @@ import * as v from "valibot";
 import { readonlyObject } from "../internal/schema";
 import { ManuscriptRange } from "../range/manuscript-range";
 import { SourcePosition } from "../range/source-position";
+import { TextEdit } from "../range/text-edit";
 import { DiagnosticOrigin } from "./diagnostic-origin";
 import { DiagnosticSeverity } from "./diagnostic-severity";
 
@@ -13,6 +14,14 @@ const ManuscriptDiagnosticSchema = readonlyObject({
   message: v.string(),
   range: ManuscriptRange.schema,
   location: readonlyObject({ start: SourcePosition.schema, end: SourcePosition.schema }),
+  /**
+   * まとめて適用してよい修正。
+   */
+  fix: v.optional(TextEdit.schema),
+  /**
+   * 正しいかどうかを書き手が確かめてから適用する修正。
+   */
+  suggestion: v.optional(TextEdit.schema),
 });
 
 /**
@@ -27,6 +36,8 @@ type ManuscriptDiagnosticInput = Readonly<{
   code: string;
   message: string;
   range: ManuscriptRange;
+  fix?: TextEdit | null;
+  suggestion?: TextEdit | null;
 }>;
 
 export const ManuscriptDiagnostic = {
@@ -39,6 +50,8 @@ export const ManuscriptDiagnostic = {
     code,
     message,
     range,
+    fix = null,
+    suggestion = null,
   }: ManuscriptDiagnosticInput): ManuscriptDiagnostic => ({
     id: `${origin.kind}:${origin.id}:${code}:${range.source.start}:${range.source.end}`,
     origin,
@@ -49,6 +62,8 @@ export const ManuscriptDiagnostic = {
       start: SourcePosition.at(source, range.source.start),
       end: SourcePosition.at(source, range.source.end),
     },
+    ...(fix === null ? {} : { fix }),
+    ...(suggestion === null ? {} : { suggestion }),
   }),
 
   /**
