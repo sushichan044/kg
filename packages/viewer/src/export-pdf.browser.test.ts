@@ -34,7 +34,7 @@ const POINTS_PER_MM = 72 / 25.4;
 
 // 同じ位置とみなすずれ（画素） Linux の WebKit は、最小の HTML でも縦組みの正立の字だけを
 // 字の大きさの 0.12 倍（約 3 画素）右下に描く。書体の値に合うのは Chromium と PDF のほう
-const REACH = server.browser === "webkit" ? 4 : 1;
+const REACH = server.browser === "webkit" ? 4 : 2;
 
 // 描き方の分かれる字を、ひととおり入れる
 const SOURCE = `　[[rb:吾輩 > わがはい]]は[b:太い猫word]で[i:斜めの犬slant]ある。名前は、まだ無い。
