@@ -4,7 +4,7 @@ import {
   novelComposer,
   parseManuscript,
 } from "@sushichan044/kg-core";
-import { createDefaultProofreadingRules, proofreadManuscript } from "@sushichan044/kg-core/lint";
+import { proofreadManuscript, recommended } from "@sushichan044/kg-core/lint";
 import { expect, test } from "vite-plus/test";
 import { render } from "vitest-browser-react";
 
@@ -23,9 +23,7 @@ async function renderInHost({ hostStyles = "", tokens = {} }: RenderOptions) {
     settings: NovelCompositionSettings.defaults,
   });
   expect.assert(composed.ok, "fixture did not compose");
-  const proofread = proofreadManuscript(composed.value, {
-    rules: createDefaultProofreadingRules(),
-  });
+  const proofread = proofreadManuscript(composed.value, recommended);
   expect.assert(proofread.ok, "fixture did not proofread");
   const first = proofread.value[0];
   expect.assert(first !== undefined, "fixture produced no diagnostics");

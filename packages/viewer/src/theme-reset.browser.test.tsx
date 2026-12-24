@@ -5,7 +5,7 @@ import {
   parseManuscript,
   pixivParser,
 } from "@sushichan044/kg-core";
-import { createDefaultProofreadingRules, proofreadManuscript } from "@sushichan044/kg-core/lint";
+import { proofreadManuscript, recommended } from "@sushichan044/kg-core/lint";
 import { expect, test } from "vite-plus/test";
 import { render } from "vitest-browser-react";
 
@@ -58,9 +58,7 @@ async function renderThemedViewerUnderReset() {
   });
   expect.assert(composed.ok, "fixture did not compose");
 
-  const proofread = proofreadManuscript(composed.value, {
-    rules: createDefaultProofreadingRules(),
-  });
+  const proofread = proofreadManuscript(composed.value, recommended);
   expect.assert(proofread.ok, "fixture did not proofread");
 
   const diagnostics = [...parsed.warnings, ...proofread.value];

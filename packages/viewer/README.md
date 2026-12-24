@@ -246,6 +246,30 @@ InvisibleCharacters.configure({
 }
 ```
 
+### Fix diagnostics
+
+`ManuscriptDiagnostics` can apply the edit a diagnostic offers. Pass `onFix` to show the
+button in the popover or the list:
+
+```tsx
+const fix = ({ id }: ManuscriptDiagnostic) =>
+  editor?.chain().focus().fixManuscriptDiagnostic(id).run();
+
+<DiagnosticPopover {...hovered} onFix={fix} />
+<DiagnosticList diagnostics={output.diagnostics} onFix={fix} />
+```
+
+To fix everything that is safe to fix at once, use `fixManuscript` of kg-core. One undo
+restores the text:
+
+```ts
+import { kakuyomuParser } from "@sushichan044/kg-core";
+import { fixManuscript, recommended } from "@sushichan044/kg-core/lint";
+
+const fixed = fixManuscript(getManuscriptSource(editor), recommended, { parser: kakuyomuParser });
+if (fixed.ok) editor.commands.setManuscriptSource(fixed.value.source);
+```
+
 ## Change the look
 
 Page layout and page appearance are set in different places:
@@ -314,6 +338,7 @@ class is enough to override a default color, border, or shadow.
 | `.kgv-diagnostic-item`                                    | Item in the list                                                                    | `data-diagnostic-severity`                                                                     |
 | `.kgv-diagnostic-location`, `.kgv-diagnostic-description` | Position and message                                                                |                                                                                                |
 | `.kgv-diagnostic-jump`                                    | Button in a list item                                                               | `aria-current="true"` when selected                                                            |
+| `.kgv-diagnostic-fix`                                     | Button that fixes a diagnostic, in a list item or popover                           |                                                                                                |
 | `.kgv-diagnostics-empty`                                  | `emptyMessage` of the list                                                          |                                                                                                |
 | `.kgv-editor-diagnostic`                                  | Highlighted text in your TipTap editor                                              | `data-diagnostic-severity`                                                                     |
 | `.kgv-editor-point`                                       | The same highlight where there is no text                                           | `data-diagnostic-severity`                                                                     |
@@ -347,7 +372,7 @@ and have no effect without it.
 
 ### `useManuscript`
 
-Takes `source`, `notation`, `settings`, and `worker`, and returns:
+Takes `source`, `notation`, `settings`, `worker`, and `proofreading`, and returns:
 
 | Field     | Value                                                                                                         |
 | --------- | ------------------------------------------------------------------------------------------------------------- |
@@ -362,6 +387,10 @@ Takes `source`, `notation`, `settings`, and `worker`, and returns:
 - If input changes faster than it can be processed, only the latest is processed.
 - `proofreadFailure` is set when only proofreading failed. The rest of `output` is
   still valid.
+- `proofreading` is a
+  [config](https://github.com/sushichan044/kg/blob/main/packages/core/README.md#proofreading)
+  with built-in rules only, such as
+  `{ rules: { ...recommended.rules, "kg/dash": "off" } }`. Without it, `recommended` is used.
 - `worker` accepts a function or a `Worker`. With a function, a crashed worker is
   replaced on the next request. With a `Worker`, you must pass a new one.
 - Without `worker`, the same work runs on the main thread and blocks input while a
@@ -428,35 +457,38 @@ flushSync(() => {
 
 ### `DiagnosticList`
 
-| Prop                 | Description                                               |
-| -------------------- | --------------------------------------------------------- |
-| `diagnostics`        | Diagnostics to list. Required                             |
-| `onSelect`           | Adds a button to each item, and is called when it is used |
-| `activeDiagnosticId` | The selected diagnostic                                   |
-| `emptyMessage`       | Shown when there are no diagnostics                       |
-| `className`          | Class added to the list                                   |
+| Prop                 | Description                                                                             |
+| -------------------- | --------------------------------------------------------------------------------------- |
+| `diagnostics`        | Diagnostics to list. Required                                                           |
+| `onSelect`           | Adds a button to each item, and is called when it is used                               |
+| `onFix`              | Adds a button to each item that offers an edit. See [Fix diagnostics](#fix-diagnostics) |
+| `activeDiagnosticId` | The selected diagnostic                                                                 |
+| `emptyMessage`       | Shown when there are no diagnostics                                                     |
+| `className`          | Class added to the list                                                                 |
 
 ### TipTap extensions
 
 Imported from `@sushichan044/kg-viewer/tiptap`. `DiagnosticPopover` is imported
 from `@sushichan044/kg-viewer`.
 
-| Name                                                | Description                                                                                                      |
-| --------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| `results`                                           | Option of `ManuscriptDiagnostics`. The `results` of `useManuscript`. Each new result is highlighted              |
-| `setManuscriptDiagnostics({ source, diagnostics })` | Command. The same without `results`. Highlights `diagnostics`, which were computed from `source`                 |
-| `clearManuscriptDiagnostics()`                      | Command. Removes the highlights                                                                                  |
-| `selectManuscriptDiagnostic(id)`                    | Command. Selects the text of a diagnostic and scrolls to it                                                      |
-| `onHover`                                           | Option of `ManuscriptDiagnostics`. Called with `{ anchor, diagnostics }`, or `null` when the pointer leaves      |
-| `onSourceChange`                                    | Option of `ManuscriptUpdate`. Called with the edited text                                                        |
-| `onCaretChange`                                     | Option of `ManuscriptUpdate`. Called with `{ source, offset }` when the writer moves the caret or edits          |
-| `setManuscriptNotation(notation)`                   | Command. Switches the notation, `"kakuyomu"` or `"pixiv"`                                                        |
-| `setManuscriptRuby({ reading })`                    | Command. Same as the ruby key. With `reading`, also fills it in                                                  |
-| `toggleManuscriptEmphasis()`                        | Command. Same as the emphasis key                                                                                |
-| `openingBrackets`                                   | Option of `ParagraphIndent`. Characters that start a paragraph without an indent. Default: `「『（〈【〝“`       |
-| `toManuscriptContent(source)`                       | Text to TipTap content, one paragraph a line                                                                     |
-| `getManuscriptSource(editor)`                       | Editor content to text, with LF line breaks                                                                      |
-| `DiagnosticPopover`                                 | Shows `diagnostics` next to `anchor`. Calls `onClose` on Escape. Inherits CSS variables from where you render it |
+| Name                                                | Description                                                                                                        |
+| --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `results`                                           | Option of `ManuscriptDiagnostics`. The `results` of `useManuscript`. Each new result is highlighted                |
+| `setManuscriptDiagnostics({ source, diagnostics })` | Command. The same without `results`. Highlights `diagnostics`, which were computed from `source`                   |
+| `clearManuscriptDiagnostics()`                      | Command. Removes the highlights                                                                                    |
+| `selectManuscriptDiagnostic(id)`                    | Command. Selects the text of a diagnostic and scrolls to it                                                        |
+| `fixManuscriptDiagnostic(id)`                       | Command. Applies the `fix` of a diagnostic, or its `suggestion`. Does nothing if that text has changed             |
+| `setManuscriptSource(source)`                       | Command of `PlainText`. Replaces the text. Only the lines that differ change, so the caret stays in place          |
+| `onHover`                                           | Option of `ManuscriptDiagnostics`. Called with the props of `DiagnosticPopover`, or `null` when the pointer leaves |
+| `onSourceChange`                                    | Option of `ManuscriptUpdate`. Called with the edited text                                                          |
+| `onCaretChange`                                     | Option of `ManuscriptUpdate`. Called with `{ source, offset }` when the writer moves the caret or edits            |
+| `setManuscriptNotation(notation)`                   | Command. Switches the notation, `"kakuyomu"` or `"pixiv"`                                                          |
+| `setManuscriptRuby({ reading })`                    | Command. Same as the ruby key. With `reading`, also fills it in                                                    |
+| `toggleManuscriptEmphasis()`                        | Command. Same as the emphasis key                                                                                  |
+| `openingBrackets`                                   | Option of `ParagraphIndent`. Characters that start a paragraph without an indent. Default: `「『（〈【〝“`         |
+| `toManuscriptContent(source)`                       | Text to TipTap content, one paragraph a line                                                                       |
+| `getManuscriptSource(editor)`                       | Editor content to text, with LF line breaks                                                                        |
+| `DiagnosticPopover`                                 | Shows `diagnostics` next to `anchor`. Calls `onClose` on Escape. Inherits CSS variables from where you render it   |
 
 - While you type, highlights move with the text. Results for a text that is no longer
   the current one are ignored, so outdated results are safe to pass.

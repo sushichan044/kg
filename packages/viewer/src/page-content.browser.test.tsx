@@ -7,7 +7,7 @@ import {
   parseManuscript,
 } from "@sushichan044/kg-core";
 import type { ManuscriptDiagnostic } from "@sushichan044/kg-core";
-import { createDefaultProofreadingRules, proofreadManuscript } from "@sushichan044/kg-core/lint";
+import { proofreadManuscript, recommended } from "@sushichan044/kg-core/lint";
 import { createRef } from "react";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
@@ -35,9 +35,7 @@ function process(paragraphs: readonly string[], settings: NovelCompositionSettin
   expect.assert(parsed.ok);
   const composed = composeManuscript(parsed.value, { composer: novelComposer, settings });
   expect.assert(composed.ok);
-  const proofread = proofreadManuscript(composed.value, {
-    rules: createDefaultProofreadingRules(),
-  });
+  const proofread = proofreadManuscript(composed.value, recommended);
   expect.assert(proofread.ok);
   return { composed: composed.value, diagnostics: proofread.value };
 }

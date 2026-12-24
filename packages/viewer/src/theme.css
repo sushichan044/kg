@@ -83,7 +83,8 @@
   gap: 0.4rem;
 }
 
-.kgv-diagnostic-jump {
+.kgv-diagnostic-jump,
+.kgv-diagnostic-fix {
   margin-block-start: 0.5rem;
   padding: 0.55rem;
   border: 1px solid color-mix(in srgb, currentColor 35%, transparent);
@@ -92,7 +93,8 @@
   color: var(--kgv-panel-text);
 }
 
-.kgv-diagnostic-jump:where(:focus-visible) {
+.kgv-diagnostic-jump:where(:focus-visible),
+.kgv-diagnostic-fix:where(:focus-visible) {
   outline: 2px solid var(--kgv-focus);
   outline-offset: 2px;
 }

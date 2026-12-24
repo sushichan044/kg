@@ -30,7 +30,13 @@ export type ManuscriptState = ManuscriptSnapshot &
  * 結果を待つあいだは直前の結果を返し続け、中断しない
  * 入力が続けて変わったときは最新のものだけを処理する
  */
-export function useManuscript({ source, notation, settings, worker }: UseManuscriptOptions) {
+export function useManuscript({
+  source,
+  notation,
+  settings,
+  proofreading,
+  worker,
+}: UseManuscriptOptions) {
   const [session] = useState(() => new ManuscriptSession());
   const snapshot = useSyncExternalStore(
     session.subscribe,
@@ -45,8 +51,13 @@ export function useManuscript({ source, notation, settings, worker }: UseManuscr
 
   useEffect(() => session.connect(createEngine()), [session, workerKey]);
   useEffect(() => {
-    session.request({ source, notation, settings });
-  }, [session, source, notation, settings]);
+    session.request({
+      source,
+      notation,
+      settings,
+      ...(proofreading === undefined ? {} : { proofreading }),
+    });
+  }, [session, source, notation, settings, proofreading]);
 
   return {
     ...snapshot,
