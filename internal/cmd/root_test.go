@@ -29,7 +29,19 @@ func TestParseArgs_AcceptsExistingPath(t *testing.T) {
 	opts, err := parseArgs([]string{dir})
 
 	require.NoError(t, err)
-	assert.Equal(t, []string{dir}, opts.roots)
+	assert.Equal(t, []string{diskPath(dir)}, opts.roots)
+}
+
+func TestParseArgs_ResolvesPathsAgainstBaseDir(t *testing.T) {
+	t.Parallel()
+
+	dir := t.TempDir()
+
+	opts, err := parseArgs([]string{"--base-dir", dir})
+
+	require.NoError(t, err)
+	assert.Equal(t, dir, opts.baseDir)
+	assert.Equal(t, []string{diskPath(dir)}, opts.roots)
 }
 
 func TestParseArgs_VersionSkipsPathValidation(t *testing.T) {

@@ -71,6 +71,27 @@ jobs:
       - name: Test
         run: go test ./...
 
+      # Windows refuses to rename a folder that a process has open or works in.
+      - name: Rename folders while kg runs
+        shell: pwsh
+        run: |
+          go build -o "$env:RUNNER_TEMP\kg.exe" .
+          $novel = "$env:RUNNER_TEMP\Novel"
+          New-Item -ItemType Directory "$novel\part\chapter" | Out-Null
+          Set-Content "$novel\part\chapter\a.txt" "a"
+          Push-Location $novel
+          & "$env:RUNNER_TEMP\kg.exe" --no-open .
+          & "$env:RUNNER_TEMP\kg.exe" --no-open $novel.ToUpper()
+          Pop-Location
+          $status = & "$env:RUNNER_TEMP\kg.exe" --status --json | ConvertFrom-Json
+          if ($status.roots.Count -ne 1) { throw "roots: $($status.roots)" }
+          Rename-Item "$novel\part" "renamed"
+          Start-Sleep 2
+          $files = (Invoke-WebRequest "http://127.0.0.1:6280/_/api/files").Content | ConvertFrom-Json
+          if ($files.path -ne "renamed/chapter/a.txt") { throw "files: $($files.path)" }
+          Rename-Item $novel "Novel 2"
+          & "$env:RUNNER_TEMP\kg.exe" --shutdown
+
   frontend:
     runs-on: ubuntu-24.04
     steps:

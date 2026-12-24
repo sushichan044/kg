@@ -5,13 +5,15 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strconv"
 )
 
 // spawnDaemon starts a detached background server watching the roots recorded in
-// restorePath and sending its output to logFile. The child runs in foreground
+// restorePath, labelling files relative to baseDir, and sending its output to
+// logFile. The child runs in foreground
 // mode (it is the actual server) but is detached from this process's terminal.
-func spawnDaemon(exe string, port int, restorePath string, logFile *os.File) error {
+func spawnDaemon(exe string, port int, restorePath, baseDir string, logFile *os.File) error {
 	// context.Background: the daemon must outlive this launcher process, so its
 	// lifetime is not tied to any context here.
 	proc := exec.CommandContext(
@@ -20,8 +22,12 @@ func spawnDaemon(exe string, port int, restorePath string, logFile *os.File) err
 		"--foreground",
 		"--no-open",
 		"--restore", restorePath,
+		"--base-dir", baseDir,
 		"-p", strconv.Itoa(port),
 	)
+	// Windows refuses to rename or delete the working directory of a process, so
+	// the server must not stay in the writer's folder.
+	proc.Dir = filepath.Dir(restorePath)
 	proc.Stdout = logFile
 	proc.Stderr = logFile
 	configureDaemonProc(proc)

@@ -104,6 +104,7 @@ func parseArgs(args []string) (options, error) {
 	fs.BoolVar(&opts.version, "version", false, "print the kg version")
 	fs.BoolVar(&opts.jsonOut, "json", false, "with --status, print raw JSON")
 	fs.StringVar(&opts.restore, "restore", "", "internal: restore watched roots from this file")
+	fs.StringVar(&opts.baseDir, "base-dir", "", "internal: show paths relative to this directory")
 	fs.BoolVarP(&help, "help", "h", false, "show help")
 
 	if err := fs.Parse(args); err != nil {
@@ -118,23 +119,26 @@ func parseArgs(args []string) (options, error) {
 		return opts, nil
 	}
 
-	baseDir, err := os.Getwd()
-	if err != nil {
-		return options{}, fmt.Errorf("get working directory: %w", err)
+	if opts.baseDir == "" {
+		workDir, err := os.Getwd()
+		if err != nil {
+			return options{}, fmt.Errorf("get working directory: %w", err)
+		}
+		opts.baseDir = diskPath(workDir)
 	}
-	opts.baseDir = baseDir
 
 	roots := fs.Args()
 	if len(roots) == 0 {
 		roots = []string{"."}
 	}
-	opts.roots = absPaths(roots, baseDir)
+	opts.roots = absPaths(roots, opts.baseDir)
 	// Reject a typo before it is forwarded to a server, where it would be
 	// persisted as a root that never resolves.
-	for _, root := range opts.roots {
-		if _, err = os.Stat(root); err != nil {
+	for i, root := range opts.roots {
+		if _, err := os.Stat(root); err != nil {
 			return options{}, fmt.Errorf("invalid path: %w", err)
 		}
+		opts.roots[i] = diskPath(root)
 	}
 
 	return opts, nil
@@ -465,7 +469,7 @@ func spawnFromState(opts options, roots []string, logger *slog.Logger) error {
 	}
 	defer func() { _ = logFile.Close() }()
 
-	if err = spawnDaemon(exe, opts.port, restorePath, logFile); err != nil {
+	if err = spawnDaemon(exe, opts.port, restorePath, opts.baseDir, logFile); err != nil {
 		return err
 	}
 	logger.InfoContext(context.Background(), "spawned background server", "log", logFile.Name())

@@ -8,7 +8,6 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -126,6 +125,30 @@ func TestWatcher_KeepsRescanningAfterRootIsRemoved(t *testing.T) {
 	}, 3*time.Second, 20*time.Millisecond)
 }
 
+func TestWatcher_FollowsFolderRenamedAfterItsParentWasOpened(t *testing.T) {
+	t.Parallel()
+
+	base := t.TempDir()
+	nested := filepath.Join(base, "part", "chapter")
+	require.NoError(t, os.MkdirAll(nested, 0o755))
+	writeFile(t, filepath.Join(nested, "a.txt"), "x")
+	srv := newRunningServer(t, base, nested)
+	rec := postJSON(t, srv, "/_/api/roots", map[string][]string{"paths": {base}})
+	require.Equal(t, http.StatusAccepted, rec.Code)
+
+	require.NoError(t, os.Rename(filepath.Join(base, "part"), filepath.Join(base, "renamed")))
+
+	require.EventuallyWithT(t, func(c *assert.CollectT) {
+		assert.Equal(c, []string{"renamed/chapter/a.txt"}, relPaths(srv.Files()))
+	}, 3*time.Second, 20*time.Millisecond)
+
+	writeFile(t, filepath.Join(base, "renamed", "chapter", "b.txt"), "x")
+
+	assert.EventuallyWithT(t, func(c *assert.CollectT) {
+		assert.Equal(c, []string{"renamed/chapter/a.txt", "renamed/chapter/b.txt"}, relPaths(srv.Files()))
+	}, 3*time.Second, 20*time.Millisecond)
+}
+
 func TestWatcher_WatchesRecreatedDirectory(t *testing.T) {
 	t.Parallel()
 
@@ -144,9 +167,6 @@ func TestWatcher_WatchesRecreatedDirectory(t *testing.T) {
 			name: "renamed",
 			remove: func(t *testing.T, dir string) {
 				t.Helper()
-				if runtime.GOOS == "windows" {
-					t.Skip("Windows refuses to rename a folder while a folder inside it is watched")
-				}
 				require.NoError(t, os.Rename(dir, filepath.Join(t.TempDir(), "moved")))
 			},
 		},
