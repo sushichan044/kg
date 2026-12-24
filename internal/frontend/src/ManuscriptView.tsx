@@ -19,8 +19,6 @@ import EditIcon from "~icons/lucide/pencil";
 import SettingsIcon from "~icons/lucide/settings-2";
 import CloseIcon from "~icons/lucide/x";
 
-import { ExportJob } from "./components/ExportJob";
-import type { ExportRequest } from "./components/ExportJob";
 import { FileNameButton } from "./components/FileNameButton";
 import { IconButton } from "./components/IconButton";
 import { ManuscriptEditor } from "./components/ManuscriptEditor";
@@ -31,6 +29,7 @@ import { SaveStatus } from "./components/SaveStatus";
 import { ViewerToolbar } from "./components/ViewerToolbar";
 import { ZOOM, ZoomControls } from "./components/ZoomControls";
 import type { Draft } from "./draft";
+import { usePageExport } from "./hooks/use-page-export";
 import type { FileEntry } from "./lib/api";
 import { assertNever } from "./lib/assert-never";
 import { loadPage, savePage } from "./lib/storage";
@@ -174,12 +173,14 @@ export function ManuscriptView({
     ? manuscript.activeDiagnosticId
     : null;
   const [zoom, setZoom] = useState(manuscript.preferences.zoom);
-  const [exportRequest, setExportRequest] = useState<ExportRequest | null>(null);
-  const exporting = exportRequest !== null;
+  const pageExport = usePageExport();
   // 組版ワーカーや書体が失敗したあとに残る結果は、別のファイルや古い本文・設定のものなので出力しない
   const exportBlocked =
-    exporting || waiting || failure !== null || composed === null || typography === undefined;
-  const [exportError, setExportError] = useState("");
+    pageExport.exporting ||
+    waiting ||
+    failure !== null ||
+    composed === null ||
+    typography === undefined;
   const [diagnosticDrawerOpen, setDiagnosticDrawerOpen] = useState(false);
   const [settingsSheetOpen, setSettingsSheetOpen] = useState(false);
   const viewRef = useRef<NovelViewHandle>(null);
@@ -188,18 +189,12 @@ export function ManuscriptView({
 
   const startExport = () => {
     if (exportBlocked) return;
-    setExportError("");
-    setExportRequest({
+    pageExport.start({
       composed,
       typography,
       startPageSide: manuscript.preferences.startPageSide,
       filename: file.path.split("/").at(-1) ?? "pages",
     });
-  };
-
-  const finishExport = (error: string | null) => {
-    setExportRequest(null);
-    if (error !== null) setExportError(`PNG の出力に失敗しました: ${error}`);
   };
 
   // 依存の imports は、本文が読み込み直されたことを知るために入れている
@@ -317,7 +312,7 @@ export function ManuscriptView({
         </IconButton>
       </header>
       <SaveNotice draft={draft} />
-      {exportError !== "" ? <p role="alert">{exportError}</p> : null}
+      {pageExport.error !== "" ? <p role="alert">{pageExport.error}</p> : null}
       {failure !== null && output !== null ? (
         <div className="preview__notice" role="alert">
           <span>{ManuscriptFailure.describe(failure)}</span>
@@ -364,10 +359,6 @@ export function ManuscriptView({
           )}
         </section>
       </div>
-
-      {exportRequest !== null ? (
-        <ExportJob request={exportRequest} onFinish={finishExport} />
-      ) : null}
 
       {diagnosticDrawerOpen ? (
         <aside className="diagnostic-drawer" aria-label="診断">

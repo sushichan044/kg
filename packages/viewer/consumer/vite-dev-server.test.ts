@@ -24,7 +24,8 @@ const APP_FILES = {
   "main.js": `
     import { NovelCompositionSettings } from "@sushichan044/kg-core";
     import { NovelViewer, useManuscript } from "@sushichan044/kg-viewer";
-    import { createElement } from "react";
+    import { exportPageImages } from "@sushichan044/kg-viewer/export";
+    import { createElement, Fragment, useState } from "react";
     import { createRoot } from "react-dom/client";
     import "@sushichan044/kg-viewer/styles.css";
 
@@ -32,6 +33,7 @@ const APP_FILES = {
       new Worker(new URL("./kg.worker.js", import.meta.url), { type: "module" });
 
     function Preview() {
+      const [exported, setExported] = useState("");
       const { output } = useManuscript({
         source: ${JSON.stringify(SOURCE)},
         notation: "kakuyomu",
@@ -40,7 +42,21 @@ const APP_FILES = {
       });
       if (output === null) return null;
       const { composed, typography, diagnostics } = output;
-      return createElement(NovelViewer, { composed, typography, diagnostics });
+      const exportFirstPage = async () => {
+        try {
+          for await (const { png } of exportPageImages({ composed, typography, pages: [0] }))
+            setExported(new TextDecoder().decode(png.subarray(1, 4)));
+        } catch (error) {
+          setExported(String(error));
+        }
+      };
+      return createElement(
+        Fragment,
+        null,
+        createElement("button", { id: "export", onClick: exportFirstPage }, "export"),
+        createElement("output", null, exported),
+        createElement(NovelViewer, { composed, typography, diagnostics }),
+      );
     }
     createRoot(document.getElementById("root")).render(createElement(Preview));
   `,
@@ -131,6 +147,11 @@ test("runs on a Vite development server with the documented settings", async ({ 
       { timeout: 30_000 },
     )
     .toEqual({ errors: [], drawn: ["interna-"] });
+
+  await page.locator("#export").click();
+  await expect
+    .poll(async () => page.locator("output").textContent(), { timeout: 30_000 })
+    .toBe("PNG");
 
   await browser.close();
 }, 60_000);

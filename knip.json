@@ -15,7 +15,14 @@
       "entry": ["src/fixtures/*.worker.ts"]
     },
     "packages/viewer": {
-      "entry": ["src/index.ts!", "src/tiptap.ts!", "src/worker.ts!", "src/fixtures/*.worker.ts"],
+      "entry": [
+        "src/index.ts!",
+        "src/export.ts!",
+        "src/export.worker.ts!",
+        "src/tiptap.ts!",
+        "src/worker.ts!",
+        "src/fixtures/*.worker.ts"
+      ],
       "ignoreDependencies": ["@arethetypeswrong/core", "publint", "unplugin-unused"],
       "project": ["font-proof/**/*.{ts,tsx}", "src/**/*.{ts,tsx}!", "!src/**/*.test.{ts,tsx}!"]
     }
@@ -24,7 +31,7 @@
     "packages/viewer/{dist/tiptap.d.mts,src/LineNumbers.ts,src/ManuscriptDiagnostics.ts,src/ManuscriptNotation.ts,src/ManuscriptUpdate.ts,src/ParagraphIndent.ts,src/PlainText.ts,src/manuscript-document.ts,src/notation-markers.ts}": [
       "unlisted"
     ],
-    "packages/viewer/src/{manuscript-engine,worker}.ts": ["unlisted"],
+    "packages/viewer/src/{export,export.worker,manuscript-engine,worker}.ts": ["unlisted"],
     "packages/core/src/composer/internal/hyphenation.ts": ["unlisted"]
   },
   "treatConfigHintsAsErrors": true,

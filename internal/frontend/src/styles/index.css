@@ -836,15 +836,6 @@ select {
   font-variant-numeric: tabular-nums;
 }
 
-.export-pages {
-  position: fixed;
-  top: 0;
-  left: -100000px;
-  width: 1000px;
-  height: 1000px;
-  pointer-events: none;
-}
-
 .diagnostic-drawer [data-stale] {
   opacity: 0.55;
 }

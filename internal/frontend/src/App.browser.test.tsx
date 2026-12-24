@@ -1,3 +1,5 @@
+import { exportPageImages } from "@sushichan044/kg-viewer/export";
+import type { PageImage } from "@sushichan044/kg-viewer/export";
 import { RouterProvider } from "react-router/dom";
 import { expect, test as base, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
@@ -9,6 +11,8 @@ import { createAppRouter } from "./router";
 
 import "@sushichan044/kg-viewer/styles.css";
 import "./styles/index.css";
+
+vi.mock(import("@sushichan044/kg-viewer/export"), { spy: true });
 
 const nativeFetch = window.fetch.bind(window);
 
@@ -1169,30 +1173,22 @@ test("restores the export action and reports an image generation failure", async
   const screen = await renderApp();
   const exportButton = screen.getByRole("button", { name: "PNGをZIPで出力" }).first();
   await expect.element(exportButton).toBeEnabled();
-  const { snapdom } = await import("@zumer/snapdom");
-  let rejectCapture: ((reason: Error) => void) | undefined;
-  const capture = vi.spyOn(snapdom, "toCanvas").mockImplementation(
-    () =>
-      new Promise<HTMLCanvasElement>((_, reject) => {
-        rejectCapture = reject;
-      }),
-  );
-  try {
-    await exportButton.click();
-    await expect.element(exportButton).toBeDisabled();
-    await waitFor(() => {
-      expect(rejectCapture).toBeDefined();
-    });
-    expect.assert(rejectCapture !== undefined);
-    rejectCapture(new Error("画像の生成に失敗しました"));
-    await expect
-      .element(screen.getByRole("alert"))
-      .toHaveTextContent("PNG の出力に失敗しました: 画像の生成に失敗しました");
-    await expect.element(exportButton).toBeEnabled();
-    expect(screen.container.querySelector(".export-pages")).toBeNull();
-  } finally {
-    capture.mockRestore();
-  }
+  let reject: (reason: Error) => void = () => {};
+  const failure = new Promise<never>((_, fail) => {
+    reject = fail;
+  });
+  vi.mocked(exportPageImages).mockImplementationOnce(async function* () {
+    yield await failure;
+  });
+
+  await exportButton.click();
+  await expect.element(exportButton).toBeDisabled();
+  reject(new Error("画像の生成に失敗しました"));
+
+  await expect
+    .element(screen.getByRole("alert"))
+    .toHaveTextContent("PNG の出力に失敗しました: 画像の生成に失敗しました");
+  await expect.element(exportButton).toBeEnabled();
 });
 
 test("does not download an export after the app unmounts", async ({ renderApp }) => {
@@ -1200,53 +1196,29 @@ test("does not download an export after the app unmounts", async ({ renderApp })
   const screen = await renderApp();
   const exportButton = screen.getByRole("button", { name: "PNGをZIPで出力" }).first();
   await expect.element(exportButton).toBeEnabled();
-  const { snapdom } = await import("@zumer/snapdom");
-  let resolveCapture: ((canvas: HTMLCanvasElement) => void) | undefined;
-  const capture = vi.spyOn(snapdom, "toCanvas").mockImplementation(
-    () =>
-      new Promise<HTMLCanvasElement>((resolve) => {
-        resolveCapture = resolve;
-      }),
-  );
+  let resolve: (image: PageImage) => void = () => {};
+  const image = new Promise<PageImage>((done) => {
+    resolve = done;
+  });
+  vi.mocked(exportPageImages).mockClear();
+  vi.mocked(exportPageImages).mockImplementationOnce(async function* () {
+    yield await image;
+  });
   const download = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
   try {
     await exportButton.click();
     await waitFor(() => {
-      expect(resolveCapture).toBeDefined();
+      expect(exportPageImages).toHaveBeenCalled();
     });
-    await screen.unmount();
-    expect.assert(resolveCapture !== undefined);
-    resolveCapture(document.createElement("canvas"));
-    await new Promise((resolve) => {
-      setTimeout(resolve, 0);
-    });
-    expect(download).not.toHaveBeenCalled();
-    expect(document.querySelector(".export-pages")).toBeNull();
-  } finally {
-    capture.mockRestore();
-    download.mockRestore();
-  }
-});
 
-test("rejects an export when the browser returns a smaller canvas", async ({ renderApp }) => {
-  await page.viewport(1280, 800);
-  const screen = await renderApp();
-  const button = screen.getByRole("button", { name: "PNGをZIPで出力" }).first();
-  await expect.element(button).toBeEnabled();
-  const { snapdom } = await import("@zumer/snapdom");
-  const capture = vi.spyOn(snapdom, "toCanvas").mockResolvedValue(document.createElement("canvas"));
-  const download = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
-  try {
-    await button.click();
-    await expect
-      .element(screen.getByRole("alert"))
-      .toHaveTextContent(
-        "PNG の出力に失敗しました: このブラウザでは必要な解像度の画像を生成できませんでした",
-      );
-    await expect.element(button).toBeEnabled();
+    await screen.unmount();
+    resolve({ index: 0, png: new Uint8Array() });
+    await new Promise((done) => {
+      setTimeout(done, 0);
+    });
+
     expect(download).not.toHaveBeenCalled();
   } finally {
-    capture.mockRestore();
     download.mockRestore();
   }
 });
