@@ -4,7 +4,7 @@ import { createBrowserRouter, Outlet, useRevalidator, useRouteLoaderData } from 
 import { App } from "./App";
 import { Drafts } from "./draft";
 import { useServerEvents } from "./hooks/useServerEvents";
-import { loadWorkspace, WORKSPACE_ROUTE_ID } from "./workspace";
+import { changeWorkspace, loadWorkspace, WORKSPACE_ROUTE_ID } from "./workspace";
 import type { Workspace } from "./workspace";
 
 // 一覧の取得に失敗すると、子のルートは App の代わりに ErrorBoundary を描画する
@@ -85,6 +85,7 @@ export function createAppRouter() {
           id: WORKSPACE_ROUTE_ID,
           index: true,
           loader: ({ request }) => loadWorkspace(request, drafts),
+          action: ({ request }) => changeWorkspace(request, drafts),
           Component: App,
           HydrateFallback: WorkspaceLoading,
           ErrorBoundary: WorkspaceError,

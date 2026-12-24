@@ -21,6 +21,7 @@ import CloseIcon from "~icons/lucide/x";
 
 import { ExportJob } from "./components/ExportJob";
 import type { ExportRequest } from "./components/ExportJob";
+import { FileNameButton } from "./components/FileNameButton";
 import { IconButton } from "./components/IconButton";
 import { ManuscriptEditor } from "./components/ManuscriptEditor";
 import type { ManuscriptEditorHandle } from "./components/ManuscriptEditor";
@@ -121,6 +122,7 @@ type ManuscriptViewProps = Readonly<{
   sidebarOpen: boolean;
   onSidebarToggle: () => void;
   onFilesOpen: () => void;
+  onRename: () => void;
   onDiagnosticSelect: (id: string) => void;
   onPreferenceAction: (action: ManuscriptAction) => void;
   settings: ReactNode;
@@ -137,6 +139,7 @@ export function ManuscriptView({
   sidebarOpen,
   onSidebarToggle,
   onFilesOpen,
+  onRename,
   onDiagnosticSelect,
   onPreferenceAction,
   settings,
@@ -253,6 +256,7 @@ export function ManuscriptView({
         sidebarOpen={sidebarOpen}
         onSidebarToggle={onSidebarToggle}
         onFilesOpen={onFilesOpen}
+        onRename={onRename}
         onExport={startExport}
         exporting={exportBlocked}
         documentLabel={file.path}
@@ -274,7 +278,11 @@ export function ManuscriptView({
           <FilesIcon aria-hidden="true" />
         </IconButton>
         <div className="mobile-document">
-          <strong title={file.path}>{file.path.split("/").at(-1)}</strong>
+          <strong>
+            <FileNameButton path={file.path} onClick={onRename}>
+              {file.path.split("/").at(-1) ?? file.path}
+            </FileNameButton>
+          </strong>
           <small>
             {/* 幅が狭いので、見ている側に要るものだけを出す */}
             {editorOpen ? (

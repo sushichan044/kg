@@ -86,7 +86,7 @@ test("saves a manuscript only from its current revision", async ({ mock }) => {
 
 test("rejects unknown manuscripts and writes to the mock API", async ({ mock }) => {
   const missing = await fetch(`${mock.origin}/_/api/files/missing/content`);
-  const write = await fetch(`${mock.origin}/_/api/files`, { method: "POST" });
+  const write = await fetch(`${mock.origin}/_/api/files`, { method: "DELETE" });
 
   expect(missing.status).toBe(404);
   expect(write.status).toBe(405);
@@ -143,3 +143,20 @@ test(
     }
   },
 );
+
+test("creates a manuscript beside another and renames it", async ({ mock }) => {
+  const [novel] = (await (await fetch(`${mock.origin}/_/api/files`)).json()) as FileEntry[];
+  expect.assert(novel !== undefined);
+  const post = (path: string, body: unknown) =>
+    fetch(`${mock.origin}/_/api/files${path}`, { method: "POST", body: JSON.stringify(body) });
+
+  const created = await post("", { name: "続き", beside: novel.id });
+  const taken = await post(`/${novel.id}/rename`, { name: "続き" });
+  const renamed = await post(`/${novel.id}/rename`, { name: "始まり" });
+
+  expect(await created.json()).toMatchObject({ path: "続き.txt" });
+  expect(taken.status).toBe(409);
+  expect(await renamed.json()).toMatchObject({ path: "始まり.txt" });
+  const files = (await (await fetch(`${mock.origin}/_/api/files`)).json()) as FileEntry[];
+  expect(files.map(({ path }) => path).toSorted()).toEqual(["始まり.txt", "続き.txt"].toSorted());
+});
