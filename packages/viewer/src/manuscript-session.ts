@@ -53,8 +53,8 @@ export type ManuscriptSessionDeps = Readonly<{ loadRenderTypography?: RenderFont
 
 const INITIAL: ManuscriptSnapshot = { output: null, pending: false, failure: null };
 
-function keyOf({ source, notation, settings }: ManuscriptInput): string {
-  return JSON.stringify([source, notation, settings]);
+function keyOf({ source, notation, settings, proofreading }: ManuscriptInput): string {
+  return JSON.stringify([source, notation, settings, proofreading]);
 }
 
 /**

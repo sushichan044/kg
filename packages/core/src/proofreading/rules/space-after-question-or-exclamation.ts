@@ -1,22 +1,11 @@
 import * as v from "valibot";
 
-import { assertNever } from "../../internal/assert-never";
 import { validAdditionalSentenceEndingMarks } from "../../internal/japanese-punctuation";
+import { IDEOGRAPHIC_SPACE } from "../../internal/japanese-spaces";
 import { questionOrExclamationSpacings } from "../../internal/question-or-exclamation-spacing";
-import { ManuscriptResult } from "../../result/manuscript-result";
-import { ValidationIssue } from "../../result/validation-issue";
-import type { InvalidRuleOptions } from "../invalid-rule-options";
-import type { ParsedProofreadingRule } from "../proofreading-rule";
+import { defineRule } from "../proofreading-rule";
 import { splitDisplayLines } from "./internal/display-line";
 import { displayRange } from "./internal/rule-range";
-
-const RULE_ID = "kg/space-after-question-or-exclamation";
-
-const MESSAGES = {
-  default: "文末記号の直後には全角スペースか閉じ括弧が必要です",
-  "space-width": "文末記号の直後の空白は全角スペース1字にしてください",
-  "before-closing-bracket": "閉じ括弧の直前に空白を置くことはできません",
-} as const;
 
 /**
  * ！や？の連なりそれぞれの後に続くアキ（区切り約物、JLReq 3.1.6）。
@@ -24,15 +13,30 @@ const MESSAGES = {
  * 全角分の空白を置く。行末や終わり括弧類の直前にある連なりは、
  * すでに後続と区切られているのでアキが不要である。それ以外の位置では、全角空白をちょうど 1 つ取る。
  */
-const build = (additionalSentenceEndingMarks = ""): ParsedProofreadingRule => ({
+export const spaceAfterQuestionOrExclamationRule = defineRule({
   kind: "parsed",
-  meta: { id: RULE_ID, messages: MESSAGES },
-  check: (manuscript, context) => {
-    const report = (start: number, end: number, messageId: keyof typeof MESSAGES) => {
-      context.report({ range: displayRange(manuscript, start, end), messageId });
-    };
-
+  meta: {
+    description: "！や？の直後に全角スペース1字を置く",
+    messages: {
+      default: "文末記号の直後には全角スペースか閉じ括弧が必要です",
+      "space-width": "文末記号の直後の空白は全角スペース1字にしてください",
+      "before-closing-bracket": "閉じ括弧の直前に空白を置くことはできません",
+    },
+    optionsSchema: v.optional(
+      v.strictObject({
+        additionalSentenceEndingMarks: v.optional(
+          v.pipe(v.string(), v.check(validAdditionalSentenceEndingMarks)),
+          "",
+        ),
+      }),
+      {},
+    ),
+  },
+  check: (manuscript, { options: { additionalSentenceEndingMarks }, report }) => {
     for (const line of splitDisplayLines(manuscript.displayText)) {
+      const rangeOf = ({ start, end }: Readonly<{ start: number; end: number }>) =>
+        displayRange(manuscript, line.start + start, line.start + end);
+
       for (const spacing of questionOrExclamationSpacings(
         line.text,
         additionalSentenceEndingMarks,
@@ -42,52 +46,37 @@ const build = (additionalSentenceEndingMarks = ""): ParsedProofreadingRule => ({
             break;
           }
           case "missing": {
-            report(line.start + spacing.marks.start, line.start + spacing.marks.end, "default");
+            const range = rangeOf(spacing.marks);
+            report({
+              range,
+              messageId: "default",
+              fix: (fixer) => fixer.insertAfter(range, IDEOGRAPHIC_SPACE),
+            });
             break;
           }
           case "invalid-space": {
-            report(line.start + spacing.gap.start, line.start + spacing.gap.end, "space-width");
+            const range = rangeOf(spacing.gap);
+            report({
+              range,
+              messageId: "space-width",
+              fix: (fixer) => fixer.replace(range, IDEOGRAPHIC_SPACE),
+            });
             break;
           }
           case "before-closing-bracket": {
-            report(
-              line.start + spacing.gap.start,
-              line.start + spacing.gap.end,
-              "before-closing-bracket",
-            );
+            const range = rangeOf(spacing.gap);
+            report({
+              range,
+              messageId: "before-closing-bracket",
+              fix: (fixer) => fixer.remove(range),
+            });
             break;
           }
           default: {
-            assertNever(spacing);
+            spacing satisfies never;
           }
         }
       }
     }
   },
 });
-
-export const spaceAfterQuestionOrExclamationRule = (): ParsedProofreadingRule => build();
-type SpaceAfterQuestionOrExclamationOptions = Readonly<{
-  additionalSentenceEndingMarks?: string;
-}>;
-/**
- * @internal
- */
-export function createSpaceAfterQuestionOrExclamationRule(
-  options: SpaceAfterQuestionOrExclamationOptions = {},
-): ManuscriptResult<ParsedProofreadingRule, InvalidRuleOptions> {
-  const result = v.safeParse(
-    v.pipe(v.string(), v.check(validAdditionalSentenceEndingMarks)),
-    options.additionalSentenceEndingMarks === undefined
-      ? ""
-      : options.additionalSentenceEndingMarks,
-  );
-  if (!result.success)
-    return ManuscriptResult.fail({
-      kind: "InvalidRuleOptions",
-      ruleId: RULE_ID,
-      option: "additionalSentenceEndingMarks",
-      issues: ValidationIssue.from(result.issues),
-    });
-  return ManuscriptResult.succeed(build(result.output));
-}

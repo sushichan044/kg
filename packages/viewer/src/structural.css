@@ -473,7 +473,13 @@
   list-style: none;
 }
 
-.kgv-diagnostic-jump {
+.kgv-diagnostic-actions {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.kgv-diagnostic-jump,
+.kgv-diagnostic-fix {
   box-sizing: border-box;
   display: grid;
   inline-size: 100%;
@@ -491,7 +497,8 @@
 }
 
 @media (pointer: coarse) {
-  .kgv-diagnostic-jump {
+  .kgv-diagnostic-jump,
+  .kgv-diagnostic-fix {
     min-inline-size: 2.75rem;
     min-block-size: 2.75rem;
   }

@@ -41,7 +41,9 @@ breaking and paragraph-wide line adjustment, then emits a `glyph | combined-glyp
 suppressed` inline-item stream and positioned annotation fragments. Glyphs expose
 separate typographic layout and visual render spans. Core pairs that layout with the
 manuscript and the settings it already validated. Proofreading rules declare
-which manuscript they inspect through a `kind` discriminant on the rule itself.
+which manuscript they inspect through a `kind` discriminant on the rule itself. A config names
+the rules to run with their severity and options, and a finding may carry an edit of the
+source ([ADR 0009](adr/0009-configure-proofreading-like-a-linter.md)).
 
 Source, display, and grapheme ranges share one structural representation but
 use distinct branded types. Source and display offsets are zero-based,
@@ -133,8 +135,9 @@ selection state. The optional ruling is a decoration layer; turning it off does
 not recompose or reposition the text. Given a snapshot without fonts,
 `NovelViewer` loads them and composes the text again with their metrics.
 
-The viewer does not load manuscripts, choose settings, accept proofreading rules,
-or persist preferences. DOM-only navigation remains available through the viewer
+The viewer does not load manuscripts, choose settings, or persist preferences. It takes a
+proofreading config, but only for built-in rules, because functions cannot be sent to a
+worker. DOM-only navigation remains available through the viewer
 ref handle. Visible-page changes are reported as events. The viewer draws
 combined units directly, maps diagnostic bands through exact/shared source
 placements, and consumes core's decoration coordinates without deciding
@@ -152,7 +155,7 @@ processing results from the viewer's `useManuscript`. It also owns:
 - the editor, and drafts that save themselves to the file;
 - server-sent file events;
 - selected document and diagnostic state;
-- composition settings, grid visibility, and zoom;
+- composition settings, proofreading rules, grid visibility, and zoom;
 - PNG export, encoded in a worker of its own;
 - desktop and mobile shells; and
 - local and session persistence.
@@ -176,7 +179,8 @@ Application selection and manuscript preferences use separate keys:
 
 - `kg.app.state.v1` stores the selected path.
 - `kg.manuscript.preferences.v7` stores the notation, composition settings,
-  grid visibility, spread layout, zoom, and fit mode.
+  proofreading rules that differ from the recommended ones, grid visibility, spread
+  layout, zoom, and fit mode.
 - per-document visible-page state uses best-effort session storage.
 
 The frontend validates current payloads with Valibot and falls back to defaults
@@ -201,7 +205,7 @@ from outside the type system.
 
 ## Non-goals
 
-The architecture does not provide print-accurate typesetting, automatic
-correction, or generic annotations. The optional ruling is not a promise that the layout
+The architecture does not provide print-accurate typesetting or generic annotations.
+Text is never corrected without the author asking for it. The optional ruling is not a promise that the layout
 behaves like manuscript paper. Those capabilities require concrete use cases
 before their contracts are added.

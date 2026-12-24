@@ -214,3 +214,27 @@ test("replaces the retired Gothic typeface with the default while keeping other 
   expect(restored.zoom).toBe(125);
   expect(restored.notation).toBe("kakuyomu");
 });
+
+test("drops the rules that cannot be used and keeps the others", () => {
+  localStorage.setItem(
+    "kg.manuscript.preferences.v7",
+    JSON.stringify({
+      ...DEFAULT_MANUSCRIPT_PREFERENCES,
+      showGrid: false,
+      rules: {
+        "kg/dash": ["error", { preferred: "—" }],
+        "kg/even-ellipsis": "off",
+        "kg/removed-rule": "error",
+        "kg/max-arabic-numeral-digits": ["error", { maxDigits: 0 }],
+      },
+    }),
+  );
+
+  const loaded = loadManuscriptPreferences();
+
+  expect(loaded.showGrid).toBe(false);
+  expect(loaded.rules).toEqual({
+    "kg/dash": ["error", { preferred: "—" }],
+    "kg/even-ellipsis": "off",
+  });
+});

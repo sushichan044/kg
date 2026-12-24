@@ -1,6 +1,5 @@
 import { graphemeSegmenter } from "../../internal/segmenter";
-import type { ParsedProofreadingRule } from "../proofreading-rule";
-import { defineParsedRule } from "./internal/define-rule";
+import { defineRule } from "../proofreading-rule";
 import { sourceRange } from "./internal/rule-range";
 
 /**
@@ -27,15 +26,19 @@ function isVariantCharacter(character: string): boolean {
  *
  * 表示用テキストではなくソースを走査する。記法の除去によって異体字が隠れてはならないからである。
  */
-export const variantCharacterRule = (): ParsedProofreadingRule =>
-  defineParsedRule(
-    "kg/variant-character",
-    "異体字または字形選択子が使われています",
-    (manuscript, report) => {
-      for (const { index, segment } of graphemeSegmenter.segment(manuscript.source)) {
-        if (Array.from(segment).some(isVariantCharacter)) {
-          report(sourceRange(manuscript, { start: index, end: index + segment.length }));
-        }
-      }
-    },
-  );
+export const variantCharacterRule = defineRule({
+  kind: "parsed",
+  meta: {
+    description: "環境によって表示が変わる異体字を使わない",
+    messages: { default: "異体字または字形選択子が使われています" },
+  },
+  check: (manuscript, { report }) => {
+    for (const { index, segment } of graphemeSegmenter.segment(manuscript.source)) {
+      if (Array.from(segment).some(isVariantCharacter))
+        report({
+          range: sourceRange(manuscript, { start: index, end: index + segment.length }),
+          messageId: "default",
+        });
+    }
+  },
+});

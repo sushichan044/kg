@@ -1,6 +1,7 @@
 import type { Editor, JSONContent } from "@tiptap/core";
 import { Fragment, Slice } from "@tiptap/pm/model";
 import type { Node, Schema } from "@tiptap/pm/model";
+import type { Transaction } from "@tiptap/pm/state";
 
 import type { SourcePosition } from "./source-point";
 
@@ -24,6 +25,90 @@ export function sourceSlice(source: string, schema: Schema): Slice {
     .split(LINE_BREAK)
     .map((line) => schema.node("paragraph", null, line === "" ? undefined : schema.text(line)));
   return Slice.maxOpen(Fragment.fromArray(paragraphs));
+}
+
+/**
+ * 文書の範囲を、原稿のテキストで置き換える 1 行に収まるなら、前後の文字の書式を引き継ぐ
+ */
+export function insertSource(tr: Transaction, from: number, to: number, text: string): void {
+  if (LINE_BREAK.test(text)) tr.replace(from, to, sourceSlice(text, tr.doc.type.schema));
+  // insertText に空文字列を渡すと、行の全体を消したときに段落まで無くなる
+  else if (text === "") tr.delete(from, to);
+  else tr.insertText(text, from, to);
+}
+
+function sharedLength(limit: number, matches: (index: number) => boolean): number {
+  let length = 0;
+  while (length < limit && matches(length)) length += 1;
+  return length;
+}
+
+type Replacement = Readonly<{ start: number; end: number; text: string }>;
+
+function replacementBetween(current: string, next: string, offset: number): Replacement {
+  const limit = Math.min(current.length, next.length);
+  const before = sharedLength(limit, (index) => current[index] === next[index]);
+  const after = sharedLength(
+    limit - before,
+    (index) => current[current.length - 1 - index] === next[next.length - 1 - index],
+  );
+  return {
+    start: offset + before,
+    end: offset + current.length - after,
+    text: next.slice(before, next.length - after),
+  };
+}
+
+/**
+ * 文書を原稿に合わせるための置き換え
+ * 行数が同じなら行ごとに求めるので、離れた行を直しても、間の行には触れない
+ * 行数が違えば、前後の同じ行を除いた、続きの行をまとめて置き換える
+ */
+function replacementsFor(current: string, next: string): readonly Replacement[] {
+  const lines = current.split("\n");
+  const nextLines = next.split("\n");
+  if (lines.length === nextLines.length) {
+    let offset = 0;
+    return lines.flatMap((line, index) => {
+      const start = offset;
+      offset += line.length + 1;
+      const nextLine = nextLines[index] ?? "";
+      return line === nextLine ? [] : [replacementBetween(line, nextLine, start)];
+    });
+  }
+
+  // 置き換える行も入れる行も空にならないよう、短いほうの 1 行は必ず残す
+  const limit = Math.min(lines.length, nextLines.length) - 1;
+  const before = sharedLength(limit, (index) => lines[index] === nextLines[index]);
+  const after = sharedLength(
+    limit - before,
+    (index) => lines[lines.length - 1 - index] === nextLines[nextLines.length - 1 - index],
+  );
+  const start = lines.slice(0, before).reduce((offset, line) => offset + line.length + 1, 0);
+  const replaced = lines.slice(before, lines.length - after).join("\n");
+  return [
+    {
+      start,
+      end: start + replaced.length,
+      text: nextLines.slice(before, nextLines.length - after).join("\n"),
+    },
+  ];
+}
+
+/**
+ * 文書の内容を原稿に合わせる 変わらない部分には触れないので、カーソルや印の位置が保たれる
+ */
+export function replaceManuscript(tr: Transaction, source: string): void {
+  const next = source.replaceAll(/\r\n?/gu, "\n");
+  const current = readManuscript(tr.doc).source;
+  if (current === next) return;
+  const positions = resolvePositions(current, tr.doc);
+  if (positions === null) return;
+  // 後ろから置き換えると、前の置き換えの位置がずれない
+  for (const { start, end, text } of replacementsFor(current, next).toReversed()) {
+    // 範囲の終わりが空行にあっても、その行の中を指すよう、両端を別々に求める
+    insertSource(tr, positions.rangeAt(start, start).from, positions.rangeAt(end, end).from, text);
+  }
 }
 
 /**

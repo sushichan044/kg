@@ -18,11 +18,7 @@ import {
   parseManuscript,
   kakuyomuParser,
 } from "@sushichan044/kg-core";
-import {
-  createDefaultProofreadingRules,
-  ProofreadError,
-  proofreadManuscript,
-} from "@sushichan044/kg-core/lint";
+import { ProofreadError, proofreadManuscript, recommended } from "@sushichan044/kg-core/lint";
 
 const source = "吾輩は猫である。";
 const parsed = parseManuscript(source, { parser: kakuyomuParser });
@@ -34,9 +30,7 @@ const composed = composeManuscript(parsed.value, {
 });
 if (!composed.ok) throw new Error(ComposeError.describe(composed.error));
 
-const proofread = proofreadManuscript(composed.value, {
-  rules: createDefaultProofreadingRules(),
-});
+const proofread = proofreadManuscript(composed.value, recommended);
 if (!proofread.ok) throw new Error(ProofreadError.describe(proofread.error));
 
 const diagnostics = [...parsed.warnings, ...proofread.value];
@@ -81,10 +75,107 @@ A5 and A6 have a fixed `flow`, `page`, and `fontSizeQ`. On other sizes, `forPape
 centers the text on the page. `composeManuscript` returns an error if the text area
 and the margins do not add up to the paper size.
 
+## Proofreading
+
+A config names the rules to run, in the same form as ESLint and Oxlint. Each rule takes
+`"off"`, `"warn"`, or `"error"`, or `[severity, options]`. Rules you do not name do not
+run, so start from `recommended`:
+
+```ts
+import { defineConfig, proofreadManuscript, recommended } from "@sushichan044/kg-core/lint";
+
+const config = defineConfig({
+  rules: {
+    ...recommended.rules,
+    "kg/dash": ["error", { preferred: "—" }],
+    "kg/max-arabic-numeral-digits": "off",
+    "kg/consistent-numeral-width": "warn",
+  },
+});
+
+const proofread = proofreadManuscript(parsed.value, config);
+```
+
+`defineConfig` checks rule names and options with types. A config without your own rules
+is plain JSON, so you can store it or send it to a worker.
+
+| Rule                                     | Recommended | Fix  | What it reports, and its options                                                            |
+| ---------------------------------------- | ----------- | ---- | ------------------------------------------------------------------------------------------- |
+| `kg/paragraph-opening`                   | error       | 🔧💡 | A paragraph without a one-character indent, except headings. `openingBrackets`              |
+| `kg/punctuation-before-closing-quote`    | error       | 🔧   | `。` or `、` before a closing bracket                                                       |
+| `kg/space-after-question-or-exclamation` | error       | 🔧   | No full-width space after `！` or `？`. `additionalSentenceEndingMarks`                     |
+| `kg/even-ellipsis`                       | error       | 🔧   | An odd number of `…`                                                                        |
+| `kg/dash`                                | error       | 🔧   | An odd number of dashes, or a different dash. `preferred`: `"―"` (default), `"—"`, or `"─"` |
+| `kg/ellipsis-character`                  | error       | 🔧   | `...` or `⋯` instead of `…`                                                                 |
+| `kg/no-consecutive-punctuation`          | error       | 💡   | `。。` or `、、`                                                                            |
+| `kg/no-consecutive-interpunct`           | error       | 🔧💡 | `・・`                                                                                      |
+| `kg/minus-before-number`                 | error       |      | `−` without a number after it                                                               |
+| `kg/max-arabic-numeral-digits`           | error       |      | A long number in Arabic numerals. `maxDigits`: `2` by default                               |
+| `kg/fullwidth-japanese-punctuation`      | error       | 🔧   | Half-width `｡`, or `!` next to Japanese                                                     |
+| `kg/no-halfwidth-near-japanese`          | warn        | 💡   | Half-width `(`, `,`, or `.` next to Japanese                                                |
+| `kg/variant-character`                   | error       |      | A variant character that not every environment shows                                        |
+| `kg/consistent-numeral-width`            |             |      | Both half-width and full-width numerals                                                     |
+| `kg/consistent-latin-width`              |             |      | Both half-width and full-width letters                                                      |
+| `kg/consistent-kanji-opening`            |             |      | A word written both in kanji and in kana. `pairs`: `{ closed, opened }[]`                   |
+
+### Fix automatically
+
+```ts
+import { fixManuscript, recommended } from "@sushichan044/kg-core/lint";
+
+const fixed = fixManuscript(source, recommended, { parser: kakuyomuParser });
+if (fixed.ok) {
+  fixed.value.source; // the fixed text
+  fixed.value.diagnostics; // what is left for the author
+}
+```
+
+- 🔧 A diagnostic with `fix` is safe to fix without asking. `fixManuscript` applies these,
+  and proofreads again until none is left.
+- 💡 A diagnostic with `suggestion` depends on the context, such as an indent before a line
+  that may be a heading. Show it to the author, who decides.
+
+Both are `{ range, text }`: replace `range` of the source with `text`. Notation such as
+ruby stays intact. A line of symbols only, such as `―――`, may be a scene break, so it gets a
+suggestion instead of a fix. To apply the `fix` of diagnostics you already have, use
+`applyFixes(source, diagnostics)`.
+
+### Write your own rule
+
+Register rules under a namespace in `plugins`, and name them `namespace/rule`:
+
+```ts
+import { defineConfig, defineRule, recommended } from "@sushichan044/kg-core/lint";
+import * as v from "valibot";
+
+const maxLength = defineRule({
+  kind: "parsed", // or "composed", to inspect the pages and lines
+  meta: {
+    description: "Keep the manuscript short",
+    messages: { tooLong: "{{ max }}字を超えています" },
+    optionsSchema: v.optional(v.strictObject({ max: v.optional(v.number(), 10_000) }), {}),
+  },
+  check: ({ graphemes }, { options, report }) => {
+    const over = graphemes[options.max];
+    if (over === undefined) return;
+    report({ range: over.range, messageId: "tooLong", data: { max: options.max } });
+  },
+});
+
+const config = defineConfig({
+  plugins: { novel: { rules: { "max-length": maxLength } } },
+  rules: { ...recommended.rules, "novel/max-length": ["warn", { max: 8000 }] },
+});
+```
+
+To offer an edit, add `fix` or `suggest` to the report, such as
+`fix: (fixer) => fixer.replace(range, "……")`. The fixer also has `remove`,
+`insertBefore`, and `insertAfter`.
+
 ## Entry points
 
 - `@sushichan044/kg-core`: parse, compose, and configure.
-- `@sushichan044/kg-core/lint`: proofread.
+- `@sushichan044/kg-core/lint`: proofread, fix, and write your own rules.
 - `@sushichan044/kg-core/plugin`: write your own parser, composer, or measurer.
 - `@sushichan044/kg-core/transfer`: send a composed manuscript between threads. After
   an edit, only the changed paragraphs are sent.

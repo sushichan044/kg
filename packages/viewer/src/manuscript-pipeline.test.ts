@@ -53,3 +53,12 @@ test("keeps the composed manuscript when proofreading fails", async ({ pipeline 
   expect(outcome.value.composed.parsed.source).toBe("　あいう");
   expect(outcome.value.proofreadFailure).toMatchObject({ kind: "RuleThrew" });
 });
+
+test("proofreads with the given rules", async ({ pipeline }) => {
+  proofread.mockReturnValue(ManuscriptResult.succeed([]));
+  const proofreading = { rules: { "kg/dash": "off" } } as const;
+
+  await pipeline.process({ source: "　あ", notation: "kakuyomu", settings: genei, proofreading });
+
+  expect(proofread).toHaveBeenLastCalledWith(expect.anything(), proofreading);
+});

@@ -3,31 +3,24 @@ import { describe, expect, test } from "vite-plus/test";
 import type { ManuscriptDiagnostic } from "../../diagnostic/manuscript-diagnostic";
 import { parseManuscript } from "../../parser/parse-manuscript";
 import { proofreadManuscript } from "../proofread-manuscript";
-import type { ParsedProofreadingRule } from "../proofreading-rule";
-import {
-  consistentKanjiOpeningRule,
-  createConsistentKanjiOpeningRule,
-} from "./consistent-kanji-opening";
-import { consistentLatinWidthRule } from "./consistent-latin-width";
-import { consistentNumeralWidthRule } from "./consistent-numeral-width";
-import { createDashRule, dashRule } from "./dash";
-import { createDefaultProofreadingRules } from "./default-rules";
-import { ellipsisCharacterRule } from "./ellipsis-character";
-import { fullwidthJapanesePunctuationRule } from "./fullwidth-japanese-punctuation";
-import { createParagraphOpeningRule, paragraphOpeningRule } from "./paragraph-opening";
-import {
-  createSpaceAfterQuestionOrExclamationRule,
-  spaceAfterQuestionOrExclamationRule,
-} from "./space-after-question-or-exclamation";
+import { recommended } from "../proofreading-config";
+import type { BuiltInRuleEntries, ProofreadingConfig } from "../proofreading-config";
 
-function diagnose(source: string, rule: ParsedProofreadingRule): readonly ManuscriptDiagnostic[] {
+function diagnoseWith(
+  source: string,
+  rules: ProofreadingConfig["rules"],
+): readonly ManuscriptDiagnostic[] {
   const parsed = parseManuscript(source);
   expect.assert(parsed.ok, "fixture did not parse");
 
-  const result = proofreadManuscript(parsed.value, { rules: [rule] });
+  const result = proofreadManuscript(parsed.value, { rules });
   expect.assert(result.ok, "expected proofreadManuscript to succeed");
 
   return result.value;
+}
+
+function diagnose(source: string, rule: keyof BuiltInRuleEntries): readonly ManuscriptDiagnostic[] {
+  return diagnoseWith(source, { [rule]: "error" });
 }
 
 function only(diagnostics: readonly ManuscriptDiagnostic[]): ManuscriptDiagnostic {
@@ -38,19 +31,9 @@ function only(diagnostics: readonly ManuscriptDiagnostic[]): ManuscriptDiagnosti
   return first;
 }
 
-function diagnoseWithDefaults(source: string): readonly ManuscriptDiagnostic[] {
-  const parsed = parseManuscript(source);
-  expect.assert(parsed.ok, "fixture did not parse");
-
-  const result = proofreadManuscript(parsed.value, { rules: createDefaultProofreadingRules() });
-  expect.assert(result.ok, "expected proofreadManuscript to succeed");
-
-  return result.value;
-}
-
-describe("paragraphOpeningRule", () => {
+describe("kg/paragraph-opening", () => {
   test("reports prose that is not indented", () => {
-    const diagnostics = diagnose("本文", paragraphOpeningRule());
+    const diagnostics = diagnose("本文", "kg/paragraph-opening");
 
     expect(only(diagnostics)).toMatchObject({
       message: "段落の先頭には全角スペースまたは開き括弧が必要です",
@@ -59,7 +42,7 @@ describe("paragraphOpeningRule", () => {
   });
 
   test("reports a halfwidth space where the indent belongs", () => {
-    const diagnostics = diagnose(" 本文", paragraphOpeningRule());
+    const diagnostics = diagnose(" 本文", "kg/paragraph-opening");
 
     expect(only(diagnostics)).toMatchObject({
       message: "段落の先頭には全角スペースまたは開き括弧が必要です",
@@ -68,7 +51,7 @@ describe("paragraphOpeningRule", () => {
   });
 
   test("reports a tab where the indent belongs", () => {
-    const diagnostics = diagnose("\t本文", paragraphOpeningRule());
+    const diagnostics = diagnose("\t本文", "kg/paragraph-opening");
 
     expect(only(diagnostics)).toMatchObject({
       message: "段落の先頭には全角スペースまたは開き括弧が必要です",
@@ -77,13 +60,13 @@ describe("paragraphOpeningRule", () => {
   });
 
   test("accepts exactly one ideographic space", () => {
-    const diagnostics = diagnose("　本文", paragraphOpeningRule());
+    const diagnostics = diagnose("　本文", "kg/paragraph-opening");
 
     expect(diagnostics).toEqual([]);
   });
 
   test("reports an indent wider than one ideographic space", () => {
-    const diagnostics = diagnose("　　本文", paragraphOpeningRule());
+    const diagnostics = diagnose("　　本文", "kg/paragraph-opening");
 
     expect(only(diagnostics)).toMatchObject({
       message: "段落冒頭の字下げは全角スペース1字にしてください",
@@ -92,7 +75,7 @@ describe("paragraphOpeningRule", () => {
   });
 
   test("reports an ideographic space followed by a halfwidth space", () => {
-    const diagnostics = diagnose("　 本文", paragraphOpeningRule());
+    const diagnostics = diagnose("　 本文", "kg/paragraph-opening");
 
     expect(only(diagnostics)).toMatchObject({
       message: "段落冒頭の字下げは全角スペース1字にしてください",
@@ -101,13 +84,13 @@ describe("paragraphOpeningRule", () => {
   });
 
   test("accepts a paragraph that opens with a bracket", () => {
-    const diagnostics = diagnose("「本文」", paragraphOpeningRule());
+    const diagnostics = diagnose("「本文」", "kg/paragraph-opening");
 
     expect(diagnostics).toEqual([]);
   });
 
   test("reports the indent before a paragraph that opens with a bracket", () => {
-    const diagnostics = diagnose("　「本文」", paragraphOpeningRule());
+    const diagnostics = diagnose("　「本文」", "kg/paragraph-opening");
 
     expect(only(diagnostics)).toMatchObject({
       message: "括弧から始まる段落を字下げすることはできません",
@@ -116,7 +99,7 @@ describe("paragraphOpeningRule", () => {
   });
 
   test("reports a halfwidth indent before a bracket once, not as two findings", () => {
-    const diagnostics = diagnose(" 「本文」", paragraphOpeningRule());
+    const diagnostics = diagnose(" 「本文」", "kg/paragraph-opening");
 
     expect(only(diagnostics)).toMatchObject({
       message: "括弧から始まる段落を字下げすることはできません",
@@ -125,48 +108,23 @@ describe("paragraphOpeningRule", () => {
   });
 
   test("leaves a line made only of decoration symbols alone", () => {
-    const diagnostics = diagnose("　本文\n＊　＊　＊\n　本文", paragraphOpeningRule());
+    const diagnostics = diagnose("　本文\n＊　＊　＊\n　本文", "kg/paragraph-opening");
 
     expect(diagnostics).toEqual([]);
   });
 
   test("leaves a line of spaces alone", () => {
-    const diagnostics = diagnose("　本文\n　　\n　本文", paragraphOpeningRule());
+    const diagnostics = diagnose("　本文\n　　\n　本文", "kg/paragraph-opening");
 
     expect(diagnostics).toEqual([]);
   });
 });
 
-describe("createParagraphOpeningRule", () => {
-  test("reports the offending option when given an empty bracket set", () => {
-    const result = createParagraphOpeningRule({ openingBrackets: "" });
-
-    expect.assert(result.ok === false, "expected createParagraphOpeningRule to reject");
-    expect(result.error).toMatchObject({
-      kind: "InvalidRuleOptions",
-      ruleId: "kg/paragraph-opening",
-      option: "openingBrackets",
-    });
-  });
-
-  test("treats a character outside the configured brackets as prose", () => {
-    const rule = createParagraphOpeningRule({ openingBrackets: "《" });
-    expect.assert(rule.ok, "fixture did not build");
-
-    const diagnostics = diagnose("　《本文》\n　「本文」", rule.value);
-
-    expect(only(diagnostics)).toMatchObject({
-      message: "括弧から始まる段落を字下げすることはできません",
-      range: { display: { start: 0, end: 1 } },
-    });
-  });
-});
-
-describe("spaceAfterQuestionOrExclamationRule", () => {
+describe("kg/space-after-question-or-exclamation", () => {
   test.each(["‼", "⁇", "⁈", "⁉"])(
     "applies question-mark spacing rules to the compound mark %s",
     (mark) => {
-      const rule = spaceAfterQuestionOrExclamationRule();
+      const rule = "kg/space-after-question-or-exclamation" as const;
 
       const missing = diagnose(`　えっ${mark}そんな`, rule);
       const beforeClosing = diagnose(`「えっ${mark}　」`, rule);
@@ -191,13 +149,13 @@ describe("spaceAfterQuestionOrExclamationRule", () => {
   );
 
   test("reports a mixed run of fullwidth and compound marks as one range", () => {
-    const diagnostics = diagnose("　えっ！⁉？そんな", spaceAfterQuestionOrExclamationRule());
+    const diagnostics = diagnose("　えっ！⁉？そんな", "kg/space-after-question-or-exclamation");
 
     expect(only(diagnostics)).toMatchObject({ range: { display: { start: 3, end: 6 } } });
   });
 
   test("reports the whole run of marks when no gap follows", () => {
-    const diagnostics = diagnose("　えっ！？そんな", spaceAfterQuestionOrExclamationRule());
+    const diagnostics = diagnose("　えっ！？そんな", "kg/space-after-question-or-exclamation");
 
     expect(only(diagnostics)).toMatchObject({
       message: "文末記号の直後には全角スペースか閉じ括弧が必要です",
@@ -206,13 +164,13 @@ describe("spaceAfterQuestionOrExclamationRule", () => {
   });
 
   test("accepts exactly one ideographic space", () => {
-    const diagnostics = diagnose("　えっ！　そんな", spaceAfterQuestionOrExclamationRule());
+    const diagnostics = diagnose("　えっ！　そんな", "kg/space-after-question-or-exclamation");
 
     expect(diagnostics).toEqual([]);
   });
 
   test("reports two ideographic spaces", () => {
-    const diagnostics = diagnose("　えっ！　　そんな", spaceAfterQuestionOrExclamationRule());
+    const diagnostics = diagnose("　えっ！　　そんな", "kg/space-after-question-or-exclamation");
 
     expect(only(diagnostics)).toMatchObject({
       message: "文末記号の直後の空白は全角スペース1字にしてください",
@@ -221,19 +179,19 @@ describe("spaceAfterQuestionOrExclamationRule", () => {
   });
 
   test("reports a halfwidth space", () => {
-    const diagnostics = diagnose("　えっ！ そんな", spaceAfterQuestionOrExclamationRule());
+    const diagnostics = diagnose("　えっ！ そんな", "kg/space-after-question-or-exclamation");
 
     expect(only(diagnostics).message).toBe("文末記号の直後の空白は全角スペース1字にしてください");
   });
 
   test("accepts a closing bracket right after the marks", () => {
-    const diagnostics = diagnose("「えっ！」", spaceAfterQuestionOrExclamationRule());
+    const diagnostics = diagnose("「えっ！」", "kg/space-after-question-or-exclamation");
 
     expect(diagnostics).toEqual([]);
   });
 
   test("reports a space between the marks and a closing bracket", () => {
-    const diagnostics = diagnose("「えっ！　」", spaceAfterQuestionOrExclamationRule());
+    const diagnostics = diagnose("「えっ！　」", "kg/space-after-question-or-exclamation");
 
     expect(only(diagnostics)).toMatchObject({
       message: "閉じ括弧の直前に空白を置くことはできません",
@@ -242,35 +200,35 @@ describe("spaceAfterQuestionOrExclamationRule", () => {
   });
 
   test("accepts marks at the end of a line", () => {
-    const diagnostics = diagnose("　えっ！\n　本文", spaceAfterQuestionOrExclamationRule());
+    const diagnostics = diagnose("　えっ！\n　本文", "kg/space-after-question-or-exclamation");
 
     expect(diagnostics).toEqual([]);
   });
 });
 
-describe("ellipsisCharacterRule", () => {
+describe("kg/ellipsis-character", () => {
   test("reports halfwidth periods standing in for an ellipsis", () => {
-    const diagnostics = diagnose("　そう...ですか", ellipsisCharacterRule());
+    const diagnostics = diagnose("　そう...ですか", "kg/ellipsis-character");
 
     expect(only(diagnostics).range.display).toEqual({ start: 3, end: 6 });
   });
 
   test("reports a midline horizontal ellipsis", () => {
-    const diagnostics = diagnose("　そう⋯ですか", ellipsisCharacterRule());
+    const diagnostics = diagnose("　そう⋯ですか", "kg/ellipsis-character");
 
     expect(only(diagnostics).range.display).toEqual({ start: 3, end: 4 });
   });
 });
 
-describe("dashRule", () => {
+describe("kg/dash", () => {
   test("accepts an even run of the default dash", () => {
-    const diagnostics = diagnose("　そう――ですか", dashRule());
+    const diagnostics = diagnose("　そう――ですか", "kg/dash");
 
     expect(diagnostics).toEqual([]);
   });
 
   test("reports an odd run of the default dash", () => {
-    const diagnostics = diagnose("　そう―ですか", dashRule());
+    const diagnostics = diagnose("　そう―ですか", "kg/dash");
 
     expect(only(diagnostics)).toMatchObject({
       id: "rule:kg/dash:even-count:3:4",
@@ -281,7 +239,7 @@ describe("dashRule", () => {
   });
 
   test("reports em dashes when the default dash is preferred", () => {
-    const diagnostics = diagnose("　そう——ですか", dashRule());
+    const diagnostics = diagnose("　そう——ですか", "kg/dash");
 
     expect(only(diagnostics)).toMatchObject({
       id: "rule:kg/dash:character:3:5",
@@ -292,13 +250,13 @@ describe("dashRule", () => {
   });
 
   test("reports repeated hyphens", () => {
-    const diagnostics = diagnose("　そう--ですか", dashRule());
+    const diagnostics = diagnose("　そう--ですか", "kg/dash");
 
     expect(only(diagnostics).range.display).toEqual({ start: 3, end: 5 });
   });
 
   test.each(["–", "─", "━", "﹣", "－"])("reports the non-preferred dash %s", (dash) => {
-    const diagnostics = diagnose(`　そう${dash}${dash}ですか`, dashRule());
+    const diagnostics = diagnose(`　そう${dash}${dash}ですか`, "kg/dash");
 
     expect(only(diagnostics)).toMatchObject({
       id: "rule:kg/dash:character:3:5",
@@ -307,13 +265,13 @@ describe("dashRule", () => {
   });
 
   test("accepts a single ASCII hyphen", () => {
-    const diagnostics = diagnose("　A-B", dashRule());
+    const diagnostics = diagnose("　A-B", "kg/dash");
 
     expect(diagnostics).toEqual([]);
   });
 
   test("reports a mixed run only as a character error", () => {
-    const diagnostics = diagnose("　そう―—―ですか", dashRule());
+    const diagnostics = diagnose("　そう―—―ですか", "kg/dash");
 
     expect(only(diagnostics)).toMatchObject({
       id: "rule:kg/dash:character:3:6",
@@ -322,81 +280,27 @@ describe("dashRule", () => {
   });
 });
 
-describe("createDashRule", () => {
-  test.each([
-    { preferred: "—" as const, alternative: "―" },
-    { preferred: "─" as const, alternative: "—" },
-  ])("honours $preferred as the preferred dash", ({ preferred, alternative }) => {
-    const result = createDashRule({ preferred });
-    expect.assert(result.ok, "fixture did not build");
-
-    const accepted = diagnose(`　そう${preferred}${preferred}ですか`, result.value);
-    const odd = diagnose(`　そう${preferred}ですか`, result.value);
-    const rejected = diagnose(`　そう${alternative}${alternative}ですか`, result.value);
-
-    expect(accepted).toEqual([]);
-    expect(only(odd)).toMatchObject({
-      id: "rule:kg/dash:even-count:3:4",
-      message: "連続するダッシュの数は偶数にしてください",
-    });
-    expect(only(rejected)).toMatchObject({
-      id: "rule:kg/dash:character:3:5",
-      message: `ダッシュには「${preferred}」を使ってください`,
-    });
-  });
-
-  test("rejects a character that is not a supported dash", () => {
-    // JavaScript の呼び出し側は DashOptions では守られない。
-    // そのため、実行時の境界で拒否しなければならない。
-    const result = createDashRule({ preferred: "ー" as never });
-
-    expect.assert(result.ok === false, "expected createDashRule to reject");
-    expect(result.error).toMatchObject({
-      kind: "InvalidRuleOptions",
-      ruleId: "kg/dash",
-      option: "preferred",
-    });
-  });
-});
-
-describe("createDefaultProofreadingRules", () => {
+describe("recommended", () => {
   test("allows repeated choonpu", () => {
-    const diagnostics = diagnoseWithDefaults("　そーーですか");
+    const diagnostics = diagnoseWith("　そーーですか", recommended.rules);
 
     expect(diagnostics).toEqual([]);
   });
 });
 
-describe("fullwidthJapanesePunctuationRule", () => {
+describe("kg/fullwidth-japanese-punctuation", () => {
   test("reports halfwidth kana punctuation as an error", () => {
-    const diagnostics = diagnose("　こんにちは｡", fullwidthJapanesePunctuationRule());
+    const diagnostics = diagnose("　こんにちは｡", "kg/fullwidth-japanese-punctuation");
 
     expect(only(diagnostics)).toMatchObject({
-      severity: "error",
       message: "半角の「｡」があります。日本語の句読点・括弧・感嘆符・疑問符は全角にしてください",
     });
   });
 
-  test("warns about halfwidth parentheses beside Japanese", () => {
-    const diagnostics = diagnose("　本文(注)", fullwidthJapanesePunctuationRule());
-
-    expect(diagnostics.map(({ severity, message }) => ({ severity, message }))).toEqual([
-      {
-        severity: "warning",
-        message: "日本語の前後に半角の「(」があります。全角にすべきか確認してください",
-      },
-      {
-        severity: "warning",
-        message: "日本語の前後に半角の「)」があります。全角にすべきか確認してください",
-      },
-    ]);
-  });
-
   test("reports a halfwidth exclamation mark beside Japanese", () => {
-    const diagnostics = diagnose("　すごい!", fullwidthJapanesePunctuationRule());
+    const diagnostics = diagnose("　すごい!", "kg/fullwidth-japanese-punctuation");
 
     expect(only(diagnostics)).toMatchObject({
-      severity: "error",
       message: "半角の「!」があります。日本語の句読点・括弧・感嘆符・疑問符は全角にしてください",
     });
   });
@@ -405,62 +309,58 @@ describe("fullwidthJapanesePunctuationRule", () => {
     ["before", "　𠮷!"],
     ["after", "　!𠮷"],
   ])("recognises an astral kanji %s a halfwidth mark as Japanese", (_position, source) => {
-    const diagnostics = diagnose(source, fullwidthJapanesePunctuationRule());
+    const diagnostics = diagnose(source, "kg/fullwidth-japanese-punctuation");
 
     expect(only(diagnostics)).toMatchObject({
-      severity: "error",
       message: "半角の「!」があります。日本語の句読点・括弧・感嘆符・疑問符は全角にしてください",
     });
   });
 
   test("leaves halfwidth punctuation in Latin text alone", () => {
-    const diagnostics = diagnose("　Hello, world.", fullwidthJapanesePunctuationRule());
+    const diagnostics = diagnose("　Hello, world.", "kg/fullwidth-japanese-punctuation");
 
     expect(diagnostics).toEqual([]);
   });
 
   test("leaves periods standing in for an ellipsis to the ellipsis rule", () => {
-    const diagnostics = diagnose("　そう...ですか", fullwidthJapanesePunctuationRule());
+    const diagnostics = diagnose("　そう...ですか", "kg/fullwidth-japanese-punctuation");
 
     expect(diagnostics).toEqual([]);
   });
 });
 
-describe("consistentNumeralWidthRule", () => {
-  test("warns once at the first halfwidth numeral when both widths appear", () => {
-    const diagnostics = diagnose("　1と１と2", consistentNumeralWidthRule());
+describe("kg/consistent-numeral-width", () => {
+  test("reports once at the first halfwidth numeral when both widths appear", () => {
+    const diagnostics = diagnose("　1と１と2", "kg/consistent-numeral-width");
 
     expect(only(diagnostics)).toMatchObject({
-      severity: "warning",
       message: "半角数字「1」と全角数字「１」が混在しています。作品内の方針を確認してください",
       range: { display: { start: 1, end: 2 } },
     });
   });
 
   test("stays quiet when only one width appears", () => {
-    const diagnostics = diagnose("　1と2", consistentNumeralWidthRule());
+    const diagnostics = diagnose("　1と2", "kg/consistent-numeral-width");
 
     expect(diagnostics).toEqual([]);
   });
 });
 
-describe("consistentLatinWidthRule", () => {
-  test("warns once when both latin widths appear", () => {
-    const diagnostics = diagnose("　AとＡ", consistentLatinWidthRule());
+describe("kg/consistent-latin-width", () => {
+  test("reports once when both latin widths appear", () => {
+    const diagnostics = diagnose("　AとＡ", "kg/consistent-latin-width");
 
     expect(only(diagnostics)).toMatchObject({
-      severity: "warning",
       message: "半角英字「A」と全角英字「Ａ」が混在しています。作品内の方針を確認してください",
     });
   });
 });
 
-describe("consistentKanjiOpeningRule", () => {
-  test("warns at the kanji form when the kana form is also used", () => {
-    const diagnostics = diagnose("　出来る\n　できる", consistentKanjiOpeningRule());
+describe("kg/consistent-kanji-opening", () => {
+  test("reports the kanji form when the kana form is also used", () => {
+    const diagnostics = diagnose("　出来る\n　できる", "kg/consistent-kanji-opening");
 
     expect(only(diagnostics)).toMatchObject({
-      severity: "warning",
       message:
         "「出来る」と「できる」が混在しています。文脈上の使い分けか表記ゆれかを確認してください",
       range: { display: { start: 1, end: 4 } },
@@ -468,63 +368,118 @@ describe("consistentKanjiOpeningRule", () => {
   });
 
   test("stays quiet when only the kanji form is used", () => {
-    const diagnostics = diagnose("　出来る", consistentKanjiOpeningRule());
+    const diagnostics = diagnose("　出来る", "kg/consistent-kanji-opening");
 
     expect(diagnostics).toEqual([]);
   });
 });
 
-describe("createConsistentKanjiOpeningRule", () => {
-  test("reports the offending option when a pair is incomplete", () => {
-    const result = createConsistentKanjiOpeningRule({ pairs: [{ closed: "", opened: "こと" }] });
+describe("kg/no-halfwidth-near-japanese", () => {
+  test("reports halfwidth parentheses beside Japanese", () => {
+    const diagnostics = diagnose("　本文(注)", "kg/no-halfwidth-near-japanese");
 
-    expect.assert(result.ok === false, "expected createConsistentKanjiOpeningRule to reject");
-    expect(result.error).toMatchObject({
-      kind: "InvalidRuleOptions",
-      ruleId: "kg/consistent-kanji-opening",
-      option: "pairs",
+    expect(diagnostics.map(({ message }) => message)).toEqual([
+      "日本語の前後に半角の「(」があります。全角にすべきか確認してください",
+      "日本語の前後に半角の「)」があります。全角にすべきか確認してください",
+    ]);
+  });
+
+  test.each(["　Hello, world.", "　3.14と(a, b)", "　そう...ですか"])(
+    "leaves %s alone",
+    (source) => {
+      const diagnostics = diagnose(source, "kg/no-halfwidth-near-japanese");
+
+      expect(diagnostics.filter(({ message }) => message.includes("「.」"))).toEqual([]);
+    },
+  );
+});
+
+describe("headings", () => {
+  test.each(["第一章", "第12話　雨の朝", "プロローグ", "第三部「帰郷」"])(
+    "does not ask to indent the heading %s",
+    (heading) => {
+      expect(diagnose(`${heading}\n　本文`, "kg/paragraph-opening")).toEqual([]);
+    },
+  );
+
+  test("still asks to indent prose that starts with a chapter's name", () => {
+    expect(diagnose("第一章はとても長い。", "kg/paragraph-opening")).toHaveLength(1);
+  });
+});
+
+describe("options", () => {
+  test("takes the brackets that open a paragraph", () => {
+    const diagnostics = diagnoseWith("　《本文》\n　「本文」", {
+      "kg/paragraph-opening": ["error", { openingBrackets: "《" }],
+    });
+
+    expect(only(diagnostics)).toMatchObject({
+      message: "括弧から始まる段落を字下げすることはできません",
+      range: { display: { start: 0, end: 1 } },
     });
   });
 
-  test("rejects a pair whose two spellings are identical", () => {
-    const result = createConsistentKanjiOpeningRule({ pairs: [{ closed: "事", opened: "事" }] });
+  test.each([
+    { preferred: "—", alternative: "―" },
+    { preferred: "─", alternative: "—" },
+  ])("takes $preferred as the preferred dash", ({ preferred, alternative }) => {
+    const rules = { "kg/dash": ["error", { preferred }] } as const;
 
-    expect.assert(result.ok === false, "expected createConsistentKanjiOpeningRule to reject");
-    expect(result.error).toMatchObject({
-      kind: "InvalidRuleOptions",
-      ruleId: "kg/consistent-kanji-opening",
-      option: "pairs",
+    const accepted = diagnoseWith(`　そう${preferred}${preferred}ですか`, rules);
+    const rejected = diagnoseWith(`　そう${alternative}${alternative}ですか`, rules);
+
+    expect(accepted).toEqual([]);
+    expect(only(rejected).message).toBe(`ダッシュには「${preferred}」を使ってください`);
+  });
+
+  test("takes the number of digits to allow", () => {
+    const diagnostics = diagnoseWith("　12345と123", {
+      "kg/max-arabic-numeral-digits": ["error", { maxDigits: 4 }],
+    });
+
+    expect(only(diagnostics)).toMatchObject({
+      message: "4桁を超えるアラビア数字が使われています",
+      range: { display: { start: 1, end: 6 } },
     });
   });
 
-  test("honours configured pairs", () => {
-    const rule = createConsistentKanjiOpeningRule({
-      pairs: [{ closed: "事", opened: "こと" }],
+  test("takes the pairs of spellings", () => {
+    const diagnostics = diagnoseWith("　その事とそのこと", {
+      "kg/consistent-kanji-opening": ["error", { pairs: [{ closed: "事", opened: "こと" }] }],
     });
-    expect.assert(rule.ok, "fixture did not build");
-
-    const diagnostics = diagnose("　その事とそのこと", rule.value);
 
     expect(only(diagnostics).range.display).toEqual({ start: 3, end: 4 });
   });
-});
 
-test("rejects an explicit null custom sentence-ending mark option", () => {
-  const options = JSON.parse('{"additionalSentenceEndingMarks":null}');
+  test("takes a further sentence-ending mark, with its variation selector", () => {
+    const rules = {
+      "kg/space-after-question-or-exclamation": ["error", { additionalSentenceEndingMarks: "❤" }],
+    } as const;
 
-  const result = createSpaceAfterQuestionOrExclamationRule(options);
-
-  expect.assert(!result.ok);
-  expect(result.error).toMatchObject({
-    kind: "InvalidRuleOptions",
-    option: "additionalSentenceEndingMarks",
+    expect(diagnoseWith("❤️　次", rules)).toEqual([]);
+    expect(diagnoseWith("❤️次", rules)).toHaveLength(1);
   });
-});
 
-test("proofreads a configured mark with its variation selector as one grapheme", () => {
-  const rule = createSpaceAfterQuestionOrExclamationRule({ additionalSentenceEndingMarks: "❤" });
-  expect.assert(rule.ok);
+  test.each<ProofreadingConfig["rules"]>([
+    { "kg/paragraph-opening": ["error", { openingBrackets: "" }] },
+    { "kg/dash": ["error", { preferred: "ー" }] },
+    { "kg/dash": ["error", { prefered: "―" }] },
+    { "kg/max-arabic-numeral-digits": ["error", { maxDigits: 0 }] },
+    { "kg/consistent-kanji-opening": ["error", { pairs: [{ closed: "事", opened: "事" }] }] },
+    {
+      "kg/space-after-question-or-exclamation": ["error", { additionalSentenceEndingMarks: null }],
+    },
+    { "kg/even-ellipsis": ["error", {}] },
+  ])("rejects %o", (rules) => {
+    const parsed = parseManuscript("本文");
+    expect.assert(parsed.ok);
 
-  expect(diagnose("❤️　次", rule.value)).toEqual([]);
-  expect(diagnose("❤️次", rule.value)).toHaveLength(1);
+    const result = proofreadManuscript(parsed.value, { rules });
+
+    expect.assert(!result.ok);
+    expect(result.error).toMatchObject({
+      kind: "InvalidRuleOptions",
+      ruleId: Object.keys(rules)[0],
+    });
+  });
 });

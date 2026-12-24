@@ -41,4 +41,6 @@ export type { DiagnosticSeverity } from "./diagnostic/diagnostic-severity";
 
 export { ManuscriptRange } from "./range/manuscript-range";
 
+export type { TextEdit } from "./range/text-edit";
+
 export { ManuscriptDiagnostic } from "./diagnostic/manuscript-diagnostic";
