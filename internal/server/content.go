@@ -2,6 +2,7 @@ package server
 
 import (
 	"bytes"
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
@@ -11,12 +12,20 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"time"
 	"unicode/utf8"
 )
 
 // maxContentBytes caps a saved manuscript. A novel of a million characters is
 // about 3 MB in UTF-8.
 const maxContentBytes = 32 << 20
+
+// A file that another program has open is tried again for a while, since virus
+// scanners and sync clients usually let go of it within moments.
+const (
+	saveRetryInterval = 100 * time.Millisecond
+	saveRetryLimit    = time.Second
+)
 
 const utf8BOM = "\ufeff"
 
@@ -27,6 +36,10 @@ var errContentChanged = errors.New("file changed since it was read")
 // errNotUTF8 reports a file that cannot be saved without corrupting it: the
 // browser only ever sees its content decoded as UTF-8.
 var errNotUTF8 = errors.New("file is not UTF-8")
+
+// errFileInUse reports a file that cannot be replaced while another program has
+// it open. Only Windows refuses that.
+var errFileInUse = errors.New("file is in use by another program")
 
 // handleFileContent serves a file as it is on disk. The ETag names the revision
 // a later save must be based on. A file that is not UTF-8 has no ETag and cannot
@@ -59,7 +72,8 @@ func (s *Server) handleFileContent(w http.ResponseWriter, r *http.Request) {
 
 // handleSaveFileContent replaces a file's text. If-Match must carry the ETag of
 // the content the edit started from; when the file has changed since, nothing is
-// written and the response is 412.
+// written and the response is 412. It is 423 when another program keeps the file
+// open.
 func (s *Server) handleSaveFileContent(w http.ResponseWriter, r *http.Request) {
 	f, ok := s.fileByID(r.PathValue("id"))
 	if !ok {
@@ -92,9 +106,7 @@ func (s *Server) handleSaveFileContent(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	s.saveMu.Lock()
-	revision, err := saveContent(f.AbsPath, base, text)
-	s.saveMu.Unlock()
+	revision, err := s.saveWhenFree(r.Context(), f.AbsPath, base, text)
 
 	switch {
 	case err == nil:
@@ -104,11 +116,33 @@ func (s *Server) handleSaveFileContent(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusPreconditionFailed)
 	case errors.Is(err, errNotUTF8):
 		http.Error(w, err.Error(), http.StatusUnprocessableEntity)
+	case errors.Is(err, errFileInUse):
+		http.Error(w, errFileInUse.Error(), http.StatusLocked)
 	case errors.Is(err, fs.ErrNotExist):
 		http.Error(w, "file not found", http.StatusNotFound)
 	default:
 		s.logger.WarnContext(r.Context(), "save file", "path", f.AbsPath, "error", err)
 		http.Error(w, "save failed", http.StatusInternalServerError)
+	}
+}
+
+// saveWhenFree saves like saveContent, and tries again while another program has
+// the file open. Every attempt checks the revision anew.
+func (s *Server) saveWhenFree(ctx context.Context, path, base string, text []byte) (string, error) {
+	deadline := time.Now().Add(saveRetryLimit)
+	for {
+		s.saveMu.Lock()
+		revision, err := saveContent(path, base, text)
+		s.saveMu.Unlock()
+		if !errors.Is(err, errFileInUse) || time.Now().After(deadline) {
+			return revision, err
+		}
+
+		select {
+		case <-ctx.Done():
+			return "", err
+		case <-time.After(saveRetryInterval):
+		}
 	}
 }
 
@@ -156,6 +190,10 @@ func saveContent(path, base string, text []byte) (string, error) {
 		return "", err
 	}
 	if err = os.Rename(tmp, target); err != nil {
+		if inUse(target, err) {
+			return "", fmt.Errorf("replace file: %w: %w", errFileInUse, err)
+		}
+
 		return "", fmt.Errorf("replace file: %w", err)
 	}
 
@@ -165,6 +203,10 @@ func saveContent(path, base string, text []byte) (string, error) {
 func readRevision(path, revision string) ([]byte, error) {
 	content, err := os.ReadFile(path)
 	if err != nil {
+		if inUse(path, err) {
+			return nil, fmt.Errorf("read file: %w: %w", errFileInUse, err)
+		}
+
 		return nil, fmt.Errorf("read file: %w", err)
 	}
 	if contentRevision(content) != revision {

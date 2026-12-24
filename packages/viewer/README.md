@@ -74,9 +74,9 @@ export default defineConfig({
 
 ## Connect your TipTap editor
 
-If your app edits manuscripts with [TipTap](https://tiptap.dev), add these
-extensions to your editor from `@sushichan044/kg-viewer/tiptap`. The editor, its
-other extensions, and its look stay yours. Use only the ones you need.
+If your app edits manuscripts with [TipTap](https://tiptap.dev), add `ManuscriptKit`
+to your editor from `@sushichan044/kg-viewer/tiptap`. The editor, its other
+extensions, and its look stay yours. The kit adds these extensions:
 
 | Extension               | What it adds                                                                            |
 | ----------------------- | --------------------------------------------------------------------------------------- |
@@ -87,15 +87,13 @@ other extensions, and its look stay yours. Use only the ones you need.
 | `ParagraphIndent`       | Indents a new paragraph with a full-width space, except before an opening bracket       |
 | `ManuscriptNotation`    | Helps type ruby and emphasis dots. [Keys](#ruby-and-emphasis)                           |
 
+Give each one its options under its name, or `false` to leave it out. You can also add
+the extensions one by one instead of the kit.
+
 ```tsx
 import { NovelCompositionSettings } from "@sushichan044/kg-core";
 import { DiagnosticPopover, NovelViewer, useManuscript } from "@sushichan044/kg-viewer";
-import {
-  ManuscriptDiagnostics,
-  ManuscriptUpdate,
-  PlainText,
-  toManuscriptContent,
-} from "@sushichan044/kg-viewer/tiptap";
+import { ManuscriptKit, toManuscriptContent } from "@sushichan044/kg-viewer/tiptap";
 import type { HoveredDiagnostics } from "@sushichan044/kg-viewer/tiptap";
 import { EditorContent, useEditor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
@@ -115,9 +113,10 @@ function Workspace({ initialSource }: { initialSource: string }) {
   const editor = useEditor({
     extensions: [
       StarterKit,
-      PlainText,
-      ManuscriptUpdate.configure({ onSourceChange: setSource }),
-      ManuscriptDiagnostics.configure({ results, onHover: setHovered }),
+      ManuscriptKit.configure({
+        manuscriptUpdate: { onSourceChange: setSource },
+        manuscriptDiagnostics: { results, onHover: setHovered },
+      }),
     ],
     content: toManuscriptContent(initialSource),
   });
@@ -165,9 +164,11 @@ Pass the caret to the viewer, and the preview moves to the text being written:
 ```tsx
 const viewerRef = useRef<NovelViewHandle>(null);
 
-ManuscriptUpdate.configure({
-  onSourceChange: setSource,
-  onCaretChange: (caret) => viewerRef.current?.scrollToSource(caret),
+ManuscriptKit.configure({
+  manuscriptUpdate: {
+    onSourceChange: setSource,
+    onCaretChange: (caret) => viewerRef.current?.scrollToSource(caret),
+  },
 });
 ```
 
@@ -211,10 +212,12 @@ For example, with the caret after `山脈`, press `Ctrl+Alt+R`, type `さんみ�
 press `Enter`. The text becomes `｜山脈《さんみゃく》`, and you can go on writing.
 
 ```ts
-ManuscriptNotation.configure({
-  notation: "pixiv", // default: "kakuyomu"
-  shortcuts: { ruby: "Mod-Shift-y", emphasis: null }, // null for no key
-  dimMarkers: true, // show markers such as `｜` and `《` in a muted color
+ManuscriptKit.configure({
+  manuscriptNotation: {
+    notation: "pixiv", // default: "kakuyomu"
+    shortcuts: { ruby: "Mod-Shift-y", emphasis: null }, // null for no key
+    dimMarkers: true, // show markers such as `｜` and `《` in a muted color
+  },
 });
 
 editor.commands.setManuscriptNotation("kakuyomu"); // to switch later

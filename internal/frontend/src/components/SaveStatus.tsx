@@ -7,6 +7,7 @@ const LABELS: Readonly<Record<DraftSnapshot["save"], string>> = {
   unsaved: "未保存",
   saving: "保存中…",
   failed: "未保存",
+  "in-use": "未保存",
   conflict: "未保存",
   "read-only": "読み取り専用",
 };

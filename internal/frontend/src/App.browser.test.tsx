@@ -229,31 +229,6 @@ test.for([
   },
 );
 
-test("prints only the pages of the manuscript", async ({ renderApp }) => {
-  await page.viewport(1280, 800);
-  const print = vi.spyOn(window, "print").mockImplementation(() => {
-    window.dispatchEvent(new Event("beforeprint"));
-  });
-  const screen = await renderApp();
-  const pageCount = () => document.querySelectorAll(".print-pages .kgv-page").length;
-  const button = screen.getByRole("button", { name: "印刷・PDFに保存" });
-  await expect.element(button).toBeEnabled();
-  expect(pageCount()).toBe(0);
-
-  await button.click();
-
-  expect(pageCount()).toBe(screen.container.querySelectorAll(".kgv-viewer .kgv-page").length);
-  expect(pageCount()).toBeGreaterThan(0);
-  expect(document.querySelector(".print-pages style")?.textContent).toContain("148mm 210mm");
-
-  window.dispatchEvent(new Event("afterprint"));
-
-  await waitFor(() => {
-    expect(pageCount()).toBe(0);
-  });
-  print.mockRestore();
-});
-
 test("moves to the manuscript from a diagnostic", async ({ renderApp }) => {
   await page.viewport(1280, 800);
   const screen = await renderApp();

@@ -168,6 +168,12 @@ func renameWithin(path, name string) (string, error) {
 	return target, nil
 }
 
+// forbiddenNameChars are the characters Windows does not allow in a file name.
+// They are refused everywhere, so a manuscript can move between machines. With a
+// colon, Windows would even report success and hide the text in an alternate data
+// stream of another file.
+const forbiddenNameChars = `/\:*?"<>|`
+
 // manuscriptName checks a name typed by the writer and adds .txt when it is
 // missing. Names starting with a dot are refused, since they would be hidden.
 func manuscriptName(name string) (string, error) {
@@ -176,7 +182,7 @@ func manuscriptName(name string) (string, error) {
 		name = strings.TrimSpace(name[:len(name)-len(txtExt)])
 	}
 	if name == "" || strings.HasPrefix(name, ".") ||
-		strings.ContainsAny(name, `/\`) || strings.ContainsFunc(name, unicode.IsControl) {
+		strings.ContainsAny(name, forbiddenNameChars) || strings.ContainsFunc(name, unicode.IsControl) {
 		return "", errInvalidName
 	}
 

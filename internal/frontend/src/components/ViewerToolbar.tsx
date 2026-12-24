@@ -3,7 +3,6 @@ import DownloadIcon from "~icons/lucide/download";
 import DiagnosticsIcon from "~icons/lucide/message-square-warning";
 import PanelLeftIcon from "~icons/lucide/panel-left";
 import EditIcon from "~icons/lucide/pencil";
-import PrintIcon from "~icons/lucide/printer";
 import SearchIcon from "~icons/lucide/search";
 
 import type { Draft } from "../draft";
@@ -89,15 +88,6 @@ export function ViewerToolbar({
             onClick={onExport}
           >
             <DownloadIcon aria-hidden="true" />
-          </IconButton>
-          <IconButton
-            label="印刷・PDFに保存"
-            disabled={composed === null || exporting}
-            onClick={() => {
-              window.print();
-            }}
-          >
-            <PrintIcon aria-hidden="true" />
           </IconButton>
           <IconButton
             label={`診断 ${diagnosticCount}件`}

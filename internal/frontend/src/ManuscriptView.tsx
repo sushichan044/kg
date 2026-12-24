@@ -24,7 +24,6 @@ import { IconButton } from "./components/IconButton";
 import { ManuscriptEditor } from "./components/ManuscriptEditor";
 import type { ManuscriptEditorHandle } from "./components/ManuscriptEditor";
 import { Modal } from "./components/Modal";
-import { PrintPages } from "./components/PrintPages";
 import { SaveNotice } from "./components/SaveNotice";
 import { SaveStatus } from "./components/SaveStatus";
 import { ViewerToolbar } from "./components/ViewerToolbar";
@@ -402,14 +401,6 @@ export function ManuscriptView({
           </aside>
         ) : null}
       </div>
-
-      {exportBlocked ? null : (
-        <PrintPages
-          composed={composed}
-          typography={typography}
-          startPageSide={manuscript.preferences.startPageSide}
-        />
-      )}
 
       <Sheet
         open={settingsSheetOpen}

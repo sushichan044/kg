@@ -15,7 +15,8 @@ import type { RenderTypography } from "./typography";
 
 import "./styles.css";
 
-const settings = NovelCompositionSettings.defaults;
+// 600 dpi の描画は重いので、いちばん小さい紙を使う
+const settings = NovelCompositionSettings.forPaper("a6", NovelCompositionSettings.defaults);
 const typography: RenderTypography = {
   fontFaces: [],
   fontPreset: settings.appearance.fontPreset,
@@ -47,6 +48,17 @@ const test = base.extend<{ terminate: MockInstance<Worker["terminate"]>; restore
     },
   },
 );
+
+// 描いた中身を見ないテストで、重い描画を省く
+function mockBlankCanvas(onDraw: () => void = () => {}) {
+  vi.spyOn(snapdom, "toCanvas").mockImplementation(async (_, options) => {
+    onDraw();
+    const canvas = document.createElement("canvas");
+    canvas.width = options?.width ?? 0;
+    canvas.height = options?.height ?? 0;
+    return canvas;
+  });
+}
 
 async function collect(images: AsyncIterable<PageImage>): Promise<PageImage[]> {
   const collected: PageImage[] = [];
@@ -112,6 +124,7 @@ test("keeps a decoration on its own page", async () => {
 }, 60_000);
 
 test("cleans up when the caller stops early", async ({ terminate }) => {
+  mockBlankCanvas();
   const received: number[] = [];
 
   for await (const { index } of exportPageImages({ composed: compose(), typography })) {
@@ -127,12 +140,8 @@ test("cleans up when the caller stops early", async ({ terminate }) => {
 test("stops with the reason of the abort while a page is drawn", async ({ terminate }) => {
   const controller = new AbortController();
   const reason = new Error("cancelled");
-  vi.spyOn(snapdom, "toCanvas").mockImplementation(async (_, options) => {
+  mockBlankCanvas(() => {
     controller.abort(reason);
-    const canvas = document.createElement("canvas");
-    canvas.width = options?.width ?? 0;
-    canvas.height = options?.height ?? 0;
-    return canvas;
   });
 
   const result = collect(
@@ -145,6 +154,7 @@ test("stops with the reason of the abort while a page is drawn", async ({ termin
 });
 
 test("rejects with a readable error when the worker stops", async ({ terminate }) => {
+  mockBlankCanvas();
   // 最初のページを送る代わりに、Worker が異常終了したときの error イベントを起こす
   vi.spyOn(Worker.prototype, "postMessage").mockImplementation(function (this: Worker) {
     this.dispatchEvent(new Event("error"));

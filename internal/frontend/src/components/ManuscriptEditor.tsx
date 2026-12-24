@@ -1,14 +1,6 @@
 import { DiagnosticPopover } from "@sushichan044/kg-viewer";
 import type { ManuscriptResults, SourcePosition } from "@sushichan044/kg-viewer";
-import {
-  LineNumbers,
-  ManuscriptDiagnostics,
-  ManuscriptNotation,
-  ManuscriptUpdate,
-  ParagraphIndent,
-  PlainText,
-  toManuscriptContent,
-} from "@sushichan044/kg-viewer/tiptap";
+import { ManuscriptKit, toManuscriptContent } from "@sushichan044/kg-viewer/tiptap";
 import type { HoveredDiagnostics } from "@sushichan044/kg-viewer/tiptap";
 import { Document } from "@tiptap/extension-document";
 import { Paragraph } from "@tiptap/extension-paragraph";
@@ -66,12 +58,11 @@ export function ManuscriptEditor({
     Text,
     UndoRedo,
     Dropcursor,
-    PlainText,
-    LineNumbers,
-    ParagraphIndent,
-    ManuscriptNotation.configure({ notation, dimMarkers: true }),
-    ManuscriptUpdate.configure({ onSourceChange: draft.edit, onCaretChange }),
-    ManuscriptDiagnostics.configure({ results, onHover: setHovered }),
+    ManuscriptKit.configure({
+      manuscriptNotation: { notation, dimMarkers: true },
+      manuscriptUpdate: { onSourceChange: draft.edit, onCaretChange },
+      manuscriptDiagnostics: { results, onHover: setHovered },
+    }),
   ]);
   const [content] = useState(() => toManuscriptContent(draft.source));
   const editor = useEditor({

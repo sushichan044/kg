@@ -58,6 +58,19 @@ jobs:
         run: |
           go tool tparse -file ./go-test.out -format markdown >> "$GITHUB_STEP_SUMMARY"
 
+  test-windows:
+    runs-on: windows-2025
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+
+      # The built frontend is checked in, so Go is all these tests need.
+      - name: Test
+        run: go test ./...
+
   frontend:
     runs-on: ubuntu-24.04
     steps:

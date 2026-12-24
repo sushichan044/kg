@@ -28,6 +28,9 @@ const typography: RenderTypography = {
   dispose: () => {},
 };
 
+// 遠いページは空いた時間に描くので、遅い環境では既定の 1 秒に収まらない
+const WHEN_IDLE = { timeout: 10_000 };
+
 const PARAGRAPHS = Array.from({ length: 400 }, (_, index) => `　第${index}段落である。`);
 
 function process(paragraphs: readonly string[], settings: NovelCompositionSettings = defaults) {
@@ -63,9 +66,7 @@ const test = base.extend<{ viewer: Viewer }>({
       pages,
       drawn: async () => {
         await expect
-          .poll(() => pages().filter((page) => page.ariaBusy === "true").length, {
-            timeout: 10_000,
-          })
+          .poll(() => pages().filter((page) => page.ariaBusy === "true").length, WHEN_IDLE)
           .toBe(0);
       },
     });
@@ -97,14 +98,16 @@ test("updates the page in view at once and the distant pages afterwards", async 
   const immediate = textOf(viewer.pages()[0]);
 
   expect(immediate).toContain("追記した。");
-  await expect.poll(() => textOf(viewer.pages().at(-1))).toContain("書き直した。");
+  await expect.poll(() => textOf(viewer.pages().at(-1)), WHEN_IDLE).toContain("書き直した。");
   await expect
-    .poll(() =>
-      viewer
-        .pages()
-        .map(textOf)
-        .join("\n")
-        .match(/第\d+段落/gu),
+    .poll(
+      () =>
+        viewer
+          .pages()
+          .map(textOf)
+          .join("\n")
+          .match(/第\d+段落/gu),
+      WHEN_IDLE,
     )
     .toEqual(Array.from({ length: 399 }, (_, index) => `第${index}段落`));
 });
@@ -116,7 +119,7 @@ test("draws the last pages at once when the manuscript gets shorter than the pag
   viewer.show({ ...process(PARAGRAPHS), ref });
   await viewer.drawn();
   ref.current?.scrollToPage(viewer.pages().length - 1);
-  await expect.poll(() => ref.current?.getVisiblePage()).toBe(viewer.pages().length - 1);
+  await expect.poll(() => ref.current?.getVisiblePage(), WHEN_IDLE).toBe(viewer.pages().length - 1);
 
   viewer.show({ ...process(["　短くした。"]), ref });
 
@@ -136,7 +139,7 @@ test("keeps the elements of pages whose text only moved within the source", asyn
   viewer.show({
     composed: process(["　第0段落だった。長い。", ...PARAGRAPHS.slice(1)]).composed,
   });
-  await expect.poll(() => textOf(viewer.pages()[0])).toContain("第0段落だった。");
+  await expect.poll(() => textOf(viewer.pages()[0]), WHEN_IDLE).toContain("第0段落だった。");
   await new Promise((resolve) => {
     setTimeout(resolve, 300);
   });
@@ -160,7 +163,7 @@ test("moves to a diagnostic on a page that is not drawn yet", async ({ viewer })
       const band = document.querySelector(`[data-diagnostic-id="${CSS.escape(target.id)}"]`);
       const top = band?.getBoundingClientRect().top ?? Number.POSITIVE_INFINITY;
       return top >= 0 && top < 600;
-    })
+    }, WHEN_IDLE)
     .toBe(true);
 });
 
@@ -182,8 +185,8 @@ test("moves to a diagnostic that a distant page drew before the pages in view", 
   await viewer.drawn();
 
   viewer.show({ ...after, ref });
-  await expect.poll(() => textOf(viewer.pages().at(-1))).toContain("第399段落である。");
+  await expect.poll(() => textOf(viewer.pages().at(-1)), WHEN_IDLE).toContain("第399段落である。");
   ref.current?.scrollToDiagnostic(target.id);
 
-  await expect.poll(() => ref.current?.getVisiblePage()).toBe(2);
+  await expect.poll(() => ref.current?.getVisiblePage(), WHEN_IDLE).toBe(2);
 });

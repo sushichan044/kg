@@ -9,6 +9,8 @@ type SaveState =
   | "unsaved"
   | "saving"
   | "failed"
+  // ほかのアプリがファイルを開いたままで、保存できなかった
+  | "in-use"
   // 保存していない編集があるのに、ファイルが外部で変わった どちらを残すか選ばれるまで保存しない
   | "conflict"
   // UTF-8 ではないファイルは、保存すると壊れるので編集させない
@@ -196,6 +198,10 @@ export class Draft {
         this.#disk = { source, revision: result.revision };
         this.#markSynced();
         this.#update({ save: this.hasUnsavedEdit ? "unsaved" : "saved" });
+        return;
+      }
+      if (result.kind === "in-use") {
+        this.#update({ save: "in-use" });
         return;
       }
       const external = await fetchContent(this.#id);

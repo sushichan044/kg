@@ -91,6 +91,9 @@ func TestHandler_CatalogChangeRefusesWithoutTouchingFiles(t *testing.T) {
 		{name: "hidden name", file: ".b", expected: http.StatusBadRequest},
 		{name: "another folder", file: "../b", expected: http.StatusBadRequest},
 		{name: "another folder on Windows", file: `..\b`, expected: http.StatusBadRequest},
+		{name: "colon", file: "第2話:出会い", expected: http.StatusBadRequest},
+		{name: "question mark", file: "なに?", expected: http.StatusBadRequest},
+		{name: "other characters Windows forbids", file: `*"<>|`, expected: http.StatusBadRequest},
 	}
 
 	for _, tt := range tests {
@@ -138,12 +141,12 @@ func TestHandler_RenameFileKeepsContent(t *testing.T) {
 			srv := newRunningServer(t, dir, tt.root(path))
 
 			rec := postJSON(t, srv, "/_/api/files/"+server.FileID(path)+"/rename",
-				map[string]string{"name": "第1話 出会い"})
+				map[string]string{"name": "第1話：出会い？"})
 
 			require.Equal(t, http.StatusOK, rec.Code)
-			assert.Equal(t, []string{"第1話 出会い.txt"}, relPaths(srv.Files()))
-			assert.Equal(t, "本文", readFile(t, filepath.Join(dir, "第1話 出会い.txt")))
-			assert.Equal(t, []string{"第1話 出会い.txt"}, dirNames(t, dir))
+			assert.Equal(t, []string{"第1話：出会い？.txt"}, relPaths(srv.Files()))
+			assert.Equal(t, "本文", readFile(t, filepath.Join(dir, "第1話：出会い？.txt")))
+			assert.Equal(t, []string{"第1話：出会い？.txt"}, dirNames(t, dir))
 		})
 	}
 }
