@@ -14,7 +14,8 @@ import (
 // machines.
 //
 //   - Windows: %LOCALAPPDATA% (not %APPDATA%, which roams and is for config).
-//   - Otherwise: $XDG_STATE_HOME, falling back to ~/.local/state.
+//   - Otherwise: $XDG_STATE_HOME, falling back to ~/.local/state. A relative path
+//     is ignored, as the XDG specification asks.
 func StateHome() (string, error) {
 	if runtime.GOOS == "windows" {
 		if dir := os.Getenv("LOCALAPPDATA"); dir != "" {
@@ -24,7 +25,7 @@ func StateHome() (string, error) {
 		return os.UserCacheDir()
 	}
 
-	if dir := os.Getenv("XDG_STATE_HOME"); dir != "" {
+	if dir := os.Getenv("XDG_STATE_HOME"); filepath.IsAbs(dir) {
 		return filepath.Clean(dir), nil
 	}
 

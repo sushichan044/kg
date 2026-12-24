@@ -206,6 +206,11 @@ not UTF-8 are sent as they are on disk and cannot be saved; the frontend shows
 them as Shift_JIS, read-only. Release builds embed the frontend in the Go
 binary; development uses the same HTTP boundary through the frontend proxy.
 
+On Windows a watched folder stays open, and Windows refuses to rename a folder
+that contains an open one. kg therefore opens only the topmost folder there and
+has Windows report the changes below it. For the same reason the background
+server works in its state directory, not in the writer's folder.
+
 The frontend parses HTTP responses and server-sent event payloads with Valibot
 schemas rather than asserting their declared shape, since both arrive as text
 from outside the type system.
