@@ -6,8 +6,10 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"sync"
 	"unsafe"
 
@@ -54,6 +56,7 @@ func newDirWatcher() (*dirWatcher, error) {
 
 // Add starts reporting changes to the entries of dir.
 func (w *dirWatcher) Add(dir string) error {
+	dir = filepath.Clean(dir)
 	w.mu.Lock()
 	defer w.mu.Unlock()
 
@@ -96,6 +99,7 @@ func (w *dirWatcher) Add(dir string) error {
 // Remove stops reporting changes to the entries of dir. A directory that was
 // never added is ignored.
 func (w *dirWatcher) Remove(dir string) error {
+	dir = filepath.Clean(dir)
 	w.mu.Lock()
 	defer w.mu.Unlock()
 
@@ -247,10 +251,8 @@ func (w *dirWatcher) forget(tree *watchedTree) {
 
 func (w *dirWatcher) sendChanges(tree *watchedTree, size uint32) {
 	if size == 0 {
-		// Too much changed at once for the buffer. The create has the catalog
-		// scanned again.
 		w.sendError(fsnotify.ErrEventOverflow)
-		w.sendEvent(tree.path, fsnotify.Create)
+		w.sendPossibleChanges(tree)
 
 		return
 	}
@@ -260,6 +262,27 @@ func (w *dirWatcher) sendChanges(tree *watchedTree, size uint32) {
 			w.sendEvent(change.Name, change.Op)
 		}
 	}
+}
+
+// sendPossibleChanges makes up for changes that did not fit in the buffer. An
+// ignored folder in the tree can cause that too, such as one full of build output.
+func (w *dirWatcher) sendPossibleChanges(tree *watchedTree) {
+	w.mu.Lock()
+	dirs := slices.Collect(maps.Keys(w.added))
+	w.mu.Unlock()
+
+	for _, dir := range dirs {
+		if _, ok := relativeInside(tree.path, dir); !ok {
+			continue
+		}
+		// A folder that cannot be read is gone, which the next scan notices.
+		entries, _ := os.ReadDir(dir)
+		for _, entry := range entries {
+			w.sendEvent(filepath.Join(dir, entry.Name()), fsnotify.Write)
+		}
+	}
+	// A create has the catalog scanned again.
+	w.sendEvent(tree.path, fsnotify.Create)
 }
 
 // watchedTree is an open directory with a pending read of its changes.

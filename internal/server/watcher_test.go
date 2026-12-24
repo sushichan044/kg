@@ -136,7 +136,10 @@ func TestWatcher_FollowsFolderRenamedAfterItsParentWasOpened(t *testing.T) {
 	rec := postJSON(t, srv, "/_/api/roots", map[string][]string{"paths": {base}})
 	require.Equal(t, http.StatusAccepted, rec.Code)
 
-	require.NoError(t, os.Rename(filepath.Join(base, "part"), filepath.Join(base, "renamed")))
+	// On Windows, the watch of the nested folder ends just after the response.
+	require.EventuallyWithT(t, func(c *assert.CollectT) {
+		assert.NoError(c, os.Rename(filepath.Join(base, "part"), filepath.Join(base, "renamed")))
+	}, 3*time.Second, 20*time.Millisecond)
 
 	require.EventuallyWithT(t, func(c *assert.CollectT) {
 		assert.Equal(c, []string{"renamed/chapter/a.txt"}, relPaths(srv.Files()))

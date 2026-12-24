@@ -35,3 +35,17 @@ func TestStateHome_FallsBackToLocalState(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, filepath.Join("/home/tester", ".local", "state"), got)
 }
+
+func TestStateHome_IgnoresRelativeXDGStateHome(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("uses %LOCALAPPDATA% on Windows")
+	}
+
+	t.Setenv("XDG_STATE_HOME", "relative/state")
+	t.Setenv("HOME", "/home/tester")
+
+	got, err := xdg.StateHome()
+
+	require.NoError(t, err)
+	assert.Equal(t, filepath.Join("/home/tester", ".local", "state"), got)
+}

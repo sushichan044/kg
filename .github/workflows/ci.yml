@@ -75,6 +75,7 @@ jobs:
       - name: Rename folders while kg runs
         shell: pwsh
         run: |
+          $PSNativeCommandUseErrorActionPreference = $true
           go build -o "$env:RUNNER_TEMP\kg.exe" .
           $novel = "$env:RUNNER_TEMP\Novel"
           New-Item -ItemType Directory "$novel\part\chapter" | Out-Null

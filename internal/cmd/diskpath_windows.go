@@ -8,11 +8,14 @@ import (
 	"syscall"
 )
 
-// diskPath returns the absolute path as it is spelled on disk. Windows finds a
+// diskPath returns an absolute path as it is spelled on disk. Windows finds a
 // folder whatever case is typed, and under its short name too, but kg tells
 // files apart by their path. Symbolic links stay as they are. A part that cannot
-// be looked up is kept as typed.
+// be looked up is kept as typed, and so is a relative path.
 func diskPath(path string) string {
+	if !filepath.IsAbs(path) {
+		return path
+	}
 	parent := filepath.Dir(path)
 	if parent == path {
 		return strings.ToUpper(path)

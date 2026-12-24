@@ -128,7 +128,9 @@ func parseArgs(args []string) (options, error) {
 	}
 
 	roots := fs.Args()
-	if len(roots) == 0 {
+	// A restored server takes its roots from the file. The base directory may be
+	// gone by then, so it must not stand in for them.
+	if len(roots) == 0 && opts.restore == "" {
 		roots = []string{"."}
 	}
 	opts.roots = absPaths(roots, opts.baseDir)
@@ -430,6 +432,7 @@ func mergeRoots(existing, added []string) []string {
 	roots := make([]string, 0, len(existing)+len(added))
 	seen := make(map[string]struct{}, len(existing)+len(added))
 	for _, root := range slices.Concat(existing, added) {
+		root = diskPath(root)
 		if _, ok := seen[root]; ok {
 			continue
 		}

@@ -44,6 +44,18 @@ func TestParseArgs_ResolvesPathsAgainstBaseDir(t *testing.T) {
 	assert.Equal(t, []string{diskPath(dir)}, opts.roots)
 }
 
+func TestParseArgs_RestoresWithoutTheBaseDir(t *testing.T) {
+	t.Parallel()
+
+	renamed := filepath.Join(t.TempDir(), "renamed-away")
+
+	opts, err := parseArgs([]string{"--restore", "roots.json", "--base-dir", renamed})
+
+	require.NoError(t, err)
+	assert.Equal(t, renamed, opts.baseDir)
+	assert.Empty(t, opts.roots)
+}
+
 func TestParseArgs_VersionSkipsPathValidation(t *testing.T) {
 	t.Parallel()
 
