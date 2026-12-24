@@ -958,3 +958,26 @@ select {
   justify-content: flex-end;
   gap: 0.75rem;
 }
+
+.print-pages {
+  display: none;
+}
+
+@media print {
+  body:has(> .print-pages) > :not(.print-pages) {
+    display: none;
+  }
+
+  .print-pages {
+    display: block;
+  }
+
+  .print-pages > .kgv-sheet {
+    /* 1 ページずつ独立に配置させる 長い原稿の PDF 作成が、およそ半分の時間で済む */
+    contain: strict;
+  }
+
+  .print-pages > .kgv-sheet:not(:last-child) {
+    break-after: page;
+  }
+}

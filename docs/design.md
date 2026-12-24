@@ -161,6 +161,8 @@ processing results from the viewer's `useManuscript`. It also owns:
 - selected document and diagnostic state;
 - composition settings, proofreading rules, grid visibility, and zoom;
 - the ZIP of the PNG files that the viewer's `exportPageImages` makes;
+- printing, which hands the browser the manuscript pages at paper size instead of
+  the screen;
 - desktop and mobile shells; and
 - local and session persistence.
 
