@@ -56,12 +56,14 @@ Say glob ((& $kg --no-open '*.txt' 2>&1) -join ' | ')
 Say restart ((& $kg --restart 2>&1) -join ' | '); Start-Sleep 3
 Say 'status after restart' ((& $kg --status) -join ' ')
 $edge = "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe"
-Start-Process $edge -Wait -ArgumentList '--headless=new', '--disable-gpu', '--no-first-run', '--window-size=1400,900', '--virtual-time-budget=15000', "--user-data-dir=$env:RUNNER_TEMP\edge", "--screenshot=$env:GITHUB_WORKSPACE\shot.png", $u
+$e = Start-Process $edge -PassThru -ArgumentList '--headless=new', '--disable-gpu', '--no-first-run', '--window-size=1400,900', '--virtual-time-budget=15000', "--user-data-dir=$env:RUNNER_TEMP\edge", "--screenshot=$env:GITHUB_WORKSPACE\shot.png", $u
+$e.WaitForExit(40000) | Out-Null
 Say shutdown ((& $kg --shutdown 2>&1) -join ' | '); Start-Sleep 2
 Say 'status after shutdown' ((& $kg --status) -join ' ')
 Say log ((Get-Content "$env:LOCALAPPDATA\kg\kg.log" -Tail 25) -join "`n")
 # The daemon must survive its launcher's console and process tree.
-$p = Start-Process pwsh -PassThru -Wait -ArgumentList '-NoProfile', '-Command', "Set-Location '$w\novel'; & '$kg' --no-open ."
+$p = Start-Process pwsh -PassThru -ArgumentList '-NoProfile', '-Command', "Set-Location '$w\novel'; & '$kg' --no-open ."
+$p.WaitForExit(20000) | Out-Null
 Say 'alive after launcher exit' ((& $kg --status) -join ' ')
 & $kg --shutdown
 exit 0
