@@ -155,10 +155,14 @@ export function App() {
         onStartPageSideChange={(startPageSide) => {
           commitPreferenceAction({ kind: "start-page-side.replace", startPageSide });
         }}
+        onBleedChange={(bleedMm) => {
+          commitPreferenceAction({ kind: "bleed.replace", bleedMm });
+        }}
         notation={manuscript.preferences.notation}
         composition={manuscript.preferences.composition}
         spread={manuscript.preferences.spread}
         startPageSide={manuscript.preferences.startPageSide}
+        bleedMm={manuscript.preferences.bleedMm}
         showGrid={manuscript.preferences.showGrid}
         status={status}
         onNotationChange={(notation) => {

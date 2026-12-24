@@ -187,13 +187,14 @@ export function ManuscriptView({
   const editorRef = useRef<ManuscriptEditorHandle>(null);
   const editorOpen = manuscript.preferences.editor;
 
-  const startExport = () => {
+  const startExport = (kind: "png" | "pdf") => {
     if (exportBlocked) return;
     pageExport.start({
       composed,
       typography,
       startPageSide: manuscript.preferences.startPageSide,
       filename: file.path.split("/").at(-1) ?? "pages",
+      output: kind === "pdf" ? { kind, bleedMm: manuscript.preferences.bleedMm } : { kind },
     });
   };
 
@@ -290,7 +291,13 @@ export function ManuscriptView({
         <IconButton label={editorOpen ? "プレビューを表示" : "本文を編集"} onClick={toggleEditor}>
           {editorOpen ? <PreviewIcon aria-hidden="true" /> : <EditIcon aria-hidden="true" />}
         </IconButton>
-        <IconButton label="PNGをZIPで出力" disabled={exportBlocked} onClick={startExport}>
+        <IconButton
+          label="PNGをZIPで出力"
+          disabled={exportBlocked}
+          onClick={() => {
+            startExport("png");
+          }}
+        >
           <DownloadIcon aria-hidden="true" />
         </IconButton>
         <IconButton

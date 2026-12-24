@@ -169,3 +169,6 @@ export async function* exportPageImages(
     closeWorker(client);
   }
 }
+
+export { exportPdf } from "./export-pdf";
+export type { ExportPdfOptions, MissingGlyph, PdfExportError } from "./export-pdf";

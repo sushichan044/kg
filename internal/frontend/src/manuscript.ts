@@ -18,6 +18,7 @@ export type ManuscriptAction =
       kind: "start-page-side.replace";
       startPageSide: ManuscriptPreferences["startPageSide"];
     }>
+  | Readonly<{ kind: "bleed.replace"; bleedMm: ManuscriptPreferences["bleedMm"] }>
   | Readonly<{ kind: "notation.replace"; notation: ManuscriptNotation }>
   | Readonly<{ kind: "rules.replace"; rules: BuiltInRuleEntries }>
   | Readonly<{ kind: "zoom.replace"; zoom: number; fit: boolean }>
@@ -59,6 +60,9 @@ export function manuscriptReducer(
         ...state,
         preferences: { ...state.preferences, startPageSide: action.startPageSide },
       };
+    }
+    case "bleed.replace": {
+      return { ...state, preferences: { ...state.preferences, bleedMm: action.bleedMm } };
     }
     case "rules.replace": {
       return { ...state, preferences: { ...state.preferences, rules: action.rules } };

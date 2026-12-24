@@ -1,5 +1,6 @@
 import type { NovelComposedManuscript } from "@sushichan044/kg-core";
 import DownloadIcon from "~icons/lucide/download";
+import PdfIcon from "~icons/lucide/file-text";
 import DiagnosticsIcon from "~icons/lucide/message-square-warning";
 import PanelLeftIcon from "~icons/lucide/panel-left";
 import EditIcon from "~icons/lucide/pencil";
@@ -26,7 +27,7 @@ type ViewerToolbarProps = ZoomControlsProps &
     onSidebarToggle: () => void;
     onFilesOpen: () => void;
     onRename: () => void;
-    onExport: () => void;
+    onExport: (output: "png" | "pdf") => void;
     exporting: boolean;
   }>;
 
@@ -85,9 +86,20 @@ export function ViewerToolbar({
           <IconButton
             label="PNGをZIPで出力"
             disabled={composed === null || exporting}
-            onClick={onExport}
+            onClick={() => {
+              onExport("png");
+            }}
           >
             <DownloadIcon aria-hidden="true" />
+          </IconButton>
+          <IconButton
+            label="印刷用のPDFを出力"
+            disabled={composed === null || exporting}
+            onClick={() => {
+              onExport("pdf");
+            }}
+          >
+            <PdfIcon aria-hidden="true" />
           </IconButton>
           <IconButton
             label={`診断 ${diagnosticCount}件`}

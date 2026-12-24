@@ -41,8 +41,10 @@ export function usePageExport(): PageExport {
     runExport(request, controller.signal)
       .catch((cause: unknown) => {
         if (controller.signal.aborted) return;
-        const reason = cause instanceof Error ? cause.message : "画像を生成できませんでした";
-        setError(`PNG の出力に失敗しました: ${reason}`);
+        const reason = cause instanceof Error ? cause.message : "ページを書き出せませんでした";
+        setError(
+          `${request.output.kind === "pdf" ? "PDF" : "PNG"} の出力に失敗しました: ${reason}`,
+        );
       })
       .finally(() => {
         setExporting(false);

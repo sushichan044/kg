@@ -472,6 +472,34 @@ An error has a message in Japanese that you can show to the user.
 | `decoratePage`  | Called with the element of the paper and the page's index just before it becomes an image. Use it to add a title, for example |
 | `signal`        | An `AbortSignal` that stops the export                                                                                        |
 
+### `exportPdf`
+
+Turns the whole manuscript into one PDF for a print shop or a convenience-store copier.
+Also imported from `@sushichan044/kg-viewer/export`.
+
+```ts
+import { exportPdf } from "@sushichan044/kg-viewer/export";
+
+const { composed, typography } = output; // from useManuscript
+
+const pdf = await exportPdf({ composed, typography, title: "吾輩は猫である" });
+if (pdf.ok) save(new Blob([pdf.value], { type: "application/pdf" }));
+else showMissing(pdf.error.glyphs); // [{ text: "🐈", pages: [0] }]
+```
+
+The file is written as PDF/X-1a:2001. Text is black ink only (K 100%), and the fonts are
+embedded. Grid lines and diagnostics are left out. A character that the font does not have
+cannot be embedded, so the export fails and lists those characters with their pages.
+
+| Option          | Description                                                                                         |
+| --------------- | --------------------------------------------------------------------------------------------------- |
+| `composed`      | The whole typeset manuscript. Required                                                              |
+| `typography`    | The fonts used to typeset it. Required                                                              |
+| `title`         | The title of the document. Required                                                                 |
+| `startPageSide` | Side of the first page, `"left"` or `"right"`. Default: `"right"`                                   |
+| `bleedMm`       | Bleed added outside the finished size on all sides. Default: `0`, which keeps the page at that size |
+| `signal`        | An `AbortSignal` that stops the export                                                              |
+
 ### `DiagnosticList`
 
 | Prop                 | Description                                                                             |

@@ -36,6 +36,8 @@ const ManuscriptPreferencesSchema = v.pipe(
     editor: v.optional(v.boolean(), true),
     spread: v.optional(v.boolean(), false),
     startPageSide: v.optional(v.picklist(["left", "right"]), "right"),
+    // PDF の仕上がりの外に足す幅 印刷所が求めるときだけ付ける
+    bleedMm: v.optional(v.picklist([0, 3, 5]), 0),
     // 勧める設定から変えたルールだけを持つ
     rules: v.optional(RulesSchema, {}),
     zoom: v.pipe(v.number(), v.finite(), v.minValue(1)),
@@ -77,6 +79,7 @@ export const DEFAULT_MANUSCRIPT_PREFERENCES: ManuscriptPreferences = {
   editor: true,
   spread: false,
   startPageSide: "right",
+  bleedMm: 0,
   rules: {},
   zoom: 100,
   fit: true,

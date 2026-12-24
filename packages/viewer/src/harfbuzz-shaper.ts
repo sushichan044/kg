@@ -31,7 +31,31 @@ function readVerticalAdvances(face: HarfBuzz.Face): LoadedFace["verticalAdvance"
     numLongMetrics === 0 ? undefined : view.getUint16(Math.min(glyphId, numLongMetrics - 1) * 4);
 }
 
-export type HarfBuzzShaper = Shaper & Readonly<{ dispose: () => void }>;
+/**
+ * 字形 1 つの置き場所 単位は em で、y は上向き
+ *
+ * 縦組みの `advanceEm` は下へ、横組みでは右へ進む量。`xEm` と `yEm` は、それまでの送りの先から字形の原点まで
+ */
+export type ShapedGlyph = Readonly<{
+  id: number;
+  cluster: number;
+  advanceEm: number;
+  xEm: number;
+  yEm: number;
+}>;
+
+export type HarfBuzzShaper = Shaper &
+  Readonly<{
+    /**
+     * 高さ 1 em の箱に横組みの字を入れたときの、箱の上端からベースラインまで
+     */
+    baselineEm: number;
+    /**
+     * 描くための字形 字形の無い字の `id` は 0
+     */
+    glyphs: (request: ShapeRequest) => readonly ShapedGlyph[];
+    dispose: () => void;
+  }>;
 
 // document も FontFace も使わないので Worker と Node でも動く
 export async function createHarfBuzzShaper(
@@ -55,6 +79,9 @@ export async function createHarfBuzzShaper(
   );
   const fallbackFace = faces.values().next().value;
   if (fallbackFace === undefined) throw new Error("At least one font face is required");
+  // 書体の上端から下端までを、箱の中央に置く
+  const { ascender, descender } = fallbackFace.font.hExtents();
+  const baselineEm = 0.5 + (ascender + descender) / 2 / fallbackFace.upem;
   const buffer = new hb.Buffer();
   const features = new Map<string, HarfBuzz.Feature[]>();
   const featuresFor = (request: ShapeRequest): HarfBuzz.Feature[] => {
@@ -69,38 +96,50 @@ export async function createHarfBuzzShaper(
   };
   let disposed = false;
 
+  const glyphs = (request: ShapeRequest): ShapedGlyph[] => {
+    if (disposed) throw new Error("Shaper has been disposed");
+    const loaded = faces.get(request.weight) ?? fallbackFace;
+    const horizontal = request.direction === "horizontal";
+    buffer.reset();
+    buffer.addText(request.text);
+    buffer.guessSegmentProperties();
+    buffer.setDirection(horizontal ? hb.Direction.LTR : hb.Direction.TTB);
+    // 縦を ja にしないと GSUB の vert が効かない
+    buffer.setLanguage(horizontal ? "en" : "ja");
+    buffer.setClusterLevel(hb.ClusterLevel.MONOTONE_GRAPHEMES);
+    hb.shape(loaded.font, buffer, featuresFor(request));
+    const positions = buffer.getGlyphPositions();
+    return buffer.getGlyphInfos().map(({ codepoint, cluster }, index) => {
+      const position = positions[index];
+      const units = horizontal
+        ? (position?.xAdvance ?? 0)
+        : // 結合文字などの 0 は、vmtx の値で上書きしない
+          position?.yAdvance === 0
+          ? 0
+          : (loaded.verticalAdvance(codepoint) ?? -(position?.yAdvance ?? 0));
+      return {
+        id: codepoint,
+        cluster,
+        advanceEm: units / loaded.upem,
+        xEm: (position?.xOffset ?? 0) / loaded.upem,
+        yEm: (position?.yOffset ?? 0) / loaded.upem,
+      };
+    });
+  };
+
   return {
     hasGlyph: (codePoint, weight) => (faces.get(weight) ?? fallbackFace).unicodes.has(codePoint),
+    baselineEm,
+    glyphs,
     shape: (request) => {
-      if (disposed) throw new Error("Shaper has been disposed");
-      const loaded = faces.get(request.weight) ?? fallbackFace;
-      const horizontal = request.direction === "horizontal";
-      buffer.reset();
-      buffer.addText(request.text);
-      buffer.guessSegmentProperties();
-      buffer.setDirection(horizontal ? hb.Direction.LTR : hb.Direction.TTB);
-      // 縦を ja にしないと GSUB の vert が効かない
-      buffer.setLanguage(horizontal ? "en" : "ja");
-      buffer.setClusterLevel(hb.ClusterLevel.MONOTONE_GRAPHEMES);
-      hb.shape(loaded.font, buffer, featuresFor(request));
-      const infos = buffer.getGlyphInfos();
-      const positions = buffer.getGlyphPositions();
       const advances = new Map<number, number>();
-      for (const [index, info] of infos.entries()) {
-        const position = positions[index];
-        const units = horizontal
-          ? (position?.xAdvance ?? 0)
-          : // 結合文字などの 0 は、vmtx の値で上書きしない
-            position?.yAdvance === 0
-            ? 0
-            : (loaded.verticalAdvance(info.codepoint) ?? -(position?.yAdvance ?? 0));
-        advances.set(info.cluster, (advances.get(info.cluster) ?? 0) + units);
-      }
-      const starts = [...new Set(infos.map(({ cluster }) => cluster))];
+      for (const { cluster, advanceEm } of glyphs(request))
+        advances.set(cluster, (advances.get(cluster) ?? 0) + advanceEm);
+      const starts = [...advances.keys()];
       return starts.map((start, index): ShapedCluster => ({
         start,
         end: starts[index + 1] ?? request.text.length,
-        advanceEm: (advances.get(start) ?? 0) / loaded.upem,
+        advanceEm: advances.get(start) ?? 0,
       }));
     },
     dispose: () => {

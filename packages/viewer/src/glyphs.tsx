@@ -13,7 +13,10 @@ type TateChuYokoStyle = CSSProperties & {
 };
 
 // mixed は CSS の text-orientation に任せず、計測と同じ resolveGlyphOrientation で字ごとに固定する
-function glyphOrientation(value: string, kind: PresentationKind): GlyphOrientation | undefined {
+export function glyphOrientation(
+  value: string,
+  kind: PresentationKind,
+): GlyphOrientation | undefined {
   return kind === "tate-chu-yoko" ? undefined : resolveGlyphOrientation(value, kind);
 }
 
