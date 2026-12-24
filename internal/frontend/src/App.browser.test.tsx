@@ -1173,17 +1173,20 @@ test("restores the export action and reports an image generation failure", async
   const screen = await renderApp();
   const exportButton = screen.getByRole("button", { name: "PNGをZIPで出力" }).first();
   await expect.element(exportButton).toBeEnabled();
-  let reject: (reason: Error) => void = () => {};
-  const failure = new Promise<never>((_, fail) => {
-    reject = fail;
+  let fail: () => void = () => {};
+  const failing = new Promise<void>((resolve) => {
+    fail = resolve;
   });
+  // 書き出しの処理は遅れて読み込まれるので、待つ側がいない Promise を reject しないよう、中で投げる
+  // eslint-disable-next-line require-yield
   vi.mocked(exportPageImages).mockImplementationOnce(async function* () {
-    yield await failure;
+    await failing;
+    throw new Error("画像の生成に失敗しました");
   });
 
   await exportButton.click();
   await expect.element(exportButton).toBeDisabled();
-  reject(new Error("画像の生成に失敗しました"));
+  fail();
 
   await expect
     .element(screen.getByRole("alert"))
