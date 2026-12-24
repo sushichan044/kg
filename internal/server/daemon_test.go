@@ -6,7 +6,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
-	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -27,12 +26,8 @@ func TestHandler_AddRootsAddsExistingPathsAndIgnoresMissingOnes(t *testing.T) {
 	w, err := server.NewWatcher(srv, []string{empty}, added, discardLogger())
 	require.NoError(t, err)
 	srv.AttachRoots(w)
-	body := `{"paths":["` + missing + `","` + added + `"]}`
-	req := newLocalRequest(http.MethodPost, "/_/api/roots", strings.NewReader(body))
-	req.Header.Set("Content-Type", "application/json")
-	rec := httptest.NewRecorder()
 
-	srv.Handler(dummySPA(), testPort).ServeHTTP(rec, req)
+	rec := postJSON(t, srv, "/_/api/roots", map[string][]string{"paths": {missing, added}})
 
 	require.Equal(t, http.StatusAccepted, rec.Code)
 	assert.Equal(t, []string{empty, added}, w.Roots())

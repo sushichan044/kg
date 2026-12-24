@@ -199,7 +199,8 @@ The Go server is the only filesystem owner and watcher. It exposes file
 discovery and content through HTTP and reports catalog, file, and process
 changes through server-sent events. It also saves content: a save names the
 revision it was based on, and the server refuses it when the file has changed
-since. It creates and renames manuscripts without ever replacing a file. Files are
+since. It creates and renames manuscripts without ever replacing a file, and refuses
+names that Windows cannot store. Files are
 listed with the numbers in their names in order. A saved file keeps its line endings and byte order mark. Files that are
 not UTF-8 are sent as they are on disk and cannot be saved; the frontend shows
 them as Shift_JIS, read-only. Release builds embed the frontend in the Go

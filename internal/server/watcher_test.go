@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -143,6 +144,9 @@ func TestWatcher_WatchesRecreatedDirectory(t *testing.T) {
 			name: "renamed",
 			remove: func(t *testing.T, dir string) {
 				t.Helper()
+				if runtime.GOOS == "windows" {
+					t.Skip("Windows refuses to rename a folder while a folder inside it is watched")
+				}
 				require.NoError(t, os.Rename(dir, filepath.Join(t.TempDir(), "moved")))
 			},
 		},

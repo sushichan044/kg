@@ -8,6 +8,8 @@ class Disk {
   content = "一行目\n二行目";
   editable = true;
   failing = false;
+  // ほかのアプリが開いているあいだ、Windows では置き換えられない
+  inUse = false;
   // 応答を待たせているあいだの、保存と読み込みの重なりを試すために使う
   putGate: Promise<void> | null = null;
   getGate: Promise<void> | null = null;
@@ -22,6 +24,7 @@ class Disk {
     if (init?.method === "PUT") {
       if (new Headers(init.headers).get("If-Match") !== this.revision())
         return new Response("changed", { status: 412 });
+      if (this.inUse) return new Response("in use", { status: 423 });
       expect.assert(typeof init.body === "string");
       this.content = init.body;
       this.saved.push(init.body);
@@ -206,6 +209,22 @@ test("keeps the edit after a failed save and saves it on the next attempt", asyn
   expect(draft.getSnapshot().save).toBe("failed");
   expect(draft.hasUnsavedEdit).toBe(true);
   disk.failing = false;
+
+  await draft.flush();
+
+  expect(disk.content).toBe("書いた");
+  expect(draft.getSnapshot().save).toBe("saved");
+});
+
+test("keeps the edit while another program has the file open, and saves it later", async ({
+  disk,
+  draft,
+}) => {
+  disk.inUse = true;
+  draft.edit("書いた");
+  await vi.advanceTimersByTimeAsync(800);
+  expect(draft.getSnapshot()).toMatchObject({ save: "in-use", source: "書いた" });
+  disk.inUse = false;
 
   await draft.flush();
 

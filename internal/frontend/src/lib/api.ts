@@ -18,7 +18,9 @@ export type FileContent = Readonly<{
 export type SaveResult =
   | Readonly<{ kind: "saved"; revision: string }>
   // 読んだあとにファイルが変わっていて、保存されなかった
-  | Readonly<{ kind: "changed" }>;
+  | Readonly<{ kind: "changed" }>
+  // ほかのアプリがファイルを開いたままなので、置き換えられなかった Windows だけで起きる
+  | Readonly<{ kind: "in-use" }>;
 
 // 原稿を作るか名前を変えたときに、断られた理由 画面にそのまま出す
 export type CatalogChange =
@@ -26,7 +28,7 @@ export type CatalogChange =
   | Readonly<{ kind: "refused"; reason: string }>;
 
 const REFUSALS: Readonly<Record<number, string>> = {
-  400: "この名前は使えません。",
+  400: 'この名前は使えません。先頭の「.」と、半角の \\ / : * ? " < > | は使えません。',
   404: "ファイルかフォルダーが見つかりませんでした。",
   409: "同じ名前のファイルがあります。",
 };
@@ -97,6 +99,7 @@ export async function saveContent(
     body: source,
   });
   if (res.status === 412) return { kind: "changed" };
+  if (res.status === 423) return { kind: "in-use" };
   if (!res.ok) {
     throw new Error(`failed to save file: ${res.status}`);
   }
