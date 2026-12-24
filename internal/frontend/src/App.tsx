@@ -8,6 +8,7 @@ import {
 } from "react-router";
 
 import { FileSwitcher } from "./components/FileSwitcher";
+import { ProofreadingSettings } from "./components/ProofreadingSettings";
 import { SettingsPanel } from "./components/SettingsPanel";
 import { Sidebar } from "./components/Sidebar";
 import { loadManuscriptPreferences, saveManuscriptPreferences } from "./lib/storage";
@@ -71,29 +72,37 @@ export function App() {
   };
 
   const settings = (
-    <SettingsPanel
-      onSpreadChange={(spread) => {
-        commitPreferenceAction({ kind: "spread.replace", spread });
-      }}
-      onStartPageSideChange={(startPageSide) => {
-        commitPreferenceAction({ kind: "start-page-side.replace", startPageSide });
-      }}
-      notation={manuscript.preferences.notation}
-      composition={manuscript.preferences.composition}
-      spread={manuscript.preferences.spread}
-      startPageSide={manuscript.preferences.startPageSide}
-      showGrid={manuscript.preferences.showGrid}
-      status={status}
-      onNotationChange={(notation) => {
-        commitPreferenceAction({ kind: "notation.replace", notation });
-      }}
-      onCompositionChange={(composition) => {
-        commitPreferenceAction({ kind: "composition.replace", composition });
-      }}
-      onGridChange={(showGrid) => {
-        commitPreferenceAction({ kind: "grid-visibility.replace", showGrid });
-      }}
-    />
+    <>
+      <SettingsPanel
+        onSpreadChange={(spread) => {
+          commitPreferenceAction({ kind: "spread.replace", spread });
+        }}
+        onStartPageSideChange={(startPageSide) => {
+          commitPreferenceAction({ kind: "start-page-side.replace", startPageSide });
+        }}
+        notation={manuscript.preferences.notation}
+        composition={manuscript.preferences.composition}
+        spread={manuscript.preferences.spread}
+        startPageSide={manuscript.preferences.startPageSide}
+        showGrid={manuscript.preferences.showGrid}
+        status={status}
+        onNotationChange={(notation) => {
+          commitPreferenceAction({ kind: "notation.replace", notation });
+        }}
+        onCompositionChange={(composition) => {
+          commitPreferenceAction({ kind: "composition.replace", composition });
+        }}
+        onGridChange={(showGrid) => {
+          commitPreferenceAction({ kind: "grid-visibility.replace", showGrid });
+        }}
+      />
+      <ProofreadingSettings
+        rules={manuscript.preferences.rules}
+        onChange={(rules) => {
+          commitPreferenceAction({ kind: "rules.replace", rules });
+        }}
+      />
+    </>
   );
 
   return (

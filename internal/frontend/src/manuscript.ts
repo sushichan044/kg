@@ -1,4 +1,5 @@
 import type { NovelCompositionSettings } from "@sushichan044/kg-core";
+import type { BuiltInRuleEntries } from "@sushichan044/kg-core/lint";
 
 import { assertNever } from "./lib/assert-never";
 import type { ManuscriptNotation, ManuscriptPreferences } from "./lib/storage";
@@ -18,6 +19,7 @@ export type ManuscriptAction =
       startPageSide: ManuscriptPreferences["startPageSide"];
     }>
   | Readonly<{ kind: "notation.replace"; notation: ManuscriptNotation }>
+  | Readonly<{ kind: "rules.replace"; rules: BuiltInRuleEntries }>
   | Readonly<{ kind: "zoom.replace"; zoom: number; fit: boolean }>
   | Readonly<{ kind: "diagnostic.select"; id: string | null }>;
 
@@ -57,6 +59,9 @@ export function manuscriptReducer(
         ...state,
         preferences: { ...state.preferences, startPageSide: action.startPageSide },
       };
+    }
+    case "rules.replace": {
+      return { ...state, preferences: { ...state.preferences, rules: action.rules } };
     }
     case "zoom.replace": {
       return {

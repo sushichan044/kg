@@ -10,7 +10,6 @@ import {
   toManuscriptContent,
 } from "@sushichan044/kg-viewer/tiptap";
 import type { HoveredDiagnostics } from "@sushichan044/kg-viewer/tiptap";
-import type { Editor } from "@tiptap/core";
 import { Document } from "@tiptap/extension-document";
 import { Paragraph } from "@tiptap/extension-paragraph";
 import { Text } from "@tiptap/extension-text";
@@ -27,39 +26,15 @@ export type ManuscriptEditorHandle = Readonly<{
    * 指摘された本文を選択し、見える位置まで動かす
    */
   selectDiagnostic: (id: string) => void;
+  /**
+   * 指摘された本文を直す
+   */
+  fixDiagnostic: (id: string) => void;
+  /**
+   * 本文を書き換える 1 回の取り消しで元に戻せる
+   */
+  replaceSource: (source: string) => void;
 }>;
-
-/**
- * 変わった行だけを置き換える
- * 全体を置き換えると、外部の変更を取り込むたびにカーソルが動いてしまう
- */
-function replaceSource(editor: Editor, source: string): void {
-  const { doc, schema } = editor.state;
-  const next = schema.nodeFromJSON(toManuscriptContent(source));
-  const start = doc.content.findDiffStart(next.content);
-  if (start === null) return;
-
-  const from = doc.resolve(start).index(0);
-  let end = 0;
-  while (
-    end < Math.min(doc.childCount, next.childCount) - from &&
-    doc.child(doc.childCount - 1 - end).eq(next.child(next.childCount - 1 - end))
-  )
-    end += 1;
-
-  const offsetOf = (node: typeof doc, index: number) => {
-    let offset = 0;
-    for (let child = 0; child < index; child += 1) offset += node.child(child).nodeSize;
-    return offset;
-  };
-  editor.view.dispatch(
-    editor.state.tr.replaceWith(
-      offsetOf(doc, from),
-      offsetOf(doc, doc.childCount - end),
-      next.content.cut(offsetOf(next, from), offsetOf(next, next.childCount - end)),
-    ),
-  );
-}
 
 type ManuscriptEditorProps = Readonly<{
   /**
@@ -127,9 +102,9 @@ export function ManuscriptEditor({
   }, [editor, notation]);
 
   useEffect(() => {
-    replaceSource(editor, draft.source);
+    editor.commands.setManuscriptSource(draft.source);
     return draft.subscribeImports((source) => {
-      replaceSource(editor, source);
+      editor.commands.setManuscriptSource(source);
     });
   }, [draft, editor]);
 
@@ -138,6 +113,12 @@ export function ManuscriptEditor({
     () => ({
       selectDiagnostic: (id) => {
         editor.chain().focus().selectManuscriptDiagnostic(id).run();
+      },
+      fixDiagnostic: (id) => {
+        editor.chain().focus().fixManuscriptDiagnostic(id).run();
+      },
+      replaceSource: (source) => {
+        editor.chain().focus().setManuscriptSource(source).run();
       },
     }),
     [editor],
@@ -152,6 +133,13 @@ export function ManuscriptEditor({
           onClose={() => {
             setHovered(null);
           }}
+          {...(editable
+            ? {
+                onFix: ({ id }) => {
+                  editor.chain().focus().fixManuscriptDiagnostic(id).run();
+                },
+              }
+            : {})}
         />
       )}
     </div>
