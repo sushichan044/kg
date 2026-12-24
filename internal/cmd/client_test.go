@@ -74,6 +74,7 @@ func TestStartDaemon_ReplacesDifferentVersionWithCurrentExecutable(t *testing.T)
 func TestStartDaemon_ReplacesLegacyDaemonUsingBackedUpRoots(t *testing.T) {
 	stateHome := t.TempDir()
 	t.Setenv("XDG_STATE_HOME", stateHome)
+	t.Setenv("LOCALAPPDATA", stateHome) // the state directory on Windows
 	require.NoError(t, backup.Save(backup.Path(stateHome), []string{"/saved"}))
 
 	daemon := newFakeDaemon(t, "", nil)
@@ -102,6 +103,7 @@ func TestStartDaemon_ReplacesLegacyDaemonUsingBackedUpRoots(t *testing.T) {
 func TestStartDaemon_ReplacesRootlessDaemonWithoutRestoringBackup(t *testing.T) {
 	stateHome := t.TempDir()
 	t.Setenv("XDG_STATE_HOME", stateHome)
+	t.Setenv("LOCALAPPDATA", stateHome) // the state directory on Windows
 	require.NoError(t, backup.Save(backup.Path(stateHome), []string{"/stale"}))
 
 	daemon := newFakeDaemon(t, "v0.0.3", []string{})

@@ -33,10 +33,15 @@ export function SaveNotice({ draft }: Readonly<{ draft: Draft }>) {
         </div>
       );
     }
-    case "failed": {
+    case "failed":
+    case "in-use": {
       return (
         <div className="preview__notice" role="alert">
-          <span>ファイルに保存できませんでした。編集は画面に残っています。</span>
+          <span>
+            {save === "in-use"
+              ? "ほかのアプリがこのファイルを開いているので、保存できませんでした。そのアプリで閉じてから、もう一度保存してください。編集は画面に残っています。"
+              : "ファイルに保存できませんでした。編集は画面に残っています。"}
+          </span>
           <button
             type="button"
             onClick={() => {
