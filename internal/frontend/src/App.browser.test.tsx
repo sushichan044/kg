@@ -4,6 +4,7 @@ import { page, userEvent } from "vite-plus/test/browser";
 import { render } from "vitest-browser-react";
 import type { RenderResult } from "vitest-browser-react";
 
+import { loadManuscriptPreferences } from "./lib/storage";
 import { createAppRouter } from "./router";
 
 import "@sushichan044/kg-viewer/styles.css";
@@ -1565,4 +1566,46 @@ test("renames the open manuscript after saving it, and stays on it", async ({
   expect(novelSource.current).toBe("一行目の続き");
   expect(api.files.map(({ path }) => path)).toEqual(["testdata/第1話.txt", "共有 原稿.txt"]);
   expect(new URLSearchParams(window.location.search).get("file")).toBe("testdata/第1話.txt");
+});
+
+test("fixes every fixable diagnostic at once, saves the text, and undoes it in one step", async ({
+  novelSource,
+  renderApp,
+}) => {
+  const original = "　そう...ですか\n「またか。」\n本文は2026年";
+  novelSource.current = original;
+  const screen = await renderApp();
+  await screen.getByRole("button", { name: "診断 4件" }).first().click();
+
+  await screen.getByRole("button", { name: "2件をまとめて直す" }).click();
+
+  await waitFor(() => {
+    expect(novelSource.current).toBe("　そう……ですか\n「またか」\n本文は2026年");
+  });
+  await expect.element(screen.getByRole("button", { name: "診断 2件" }).first()).toBeVisible();
+  await userEvent.keyboard("{Control>}z{/Control}");
+  await waitFor(() => {
+    expect(novelSource.current).toBe(original);
+  });
+});
+
+test("turns a proofreading rule off, sets its option, and remembers both", async ({
+  novelSource,
+  renderApp,
+}) => {
+  await page.viewport(1280, 800);
+  novelSource.current = "　2026年――そして";
+  const screen = await renderApp();
+  await expect.element(screen.getByRole("button", { name: "診断 1件" }).first()).toBeVisible();
+  await screen.getByText("校正のルール").click();
+
+  await screen.getByLabelText("アラビア数字の桁数を抑える").click();
+  await expect.element(screen.getByRole("button", { name: "診断 0件" }).first()).toBeVisible();
+  await screen.getByRole("combobox", { name: "ダッシュの文字" }).selectOptions("—");
+  await expect.element(screen.getByRole("button", { name: "診断 1件" }).first()).toBeVisible();
+
+  expect(loadManuscriptPreferences().rules).toEqual({
+    "kg/max-arabic-numeral-digits": "off",
+    "kg/dash": ["error", { preferred: "—" }],
+  });
 });

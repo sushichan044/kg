@@ -4,11 +4,16 @@ import type { NamespacedId } from "../namespaced-id";
 import type { ValidationIssue } from "../result/validation-issue";
 
 /**
- * 原稿に対して一組のルールを実行する間に起こりうるすべての失敗。
+ * 設定を読み、原稿に対してルールを実行する間に起こりうるすべての失敗。
  */
 export type ProofreadError =
-  | Readonly<{ kind: "InvalidRuleId"; ruleId: string }>
-  | Readonly<{ kind: "DuplicateRuleId"; ruleId: NamespacedId }>
+  | Readonly<{ kind: "UnknownRule"; ruleId: string }>
+  | Readonly<{ kind: "InvalidRuleEntry"; ruleId: NamespacedId; issues: readonly ValidationIssue[] }>
+  | Readonly<{
+      kind: "InvalidRuleOptions";
+      ruleId: NamespacedId;
+      issues: readonly ValidationIssue[];
+    }>
   | Readonly<{
       kind: "InvalidRuleMetadata";
       ruleId: NamespacedId;
@@ -24,11 +29,14 @@ export const ProofreadError = {
    */
   describe: (error: ProofreadError): string => {
     switch (error.kind) {
-      case "InvalidRuleId": {
-        return `ルール ID "${error.ruleId}" は namespace/name の形式ではありません`;
+      case "UnknownRule": {
+        return `ルール "${error.ruleId}" は見つかりません`;
       }
-      case "DuplicateRuleId": {
-        return `ルール ID ${error.ruleId} が重複しています`;
+      case "InvalidRuleEntry": {
+        return `ルール ${error.ruleId} の設定は "off"、"warn"、"error" か、[重大度, オプション] で書いてください`;
+      }
+      case "InvalidRuleOptions": {
+        return `ルール ${error.ruleId} のオプションが不正です: ${joinIssues(error.issues)}`;
       }
       case "InvalidRuleMetadata": {
         return `ルール ${error.ruleId} の metadata が不正です: ${joinIssues(error.issues)}`;

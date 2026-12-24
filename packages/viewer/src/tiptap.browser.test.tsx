@@ -1,5 +1,5 @@
 import { NovelCompositionSettings, parseManuscript } from "@sushichan044/kg-core";
-import { createDefaultProofreadingRules, proofreadManuscript } from "@sushichan044/kg-core/lint";
+import { proofreadManuscript, recommended } from "@sushichan044/kg-core/lint";
 import { Editor } from "@tiptap/core";
 import type { Extensions } from "@tiptap/core";
 import StarterKit from "@tiptap/starter-kit";
@@ -50,7 +50,7 @@ const test = base.extend<{ createEditor: CreateEditor }>({
 function proofread(source: string) {
   const parsed = parseManuscript(source);
   expect.assert(parsed.ok);
-  const report = proofreadManuscript(parsed.value, { rules: createDefaultProofreadingRules() });
+  const report = proofreadManuscript(parsed.value, recommended);
   expect.assert(report.ok);
   return { source, diagnostics: report.value };
 }
@@ -331,4 +331,68 @@ test("shows the diagnostics of each result, without passing them through React",
   editor.commands.insertContentAt(1, "　");
 
   await expect.poll(() => marksIn(editor), { timeout: 10_000 }).toBe(0);
+});
+
+test("fixes a diagnostic in the text, and undoes it in one step", ({ createEditor }) => {
+  const source = "　そう...ですか\n\n本文";
+  const editor = createEditor(source, [PlainText, ManuscriptDiagnostics]);
+  const result = proofread(source);
+  editor.commands.setManuscriptDiagnostics(result);
+
+  editor.commands.fixManuscriptDiagnostic(diagnosticFor(result, "...").id);
+  editor.commands.fixManuscriptDiagnostic(diagnosticFor(result, "本文").id);
+
+  expect(getManuscriptSource(editor)).toBe("　そう……ですか\n\n　本文");
+  editor.commands.undo();
+  expect(getManuscriptSource(editor)).toBe("　そう……ですか\n\n本文");
+});
+
+test("does not fix text that changed after it was reported", ({ createEditor }) => {
+  const source = "　そう...ですか";
+  const editor = createEditor(source, [PlainText, ManuscriptDiagnostics]);
+  const result = proofread(source);
+  editor.commands.setManuscriptDiagnostics(result);
+  editor.commands.insertContentAt(5, "あ");
+
+  const applied = editor.commands.fixManuscriptDiagnostic(diagnosticFor(result, "...").id);
+
+  expect(applied).toBe(false);
+  expect(getManuscriptSource(editor)).toBe("　そう.あ..ですか");
+});
+
+test("replaces only the lines that differ, and keeps the caret in place", ({ createEditor }) => {
+  const editor = createEditor("一行目...\n二行目\n三行目...\n", [PlainText]);
+  editor.commands.setTextSelection(editor.state.doc.child(0).nodeSize + 2);
+
+  editor.commands.setManuscriptSource("一行目……\r\n二行目\r\n\r\n");
+
+  expect(getManuscriptSource(editor)).toBe("一行目……\n二行目\n\n");
+  const { $from } = editor.state.selection;
+  expect([$from.index(0), $from.parentOffset]).toEqual([1, 1]);
+
+  for (const next of ["二行目\n追加\n", "", "\n\n", "甲\n\n乙", "甲\n乙", "甲\n乙\n\n", "乙"]) {
+    editor.commands.setManuscriptSource(next);
+    expect(getManuscriptSource(editor)).toBe(next);
+  }
+});
+
+test("keeps the popover open while the pointer is on it", async ({ createEditor }) => {
+  const source = "　そう...ですか";
+  const onHover = vi.fn<(hovered: HoveredDiagnostics | null) => void>();
+  const editor = createEditor(source, [ManuscriptDiagnostics.configure({ onHover })]);
+  editor.commands.setManuscriptDiagnostics(proofread(source));
+  await userEvent.hover(page.elementLocator(editor.view.dom).getByText("..."));
+  const hovered = onHover.mock.lastCall?.[0];
+  expect.assert(hovered != null);
+
+  hovered.onHold(true);
+  editor.view.dom.dispatchEvent(new PointerEvent("pointerleave", { pointerType: "mouse" }));
+  await new Promise((resolve) => {
+    setTimeout(resolve, 300);
+  });
+  const whileHeld = onHover.mock.lastCall?.[0];
+  hovered.onHold(false);
+
+  expect(whileHeld).toBe(hovered);
+  await expect.poll(() => onHover.mock.lastCall?.[0]).toBeNull();
 });

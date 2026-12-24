@@ -1,5 +1,5 @@
 import { parseManuscript } from "@sushichan044/kg-core";
-import { createDefaultProofreadingRules, proofreadManuscript } from "@sushichan044/kg-core/lint";
+import { proofreadManuscript, recommended } from "@sushichan044/kg-core/lint";
 import { expect, test } from "vite-plus/test";
 import { render } from "vitest-browser-react";
 
@@ -9,7 +9,7 @@ function diagnostics() {
   const parsed = parseManuscript("問題");
   expect.assert(parsed.ok, "fixture setup failed");
 
-  const result = proofreadManuscript(parsed.value, { rules: createDefaultProofreadingRules() });
+  const result = proofreadManuscript(parsed.value, recommended);
   expect.assert(result.ok, "fixture did not proofread");
 
   return result.value;
@@ -57,4 +57,21 @@ test("renders diagnostic text outside the navigation button for native selection
   expect(selection.toString()).toBe(first.message);
   expect(description.closest("button")).toBeNull();
   selection.removeAllRanges();
+});
+
+test("offers the fix of a diagnostic that has one", async () => {
+  const [item] = diagnostics();
+  expect.assert(item?.suggestion !== undefined);
+  const { suggestion: _suggestion, ...unfixable } = item;
+  const fixed: string[] = [];
+
+  const screen = await render(
+    <DiagnosticList
+      diagnostics={[item, { ...unfixable, id: "unfixable" }]}
+      onFix={({ id }) => fixed.push(id)}
+    />,
+  );
+  await screen.getByRole("button", { name: "全角スペースを入れる" }).click();
+
+  expect(fixed).toEqual([item.id]);
 });

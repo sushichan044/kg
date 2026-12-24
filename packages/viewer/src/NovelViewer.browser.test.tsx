@@ -14,7 +14,7 @@ import type {
   NovelComposedManuscript,
   NovelFlowSettings,
 } from "@sushichan044/kg-core";
-import { createDefaultProofreadingRules, proofreadManuscript } from "@sushichan044/kg-core/lint";
+import { proofreadManuscript, recommended } from "@sushichan044/kg-core/lint";
 import type { ManuscriptParser } from "@sushichan044/kg-core/plugin";
 import {
   createNovelComposer,
@@ -70,9 +70,7 @@ async function renderViewer(options: ViewerFixtureOptions, props: ViewerFixtureP
   });
   expect.assert(composed.ok, "fixture did not compose");
 
-  const proofread = proofreadManuscript(composed.value, {
-    rules: createDefaultProofreadingRules(),
-  });
+  const proofread = proofreadManuscript(composed.value, recommended);
   expect.assert(proofread.ok, "fixture did not proofread");
 
   const found = [...parsed.warnings, ...proofread.value];

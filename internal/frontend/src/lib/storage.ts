@@ -1,4 +1,6 @@
-import { NovelCompositionSettings } from "@sushichan044/kg-core";
+import { NovelCompositionSettings, parseManuscript } from "@sushichan044/kg-core";
+import { proofreadManuscript } from "@sushichan044/kg-core/lint";
+import type { BuiltInRuleEntries, RuleEntry } from "@sushichan044/kg-core/lint";
 import * as v from "valibot";
 
 const APP_STATE_KEY = "kg.app.state.v1";
@@ -12,6 +14,19 @@ const AppStateSchema = readonlyObject({
   selectedPath: v.nullable(v.string()),
 });
 
+// 使えない設定が 1 つでも混ざると校正の全体が失敗するので、今の kg に無いルールなどは読み込むときに捨てる
+function isUsableRule(id: string, entry: unknown): boolean {
+  const empty = parseManuscript("");
+  return empty.ok && proofreadManuscript(empty.value, { rules: { [id]: entry as RuleEntry } }).ok;
+}
+
+const RulesSchema = v.pipe(
+  v.record(v.string(), v.unknown()),
+  v.transform((rules): BuiltInRuleEntries =>
+    Object.fromEntries(Object.entries(rules).filter(([id, entry]) => isUsableRule(id, entry))),
+  ),
+);
+
 const ManuscriptPreferencesSchema = v.pipe(
   v.object({
     version: v.literal(7),
@@ -21,6 +36,8 @@ const ManuscriptPreferencesSchema = v.pipe(
     editor: v.optional(v.boolean(), true),
     spread: v.optional(v.boolean(), false),
     startPageSide: v.optional(v.picklist(["left", "right"]), "right"),
+    // 勧める設定から変えたルールだけを持つ
+    rules: v.optional(RulesSchema, {}),
     zoom: v.pipe(v.number(), v.finite(), v.minValue(1)),
     fit: v.boolean(),
   }),
@@ -60,6 +77,7 @@ export const DEFAULT_MANUSCRIPT_PREFERENCES: ManuscriptPreferences = {
   editor: true,
   spread: false,
   startPageSide: "right",
+  rules: {},
   zoom: 100,
   fit: true,
 };

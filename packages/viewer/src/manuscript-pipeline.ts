@@ -14,8 +14,8 @@ import type {
   NovelComposedManuscript,
   NovelCompositionSettings,
 } from "@sushichan044/kg-core";
-import type { ProofreadError } from "@sushichan044/kg-core/lint";
-import { createDefaultProofreadingRules, proofreadManuscript } from "@sushichan044/kg-core/lint";
+import type { BuiltInRuleEntries, ProofreadError } from "@sushichan044/kg-core/lint";
+import { proofreadManuscript, recommended } from "@sushichan044/kg-core/lint";
 import { createNovelComposer, createShapedRunMeasurer } from "@sushichan044/kg-core/plugin";
 import type { ManuscriptComposer } from "@sushichan044/kg-core/plugin";
 
@@ -24,10 +24,19 @@ import { loadFontShaper } from "./font-shaper";
 
 export type ManuscriptNotation = "kakuyomu" | "pixiv";
 
+/**
+ * 校正の設定 Worker に渡せるよう、使えるのは組み込みのルールだけにしてある
+ */
+export type ManuscriptProofreading = Readonly<{ rules: BuiltInRuleEntries }>;
+
 export type ManuscriptInput = Readonly<{
   source: string;
   notation: ManuscriptNotation;
   settings: NovelCompositionSettings;
+  /**
+   * 省略すると、kg-core の `recommended` で校正する
+   */
+  proofreading?: ManuscriptProofreading;
 }>;
 
 export type ProcessedManuscript = Readonly<{
@@ -99,8 +108,6 @@ export function createManuscriptPipeline(): ManuscriptPipeline {
     FontPresetId,
     Promise<ManuscriptResult<PresetRuntime, TypographyLoadError>>
   >();
-  // ルールは関数を含み structured clone できないので、要求では受け取らずここで作る
-  const rules = createDefaultProofreadingRules();
 
   const runtimeFor = (fontPreset: FontPresetId) => {
     const found = runtimes.get(fontPreset);
@@ -114,7 +121,7 @@ export function createManuscriptPipeline(): ManuscriptPipeline {
   };
 
   return {
-    process: async ({ source, notation, settings }) => {
+    process: async ({ source, notation, settings, proofreading = recommended }) => {
       const fontPreset = settings.appearance.fontPreset;
       const runtime = await runtimeFor(fontPreset);
       if (!runtime.ok) return ManuscriptResult.fail({ stage: "typography", error: runtime.error });
@@ -131,7 +138,7 @@ export function createManuscriptPipeline(): ManuscriptPipeline {
       });
       if (!composed.ok) return ManuscriptResult.fail({ stage: "compose", error: composed.error });
 
-      const proofread = proofreadManuscript(composed.value, { rules });
+      const proofread = proofreadManuscript(composed.value, proofreading);
       return ManuscriptResult.succeed({
         composed: composed.value,
         diagnostics: [

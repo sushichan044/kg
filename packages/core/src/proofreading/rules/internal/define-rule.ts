@@ -1,65 +1,49 @@
-import type { ParsedManuscript } from "../../../parser/parsed-manuscript";
+import type * as v from "valibot";
+
 import type { ManuscriptRange } from "../../../range/manuscript-range";
-import type { ProofreadingReport } from "../../proofreading-report";
+import type { RuleReport } from "../../proofreading-report";
+import { defineRule } from "../../proofreading-rule";
 import type { ParsedProofreadingRule } from "../../proofreading-rule";
 import { splitDisplayLines } from "./display-line";
 import { displayRange } from "./rule-range";
 
-const DEFAULT_MESSAGE_ID = "default";
-
-/**
- * 単一メッセージのルールが、報告する範囲のほかに、指摘ごとに変えられるもの。
- */
-type ReportOptions = Pick<ProofreadingReport, "data" | "severity">;
-
-/**
- * 単一メッセージのルールを作る。本体が範囲を報告し、ラッパーがメッセージを名付ける。
- */
-export function defineParsedRule(
-  id: string,
-  message: string,
-  check: (
-    manuscript: ParsedManuscript,
-    report: (range: ManuscriptRange, options?: ReportOptions) => void,
-  ) => void,
-): ParsedProofreadingRule {
-  return {
-    kind: "parsed",
-    meta: { id, messages: { [DEFAULT_MESSAGE_ID]: message } },
-    check: (manuscript, context) => {
-      check(manuscript, (range, options) => {
-        context.report({ ...options, range, messageId: DEFAULT_MESSAGE_ID });
-      });
-    },
-  };
-}
+type LineMatch = Readonly<{ text: string; line: string; range: ManuscriptRange }>;
 
 type MatchRuleOptions = Readonly<{
-  id: string;
+  description: string;
   pattern: RegExp;
   message: string;
   /**
-   * 構文上の一致を、実際の違反に絞り込む。一致したものを数えるルール向け。
+   * 一致した部分をどう直すか。
    */
-  accept?: (match: RegExpExecArray) => boolean;
+  edit?: (match: LineMatch) => Pick<RuleReport, "fix" | "suggest">;
 }>;
 
 /**
- * 各表示行をスティッキーパターンで走査するルールを作る。
+ * 各表示行をグローバルなパターンで走査し、一致した部分を指摘するルールを作る。
  * テキスト全体ではなく行ごとに照合することで、指摘が改行をまたがなくなる。
  */
-export function defineMatchRule(options: MatchRuleOptions): ParsedProofreadingRule {
-  return defineParsedRule(options.id, options.message, (manuscript, report) => {
-    for (const line of splitDisplayLines(manuscript.displayText)) {
-      options.pattern.lastIndex = 0;
-      let match = options.pattern.exec(line.text);
-      while (match !== null) {
-        if (options.accept?.(match) ?? true) {
+export function defineMatchRule({
+  description,
+  pattern,
+  message,
+  edit,
+}: MatchRuleOptions): ParsedProofreadingRule<v.UndefinedSchema<undefined>> {
+  return defineRule({
+    kind: "parsed",
+    meta: { description, messages: { default: message } },
+    check: (manuscript, context) => {
+      for (const line of splitDisplayLines(manuscript.displayText)) {
+        for (const match of line.text.matchAll(pattern)) {
           const start = line.start + match.index;
-          report(displayRange(manuscript, start, start + match[0].length));
+          const range = displayRange(manuscript, start, start + match[0].length);
+          context.report({
+            range,
+            messageId: "default",
+            ...edit?.({ text: match[0], line: line.text, range }),
+          });
         }
-        match = options.pattern.exec(line.text);
       }
-    }
+    },
   });
 }

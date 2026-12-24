@@ -1,6 +1,7 @@
 import { Dialog } from "@base-ui/react/dialog";
+import { kakuyomuParser, pixivParser } from "@sushichan044/kg-core";
 import type { ManuscriptDiagnostic, NovelCompositionSettings } from "@sushichan044/kg-core";
-import { ProofreadError } from "@sushichan044/kg-core/lint";
+import { fixManuscript, ProofreadError, recommended } from "@sushichan044/kg-core/lint";
 import {
   DiagnosticList,
   ManuscriptFailure,
@@ -144,10 +145,12 @@ export function ManuscriptView({
   settings,
 }: ManuscriptViewProps) {
   const { source, imports, save } = useSyncExternalStore(draft.subscribe, draft.getSnapshot);
+  const proofreading = { rules: { ...recommended.rules, ...manuscript.preferences.rules } };
   const manuscriptState = useManuscript({
     source,
     notation,
     settings: composition,
+    proofreading,
     worker: createManuscriptWorker,
   });
   const { failure } = manuscriptState;
@@ -230,6 +233,15 @@ export function ManuscriptView({
   const selectInEditor = (diagnostic: ManuscriptDiagnostic) => {
     onDiagnosticSelect(diagnostic.id);
     if (editorOpen) editorRef.current?.selectDiagnostic(diagnostic.id);
+  };
+
+  const editable = save !== "read-only";
+  const fixableCount = diagnostics.filter(({ fix }) => fix !== undefined).length;
+
+  const fixAll = () => {
+    const parser = notation === "pixiv" ? pixivParser : kakuyomuParser;
+    const fixed = fixManuscript(draft.source, proofreading, { parser });
+    if (fixed.ok) editorRef.current?.replaceSource(fixed.value.source);
   };
 
   const selectDiagnostic = (diagnostic: ManuscriptDiagnostic) => {
@@ -322,7 +334,7 @@ export function ManuscriptView({
             draft={draft}
             results={manuscriptState.results}
             notation={notation}
-            editable={save !== "read-only"}
+            editable={editable}
             onCaretChange={(caret) => {
               viewRef.current?.scrollToSource(caret);
             }}
@@ -375,11 +387,26 @@ export function ManuscriptView({
               校正できませんでした: {ProofreadError.describe(output.proofreadFailure)}
             </p>
           ) : null}
+          {editable && fixableCount > 0 ? (
+            <button type="button" className="diagnostic-drawer__fix-all" onClick={fixAll}>
+              {fixableCount}件をまとめて直す
+            </button>
+          ) : null}
+          {diagnostics.length === 0 && output?.proofreadFailure === null ? (
+            <p>指摘はありません</p>
+          ) : null}
           <div data-stale={manuscriptState.pending ? "" : undefined}>
             <DiagnosticList
               diagnostics={diagnostics}
               activeDiagnosticId={activeDiagnosticId}
               onSelect={selectDiagnostic}
+              {...(editable
+                ? {
+                    onFix: ({ id }) => {
+                      editorRef.current?.fixDiagnostic(id);
+                    },
+                  }
+                : {})}
             />
           </div>
         </aside>

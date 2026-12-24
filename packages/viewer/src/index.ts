@@ -22,6 +22,7 @@ export { ManuscriptFailure } from "./manuscript-pipeline";
 export type {
   ManuscriptInput,
   ManuscriptNotation,
+  ManuscriptProofreading,
   ProcessedManuscript,
 } from "./manuscript-pipeline";
 export type { ManuscriptOutput, ManuscriptResults, ManuscriptSnapshot } from "./manuscript-session";

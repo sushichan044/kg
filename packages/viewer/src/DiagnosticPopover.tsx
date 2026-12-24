@@ -1,8 +1,8 @@
 import { Tooltip } from "@base-ui/react/tooltip";
 import type { ManuscriptDiagnostic } from "@sushichan044/kg-core";
-import { useState } from "react";
+import { Fragment, useState } from "react";
 
-import { DiagnosticMessage } from "./DiagnosticMessage";
+import { DiagnosticFixButton, DiagnosticMessage } from "./DiagnosticMessage";
 
 export type DiagnosticPopoverProps = Readonly<{
   /**
@@ -14,6 +14,15 @@ export type DiagnosticPopoverProps = Readonly<{
    * Escape などで閉じようとしたときに呼ぶ
    */
   onClose?: () => void;
+  /**
+   * 渡すと、直し方のある指摘に、直すためのボタンを出す
+   */
+  onFix?: (diagnostic: ManuscriptDiagnostic) => void;
+  /**
+   * ポインターが吹き出しに乗っている間は true、離れたら false を渡して呼ぶ
+   * `ManuscriptDiagnostics` の onHover が渡す値をそのまま使う
+   */
+  onHold?: (held: boolean) => void;
 }>;
 
 /**
@@ -21,7 +30,13 @@ export type DiagnosticPopoverProps = Readonly<{
  *
  * 祖先で指定した CSS 変数を引き継ぐよう、body の直下ではなく、置かれた場所に描く
  */
-export function DiagnosticPopover({ anchor, diagnostics, onClose }: DiagnosticPopoverProps) {
+export function DiagnosticPopover({
+  anchor,
+  diagnostics,
+  onClose,
+  onFix,
+  onHold,
+}: DiagnosticPopoverProps) {
   const [container, setContainer] = useState<HTMLElement | null>(null);
 
   return (
@@ -42,9 +57,21 @@ export function DiagnosticPopover({ anchor, diagnostics, onClose }: DiagnosticPo
             sideOffset={6}
             collisionPadding={8}
           >
-            <Tooltip.Popup className="kgv-diagnostic-popover" role="tooltip" aria-label="診断">
+            <Tooltip.Popup
+              className="kgv-diagnostic-popover"
+              // ボタンのあるものは tooltip にできない
+              role={onFix === undefined ? "tooltip" : "dialog"}
+              aria-label="診断"
+              onPointerEnter={() => onHold?.(true)}
+              onPointerLeave={() => onHold?.(false)}
+            >
               {diagnostics.map((diagnostic) => (
-                <DiagnosticMessage key={diagnostic.id} diagnostic={diagnostic} />
+                <Fragment key={diagnostic.id}>
+                  <DiagnosticMessage diagnostic={diagnostic} />
+                  {onFix === undefined ? null : (
+                    <DiagnosticFixButton diagnostic={diagnostic} onFix={onFix} />
+                  )}
+                </Fragment>
               ))}
             </Tooltip.Popup>
           </Tooltip.Positioner>

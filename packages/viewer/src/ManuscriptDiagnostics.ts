@@ -1,4 +1,4 @@
-import type { ManuscriptDiagnostic } from "@sushichan044/kg-core";
+import type { ManuscriptDiagnostic, TextEdit } from "@sushichan044/kg-core";
 import { Extension } from "@tiptap/core";
 import type { Node } from "@tiptap/pm/model";
 import { Plugin, PluginKey, TextSelection } from "@tiptap/pm/state";
@@ -8,7 +8,7 @@ import { Decoration, DecorationSet } from "@tiptap/pm/view";
 
 import { trackComposition } from "./composition-tracker";
 import type { CompositionTracker } from "./composition-tracker";
-import { resolvePositions } from "./manuscript-document";
+import { insertSource, resolvePositions } from "./manuscript-document";
 import type { ManuscriptOutput, ManuscriptResults } from "./manuscript-session";
 
 export type SourceDiagnostics = Readonly<{
@@ -25,6 +25,10 @@ export type HoveredDiagnostics = Readonly<{
    */
   anchor: Element;
   diagnostics: readonly ManuscriptDiagnostic[];
+  /**
+   * 吹き出しにポインターが乗っている間は true を渡して、印から離れても閉じないようにする
+   */
+  onHold: (held: boolean) => void;
 }>;
 
 export type ManuscriptDiagnosticsOptions = Readonly<{
@@ -53,11 +57,25 @@ declare module "@tiptap/core" {
        * 指摘の範囲を選択し、見える位置までスクロールする
        */
       selectManuscriptDiagnostic: (id: string) => ReturnType;
+      /**
+       * 指摘の `fix`、無ければ `suggestion` を本文に適用する
+       * 指摘のあとで直す部分が書き換えられていれば、何もしない
+       */
+      fixManuscriptDiagnostic: (id: string) => ReturnType;
     };
   }
 }
 
-type DiagnosticMark = Readonly<{ from: number; to: number; diagnostic: ManuscriptDiagnostic }>;
+type Span = Readonly<{ from: number; to: number }>;
+
+// replaced は、指摘のあとで本文が書き換えられていないことを確かめるために持つ
+type MarkedEdit = Span & Readonly<{ replaced: string; text: string }>;
+
+type DiagnosticMark = Span &
+  Readonly<{ diagnostic: ManuscriptDiagnostic; edit: MarkedEdit | null }>;
+
+// ポインターが印から吹き出しまで動くのを待つ時間
+const HOVER_CLOSE_DELAY_MS = 200;
 
 // marks は指摘の検索に、decorations は描画に使う
 // Decoration に指摘を持たせると、校正し直すたびに ProseMirror がすべて別物とみなして DOM を作り直す
@@ -90,22 +108,37 @@ function toDecoration({ from, to, diagnostic }: DiagnosticMark): Decoration {
 function marksFor(doc: Node, { source, diagnostics }: SourceDiagnostics): DiagnosticMarks | null {
   const positions = resolvePositions(source, doc);
   if (positions === null) return null;
+  const editOf = ({ range, text }: TextEdit): MarkedEdit => {
+    const { from, to } = positions.rangeAt(range.start, range.end);
+    return { from, to, replaced: doc.textBetween(from, to, "\n"), text };
+  };
   const marks = diagnostics.map((diagnostic) => {
     const { start, end } = diagnostic.range.source;
-    return { ...positions.rangeAt(start, end), diagnostic };
+    const edit = diagnostic.fix ?? diagnostic.suggestion;
+    return {
+      ...positions.rangeAt(start, end),
+      diagnostic,
+      edit: edit === undefined ? null : editOf(edit),
+    };
   });
   return { marks, decorations: DecorationSet.create(doc, marks.map(toDecoration)) };
 }
 
+function mapSpan<T extends Span>(span: T, mapping: Mapping): T | null {
+  if (span.from === span.to) {
+    const { pos, deleted } = mapping.mapResult(span.from);
+    return deleted ? null : { ...span, from: pos, to: pos };
+  }
+  const from = mapping.map(span.from, 1);
+  const to = mapping.map(span.to, -1);
+  return from < to ? { ...span, from, to } : null;
+}
+
 function mapMarks(marks: readonly DiagnosticMark[], mapping: Mapping): DiagnosticMark[] {
   return marks.flatMap((mark) => {
-    if (mark.from === mark.to) {
-      const { pos, deleted } = mapping.mapResult(mark.from);
-      return deleted ? [] : [{ ...mark, from: pos, to: pos }];
-    }
-    const from = mapping.map(mark.from, 1);
-    const to = mapping.map(mark.to, -1);
-    return from < to ? [{ ...mark, from, to }] : [];
+    const mapped = mapSpan(mark, mapping);
+    if (mapped === null) return [];
+    return [{ ...mapped, edit: mark.edit === null ? null : mapSpan(mark.edit, mapping) }];
   });
 }
 
@@ -173,6 +206,18 @@ export const ManuscriptDiagnostics = Extension.create<
             tr.setSelection(TextSelection.create(tr.doc, mark.from, mark.to)).scrollIntoView();
           return true;
         },
+      fixManuscriptDiagnostic:
+        (id) =>
+        ({ tr, state, dispatch }) => {
+          const edit = diagnosticsKey
+            .getState(state)
+            ?.marks.find(({ diagnostic }) => diagnostic.id === id)?.edit;
+          if (edit === undefined || edit === null) return false;
+          const { from, to, replaced, text } = edit;
+          if (tr.doc.textBetween(from, to, "\n") !== replaced) return false;
+          if (dispatch) insertSource(tr, from, to, text);
+          return true;
+        },
     };
   },
 
@@ -196,16 +241,40 @@ export const ManuscriptDiagnostics = Extension.create<
     };
 
     let hovered: Element | null = null;
+    let closing: ReturnType<typeof setTimeout> | undefined;
+    // React は、本文から離れたことより先に、吹き出しに乗ったことを知らせる
+    let held = false;
+    const close = () => {
+      clearTimeout(closing);
+      if (hovered === null) return;
+      hovered = null;
+      this.options.onHover(null);
+    };
+    const closeLater = () => {
+      clearTimeout(closing);
+      closing = setTimeout(close, HOVER_CLOSE_DELAY_MS);
+    };
+    const onHold = (next: boolean) => {
+      held = next;
+      if (held) clearTimeout(closing);
+      else closeLater();
+    };
     const hover = (target: EventTarget | null) => {
+      held = false;
       const anchor = target instanceof Element ? target.closest(".kgv-editor-diagnostic") : null;
+      if (anchor === null) {
+        if (hovered !== null) closeLater();
+        return;
+      }
+      clearTimeout(closing);
       if (anchor === hovered) return;
       hovered = anchor;
       const { state, view } = this.editor;
-      this.options.onHover(
-        anchor === null
-          ? null
-          : { anchor, diagnostics: diagnosticsAt(state, view.posAtDOM(anchor, 0)) },
-      );
+      this.options.onHover({
+        anchor,
+        diagnostics: diagnosticsAt(state, view.posAtDOM(anchor, 0)),
+        onHold,
+      });
     };
 
     return [
@@ -232,7 +301,7 @@ export const ManuscriptDiagnostics = Extension.create<
               return false;
             },
             pointerleave: (_view, event) => {
-              if (event.pointerType !== "touch") hover(null);
+              if (event.pointerType !== "touch" && !held) hover(null);
               return false;
             },
             pointerup: (_view, event) => {
@@ -252,13 +321,13 @@ export const ManuscriptDiagnostics = Extension.create<
             // 印が変わると anchor が文書から外れることがある
             update: (view, previous) => {
               if (diagnosticsKey.getState(view.state) !== diagnosticsKey.getState(previous))
-                hover(null);
+                close();
             },
             destroy: () => {
               destroyed = true;
               unsubscribe?.();
               composition.dispose();
-              hover(null);
+              close();
             },
           };
         },

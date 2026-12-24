@@ -2,7 +2,19 @@ import { Extension } from "@tiptap/core";
 import { Plugin, TextSelection } from "@tiptap/pm/state";
 import type { EditorView } from "@tiptap/pm/view";
 
-import { readManuscript, sourceSlice } from "./manuscript-document";
+import { readManuscript, replaceManuscript, sourceSlice } from "./manuscript-document";
+
+declare module "@tiptap/core" {
+  // oxlint-disable-next-line typescript/consistent-type-definitions -- TipTap のコマンドは宣言のマージで足す
+  interface Commands<ReturnType> {
+    kgvPlainText: {
+      /**
+       * 本文を原稿に合わせる 変わった部分だけを置き換えるので、カーソルは動かない
+       */
+      setManuscriptSource: (source: string) => ReturnType;
+    };
+  }
+}
 
 function writeSelection(view: EditorView, event: ClipboardEvent): boolean {
   if (view.state.selection.empty || event.clipboardData === null) return false;
@@ -31,6 +43,15 @@ export const PlainText = Extension.create({
     if (options.enableInputRules === true) options.enableInputRules = false;
     if (options.enablePasteRules === true) options.enablePasteRules = false;
   },
+
+  addCommands: () => ({
+    setManuscriptSource:
+      (source) =>
+      ({ tr, dispatch }) => {
+        if (dispatch) replaceManuscript(tr, source);
+        return true;
+      },
+  }),
 
   // 段落の中の改行は 1 行 1 段落の対応を崩すので、改行のキーはすべて段落を分ける
   addKeyboardShortcuts() {
