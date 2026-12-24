@@ -1246,6 +1246,26 @@ test("names the characters that keep the manuscript from becoming a PDF", async 
     .toHaveTextContent("PDF の出力に失敗しました: 選んだ書体に無い字があります。「🐈」（1ページ）");
 });
 
+test("exports the PDF from the settings sheet of the compact layout", async ({
+  novelSource,
+  renderApp,
+}) => {
+  novelSource.current = "猫🐈と犬。";
+  await page.viewport(390, 800);
+  const screen = await renderApp();
+  await screen.getByRole("button", { name: "設定" }).click();
+  const sheet = page.getByRole("dialog", { name: "表示設定" });
+  const button = sheet.getByRole("button", { name: "印刷用のPDFを出力" });
+  await expect.element(button).toBeEnabled();
+
+  await button.click();
+
+  await expect.element(sheet).not.toBeInTheDocument();
+  await expect
+    .element(screen.getByRole("alert"))
+    .toHaveTextContent("PDF の出力に失敗しました: 選んだ書体に無い字があります。「🐈」（1ページ）");
+});
+
 test("restores the export action and reports an image generation failure", async ({
   renderApp,
 }) => {

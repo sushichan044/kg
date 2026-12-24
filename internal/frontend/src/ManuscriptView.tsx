@@ -428,6 +428,18 @@ export function ManuscriptView({
           onZoomChange={changeZoom}
           onFitChange={enableFit}
         />
+        {/* 幅が狭いツールバーには入らないので、塗り足しの設定と同じところに置く */}
+        <button
+          type="button"
+          className="mobile-export"
+          disabled={exportBlocked}
+          onClick={() => {
+            setSettingsSheetOpen(false);
+            startExport("pdf");
+          }}
+        >
+          印刷用のPDFを出力
+        </button>
         {settings}
       </Sheet>
     </>
