@@ -1,0 +1,168 @@
+import {
+  composeManuscript,
+  FontPreset,
+  NovelCompositionSettings,
+  novelComposer,
+  parseManuscript,
+} from "@sushichan044/kg-core";
+import { snapdom } from "@zumer/snapdom";
+import { expect, test as base, vi } from "vite-plus/test";
+import type { MockInstance } from "vite-plus/test";
+
+import { exportPageImages } from "./export";
+import type { PageImage } from "./export";
+import type { RenderTypography } from "./typography";
+
+import "./styles.css";
+
+const settings = NovelCompositionSettings.defaults;
+const typography: RenderTypography = {
+  fontFaces: [],
+  fontPreset: settings.appearance.fontPreset,
+  fontFamily: FontPreset.of(settings.appearance.fontPreset).family,
+  dispose: () => {},
+};
+
+function compose() {
+  const source = Array.from({ length: 200 }, (_, index) => `　第${index}段落、English 12。`);
+  const parsed = parseManuscript(source.join("\n"));
+  expect.assert(parsed.ok);
+  const composed = composeManuscript(parsed.value, { composer: novelComposer, settings });
+  expect.assert(composed.ok);
+  expect.assert(composed.value.layout.pages.length > 2);
+  return composed.value;
+}
+
+const test = base.extend<{ terminate: MockInstance<Worker["terminate"]>; restoreMocks: undefined }>(
+  {
+    restoreMocks: [
+      async ({}, use) => {
+        await use(undefined);
+        vi.restoreAllMocks();
+      },
+      { auto: true },
+    ],
+    terminate: async ({}, use) => {
+      await use(vi.spyOn(Worker.prototype, "terminate"));
+    },
+  },
+);
+
+async function collect(images: AsyncIterable<PageImage>): Promise<PageImage[]> {
+  const collected: PageImage[] = [];
+  for await (const image of images) collected.push(image);
+  return collected;
+}
+
+// 画素のうち、黒いものの割合
+async function inkOf({ png }: PageImage) {
+  const bitmap = await createImageBitmap(new Blob([png], { type: "image/png" }));
+  const { width, height } = bitmap;
+  const context = new OffscreenCanvas(width, height).getContext("2d");
+  expect.assert(context !== null);
+  context.drawImage(bitmap, 0, 0);
+  const { data } = context.getImageData(0, 0, width, height);
+  let black = 0;
+  for (let index = 0; index < data.length; index += 4) if (data[index] === 0) black += 1;
+  return { width, height, ratio: black / (width * height) };
+}
+
+// 画面の外に描いた紙が残っていないか
+const stages = () => document.querySelectorAll(".kgv-sheet").length;
+
+test("draws the chosen pages at 600 dpi in the given order", async ({ terminate }) => {
+  const composed = compose();
+  const { paperWidthMm, paperHeightMm } = composed.layout.geometry;
+
+  const images = await collect(exportPageImages({ composed, typography, pages: [2, 0] }));
+
+  expect(images.map(({ index }) => index)).toEqual([2, 0]);
+  const drawn = await Promise.all(images.map(inkOf));
+  for (const { width, height, ratio } of drawn) {
+    expect(width).toBe(Math.round((paperWidthMm * 600) / 25.4));
+    expect(height).toBe(Math.round((paperHeightMm * 600) / 25.4));
+    expect(ratio).toBeGreaterThan(0.001);
+    expect(ratio).toBeLessThan(0.5);
+  }
+  expect(stages()).toBe(0);
+  expect(terminate).toHaveBeenCalledTimes(1);
+}, 60_000);
+
+test("keeps a decoration on its own page", async () => {
+  const composed = compose();
+  const images = await collect(
+    exportPageImages({
+      composed,
+      typography,
+      pages: [0, 1],
+      decoratePage: (paper, index) => {
+        if (index !== 0) return;
+        const cover = document.createElement("div");
+        cover.style.cssText = "position:absolute;inset:0;background:black";
+        paper.style.position = "relative";
+        paper.append(cover);
+      },
+    }),
+  );
+
+  const [first, second] = await Promise.all(images.map(inkOf));
+
+  expect(first?.ratio).toBeGreaterThan(0.9);
+  expect(second?.ratio).toBeLessThan(0.5);
+}, 60_000);
+
+test("cleans up when the caller stops early", async ({ terminate }) => {
+  const received: number[] = [];
+
+  for await (const { index } of exportPageImages({ composed: compose(), typography })) {
+    received.push(index);
+    if (index === 0) break;
+  }
+
+  expect(received).toEqual([0]);
+  expect(stages()).toBe(0);
+  expect(terminate).toHaveBeenCalledTimes(1);
+}, 60_000);
+
+test("stops with the reason of the abort while a page is drawn", async ({ terminate }) => {
+  const controller = new AbortController();
+  const reason = new Error("cancelled");
+  vi.spyOn(snapdom, "toCanvas").mockImplementation(async (_, options) => {
+    controller.abort(reason);
+    const canvas = document.createElement("canvas");
+    canvas.width = options?.width ?? 0;
+    canvas.height = options?.height ?? 0;
+    return canvas;
+  });
+
+  const result = collect(
+    exportPageImages({ composed: compose(), typography, signal: controller.signal }),
+  );
+
+  await expect(result).rejects.toBe(reason);
+  expect(stages()).toBe(0);
+  expect(terminate).toHaveBeenCalledTimes(1);
+});
+
+test("rejects with a readable error when the worker stops", async ({ terminate }) => {
+  // 最初のページを送る代わりに、Worker が異常終了したときの error イベントを起こす
+  vi.spyOn(Worker.prototype, "postMessage").mockImplementation(function (this: Worker) {
+    this.dispatchEvent(new Event("error"));
+  });
+
+  const result = collect(exportPageImages({ composed: compose(), typography }));
+
+  await expect(result).rejects.toThrow("画像を書き出す処理が停止しました");
+  expect(stages()).toBe(0);
+  expect(terminate).toHaveBeenCalledTimes(1);
+}, 60_000);
+
+test("rejects when the browser returns a smaller canvas", async ({ terminate }) => {
+  vi.spyOn(snapdom, "toCanvas").mockResolvedValue(document.createElement("canvas"));
+
+  const result = collect(exportPageImages({ composed: compose(), typography }));
+
+  await expect(result).rejects.toThrow("このブラウザでは必要な解像度の画像を生成できませんでした");
+  expect(stages()).toBe(0);
+  expect(terminate).toHaveBeenCalledTimes(1);
+});

@@ -1,0 +1,171 @@
+import type { NovelComposedManuscript } from "@sushichan044/kg-core";
+import { snapdom } from "@zumer/snapdom";
+import {
+  callWithAbort,
+  closeWorker,
+  connectWorker,
+  transfer,
+  WorkerClosedError,
+} from "kg-worker-rpc";
+import { createElement, createRef } from "react";
+import { flushSync } from "react-dom";
+import { createRoot } from "react-dom/client";
+
+import type { PageEncoderApi } from "./export.worker";
+import { ManuscriptPage } from "./ManuscriptPage";
+import { PAGE_IMAGE_DPI } from "./monochrome-png";
+import type { RenderTypography } from "./typography";
+
+export type ExportPageImagesOptions = Readonly<{
+  /**
+   * 原稿全体の組版結果
+   */
+  composed: NovelComposedManuscript;
+  /**
+   * 組版に使った書体
+   */
+  typography: RenderTypography;
+  /**
+   * 書き出すページ 0 から数える 既定はすべてのページ
+   */
+  pages?: readonly number[];
+  /**
+   * 1 ページ目を置く側 既定は `"right"`
+   */
+  startPageSide?: "left" | "right";
+  /**
+   * 画像にする直前に、紙の要素とページの番号を受け取る 題名などを描き足すのに使う
+   */
+  decoratePage?: (paper: HTMLElement, index: number) => void;
+  /**
+   * 書き出しを途中でやめるためのシグナル
+   */
+  signal?: AbortSignal;
+}>;
+
+export type PageImage = Readonly<{
+  /**
+   * ページの番号 0 から数える
+   */
+  index: number;
+  /**
+   * 600 dpi の白黒 2 値の PNG
+   */
+  png: Uint8Array<ArrayBuffer>;
+}>;
+
+type PageSize = Readonly<{ width: number; height: number }>;
+
+/**
+ * 画面の外に 1 ページずつ描く場所
+ */
+function createStage({
+  composed,
+  typography,
+  startPageSide,
+  decoratePage,
+}: ExportPageImagesOptions) {
+  const host = document.createElement("div");
+  host.inert = true;
+  host.style.cssText = "position:fixed;top:0;left:-200vw;pointer-events:none";
+  document.body.append(host);
+  const root = createRoot(host);
+  const paper = createRef<HTMLDivElement>();
+  return {
+    draw: (index: number): HTMLElement => {
+      flushSync(() => {
+        root.render(
+          createElement(ManuscriptPage, {
+            // ページごとに要素を作り直し、描き足したものを次のページに残さない
+            key: index,
+            composed,
+            typography,
+            index,
+            showGrid: false,
+            ref: paper,
+            ...(startPageSide === undefined ? {} : { startPageSide }),
+          }),
+        );
+      });
+      if (paper.current === null) throw new Error("ページを準備できませんでした");
+      decoratePage?.(paper.current, index);
+      return paper.current;
+    },
+    dispose: () => {
+      root.unmount();
+      host.remove();
+    },
+  };
+}
+
+async function rasterize(
+  paper: HTMLElement,
+  typography: RenderTypography,
+  { width, height }: PageSize,
+): Promise<ArrayBuffer> {
+  const canvas = await snapdom.toCanvas(paper, {
+    width,
+    height,
+    dpr: 1,
+    backgroundColor: "#ffffff",
+    embedFonts: true,
+    localFonts: typography.fontFaces.map((face) => ({ ...face })),
+  });
+  try {
+    const context = canvas.getContext("2d", { willReadFrequently: true });
+    if (context === null || canvas.width !== width || canvas.height !== height)
+      throw new Error("このブラウザでは必要な解像度の画像を生成できませんでした");
+    return context.getImageData(0, 0, width, height).data.buffer;
+  } finally {
+    // 次のページを描く前に、数十 MB ある画素を手放す
+    canvas.width = 0;
+    canvas.height = 0;
+  }
+}
+
+/**
+ * ページを 1 枚ずつ PNG にして、できた順に渡す
+ *
+ * 受け取る側が次を求めるまで次のページは描かない。途中でループを抜けても、後片付けは済む
+ */
+export async function* exportPageImages(
+  options: ExportPageImagesOptions,
+): AsyncGenerator<PageImage, void, undefined> {
+  const { composed, typography, signal = new AbortController().signal } = options;
+  const { pages, geometry } = composed.layout;
+  const size: PageSize = {
+    width: Math.round((geometry.paperWidthMm * PAGE_IMAGE_DPI) / 25.4),
+    height: Math.round((geometry.paperHeightMm * PAGE_IMAGE_DPI) / 25.4),
+  };
+  signal.throwIfAborted();
+  await document.fonts.ready;
+  signal.throwIfAborted();
+
+  const client = connectWorker<PageEncoderApi>(
+    new Worker(new URL("./export.worker.ts", import.meta.url), { type: "module" }),
+  );
+  const stage = createStage(options);
+  // ネイティブの Symbol.dispose が無いブラウザーでも確実に止めるため、`using` ではなく try/finally を使う
+  try {
+    for (const index of options.pages ?? pages.keys()) {
+      const paper = stage.draw(index);
+      // 1 ページずつ描くと、600 dpi で必要になるキャンバスのメモリを抑えられる
+      // eslint-disable-next-line no-await-in-loop
+      const pixels = await rasterize(paper, typography, size);
+      // eslint-disable-next-line no-await-in-loop
+      const png = await callWithAbort(client, signal, async (remote) =>
+        remote.encode(transfer(pixels, [pixels]), size.width, size.height),
+      );
+      yield { index, png };
+      signal.throwIfAborted();
+    }
+  } catch (error) {
+    // Worker の読み込み失敗や異常終了の英語のメッセージを、そのまま画面に出させない
+    if (error instanceof WorkerClosedError)
+      throw new Error("画像を書き出す処理が停止しました", { cause: error });
+    throw error;
+  } finally {
+    stage.dispose();
+    closeWorker(client);
+  }
+}

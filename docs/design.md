@@ -143,6 +143,10 @@ combined units directly, maps diagnostic bands through exact/shared source
 placements, and consumes core's decoration coordinates without deciding
 typography.
 
+The `/export` entry turns pages into PNG files. It draws one page at a time off
+screen and encodes it in a worker of its own. It hands over one image per page, so
+progress, file names, and archives are left to the application.
+
 Viewer CSS is explicitly imported and scoped with the `kgv-` namespace. React
 and React DOM remain peer dependencies.
 
@@ -156,7 +160,7 @@ processing results from the viewer's `useManuscript`. It also owns:
 - server-sent file events;
 - selected document and diagnostic state;
 - composition settings, proofreading rules, grid visibility, and zoom;
-- PNG export, encoded in a worker of its own;
+- the ZIP of the PNG files that the viewer's `exportPageImages` makes;
 - desktop and mobile shells; and
 - local and session persistence.
 
