@@ -13,11 +13,13 @@ import type { PDFDocumentProxy } from "pdfjs-dist";
 import pdfWorkerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
 import { createElement, createRef } from "react";
 import { expect, test as base } from "vite-plus/test";
+import { server } from "vite-plus/test/browser";
 import { render } from "vitest-browser-react";
 
 import { exportPdf } from "./export-pdf";
 import type { ExportPdfOptions } from "./export-pdf";
 import { ManuscriptPage } from "./ManuscriptPage";
+import { pageStyle } from "./page-style";
 import { loadTypography } from "./typography";
 import type { ReadyTypography } from "./typography";
 
@@ -26,7 +28,13 @@ import "./styles.css";
 GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
 
 const DPI = 200;
+// ブラウザーは字の位置を画面の画素に丸めるので、拡大して描いてから縮め、丸めの分を小さくする
+const SCREEN_ZOOM = 400;
 const POINTS_PER_MM = 72 / 25.4;
+
+// 同じ位置とみなすずれ（画素） Linux の WebKit は、最小の HTML でも縦組みの正立の字だけを
+// 字の大きさの 0.12 倍（約 3 画素）右下に描く。書体の値に合うのは Chromium と PDF のほう
+const REACH = server.browser === "webkit" ? 4 : 1;
 
 // 描き方の分かれる字を、ひととおり入れる
 const SOURCE = `　[[rb:吾輩 > わがはい]]は[b:太い猫word]で[i:斜めの犬slant]ある。名前は、まだ無い。
@@ -122,6 +130,9 @@ async function drawScreenPage(
     createElement(ManuscriptPage, { composed, typography, index, showGrid: false, ref: paper }),
   );
   expect.assert(paper.current !== null);
+  const enlarged = pageStyle(composed, typography.fontFamily, SCREEN_ZOOM);
+  for (const [name, value] of Object.entries(enlarged))
+    paper.current.style.setProperty(name, String(value));
   return inkOf(
     await snapdom.toCanvas(paper.current, {
       width,
@@ -168,9 +179,8 @@ test.for([
 
     const printed = await drawPdfPage(pdf, index);
     const screen = await drawScreenPage(composed, typography, index, printed);
-    // 画面の縦組みの字は 1 px 近く下に寄るので、3 画素（0.38 mm、字の大きさの 1 割ほど）までは同じ位置とみなす
-    expect(strayRatio(printed, screen, 3)).toBeLessThan(0.001);
-    expect(strayRatio(screen, printed, 3)).toBeLessThan(0.001);
+    expect(strayRatio(printed, screen, REACH)).toBeLessThan(0.001);
+    expect(strayRatio(screen, printed, REACH)).toBeLessThan(0.001);
   },
 );
 
