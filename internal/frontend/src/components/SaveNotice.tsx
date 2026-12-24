@@ -51,7 +51,10 @@ export function SaveNotice({ draft }: Readonly<{ draft: Draft }>) {
     case "read-only": {
       return (
         <div className="preview__notice" role="status">
-          <span>UTF-8 ではないファイルなので、編集できません。</span>
+          <span>
+            UTF-8 ではないファイルなので、読むだけです。編集するには、ほかのアプリで UTF-8
+            に保存し直してください。
+          </span>
         </div>
       );
     }

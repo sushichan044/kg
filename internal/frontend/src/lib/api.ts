@@ -1,5 +1,7 @@
 import * as v from "valibot";
 
+import { decodeText } from "./decode-text";
+
 const FileEntrySchema = v.pipe(v.strictObject({ id: v.string(), path: v.string() }), v.readonly());
 
 const FileEntriesSchema = v.pipe(v.array(FileEntrySchema), v.readonly());
@@ -42,7 +44,7 @@ export async function fetchContent(id: string): Promise<FileContent> {
   }
 
   return {
-    source: (await res.text()).replaceAll(/\r\n?/gu, "\n"),
+    source: decodeText(await res.arrayBuffer()).replaceAll(/\r\n?/gu, "\n"),
     revision: res.headers.get("ETag"),
   };
 }
