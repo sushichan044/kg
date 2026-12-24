@@ -103,6 +103,8 @@ export function ManuscriptEditor({
     extensions,
     content,
     editable,
+    // 新しい原稿は、開いたらそのまま書き始められるようにする
+    autofocus: draft.source === "" ? "start" : false,
     shouldRerenderOnTransaction: false,
     editorProps: {
       attributes: {

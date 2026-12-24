@@ -1,7 +1,8 @@
 import { createSearchParams, replace } from "react-router";
+import * as v from "valibot";
 
 import type { Draft, Drafts } from "./draft";
-import { fetchFiles } from "./lib/api";
+import { createFile, fetchFiles, renameFile } from "./lib/api";
 import type { FileEntry } from "./lib/api";
 import { loadAppState, saveAppState } from "./lib/storage";
 
@@ -69,4 +70,40 @@ export async function loadWorkspace(
   } catch {
     return { files, document: { kind: "failed", file: selected }, status };
   }
+}
+
+const CatalogRequestSchema = v.variant("kind", [
+  v.strictObject({ kind: v.literal("create"), name: v.string(), beside: v.nullable(v.string()) }),
+  v.strictObject({ kind: v.literal("rename"), name: v.string(), id: v.string() }),
+]);
+
+export type CatalogRequest = v.InferOutput<typeof CatalogRequestSchema>;
+
+export type CatalogRefusal = Readonly<{ reason: string }>;
+
+/**
+ * 原稿を作るか名前を変えて、そのファイルを開く
+ *
+ * ルートの action として動かす 実行中に届いた一覧の変更は、ルーターが完了まで読み直さない
+ * そのため、名前が変わる途中で別のファイルが開くことはない
+ */
+export async function changeWorkspace(
+  request: Request,
+  drafts: Drafts,
+): Promise<Response | CatalogRefusal> {
+  const change = v.parse(CatalogRequestSchema, await request.json());
+  if (change.kind === "rename" && !(await drafts.settle(change.id)))
+    return { reason: "保存していない編集があるので、名前を変えられません。" };
+
+  const result =
+    change.kind === "create"
+      ? await createFile(change.name, change.beside)
+      : await renameFile(change.id, change.name);
+  if (result.kind === "refused") return { reason: result.reason };
+
+  if (change.kind === "rename" && result.file.id !== change.id) drafts.forget(change.id);
+  const url = new URL(request.url);
+  // action の宛先を示すためにルーターが付けるもので、画面の URL には残さない
+  url.searchParams.delete("index");
+  return replace(`${url.pathname}${searchWithFile(url.searchParams, result.file.path)}`);
 }

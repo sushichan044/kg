@@ -7,7 +7,7 @@ import (
 
 // compareNatural orders names the way a reader counts them: a run of digits is
 // compared as a number, so 第2話 comes before 第10話. Full-width digits count as
-// digits. Names that differ only in how a number is written, such as 1 and 01,
+// digits, and a number comes before any other character. Names that differ only in how a number is written, such as 1 and 01,
 // fall back to plain string order, which keeps the order total.
 func compareNatural(a, b string) int {
 	left, right := []rune(a), []rune(b)
@@ -17,7 +17,17 @@ func compareNatural(a, b string) int {
 		rightNumber, rightRest := cutNumber(right)
 
 		// The rest is shorter only when the name starts with a digit.
-		if len(leftRest) < len(left) && len(rightRest) < len(right) {
+		leftIsNumber, rightIsNumber := len(leftRest) < len(left), len(rightRest) < len(right)
+		if leftIsNumber != rightIsNumber {
+			// Comparing characters here would put full-width digits after 第 but
+			// half-width ones before it, although both are the same number.
+			if leftIsNumber {
+				return -1
+			}
+
+			return 1
+		}
+		if leftIsNumber {
 			// Without leading zeros, the longer number is the larger one.
 			if c := cmp.Compare(len(leftNumber), len(rightNumber)); c != 0 {
 				return c

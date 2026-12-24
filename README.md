@@ -14,7 +14,9 @@ go install github.com/sushichan044/kg@latest
 kg path/to/novel.txt
 ```
 
-Your browser opens the manuscript next to its preview. What you write there is saved
+Your browser opens the manuscript next to its preview. Pass a folder to work on every
+episode in it, such as `kg .`. You can add a manuscript from the file list, and rename
+the open one by clicking its name. What you write there is saved
 to the file, and what you save in another editor shows up there too. If both changed,
 kg asks which one to keep. The server
 keeps running in the background. Stop it with `kg --shutdown`. Run `kg --help` for

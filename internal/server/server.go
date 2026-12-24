@@ -16,10 +16,13 @@ import (
 	"github.com/sushichan044/kg/internal/version"
 )
 
-// rootAdder lets the HTTP layer add watch roots to the running watcher, so a
-// second `kg <path>` invocation can extend an already-running server.
-type rootAdder interface {
+// rootKeeper lets the HTTP layer change the watch roots of the running watcher,
+// so a second `kg <path>` invocation can extend an already-running server, and
+// a file made or renamed in the browser is in the catalog before the response.
+type rootKeeper interface {
 	AddRoots(paths []string)
+	Include(path string)
+	RenameRoot(from, to string)
 	Roots() []string
 }
 
@@ -30,14 +33,14 @@ type Server struct {
 	byID  map[string]File
 	order []File
 
-	// saveMu serializes saves, so two saves based on the same revision cannot
-	// both pass the revision check.
+	// saveMu serializes changes to files, so two saves based on the same revision
+	// cannot both pass the revision check, and a rename waits for a save.
 	saveMu sync.Mutex
 
 	hub    *hub
 	logger *slog.Logger
 	pid    int
-	roots  rootAdder
+	roots  rootKeeper
 
 	shutdownCh   chan struct{}
 	restartCh    chan struct{}
@@ -59,7 +62,7 @@ func New(logger *slog.Logger) *Server {
 
 // AttachRoots wires the watcher so the server can extend the watched roots at
 // runtime.
-func (s *Server) AttachRoots(r rootAdder) {
+func (s *Server) AttachRoots(r rootKeeper) {
 	s.roots = r
 }
 
@@ -137,6 +140,8 @@ func (s *Server) notifyFileChanged(id string) {
 func (s *Server) Handler(spa http.Handler, port int) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /_/api/files", s.handleListFiles)
+	mux.HandleFunc("POST /_/api/files", s.handleCreateFile)
+	mux.HandleFunc("POST /_/api/files/{id}/rename", s.handleRenameFile)
 	mux.HandleFunc("GET /_/api/files/{id}/content", s.handleFileContent)
 	mux.HandleFunc("PUT /_/api/files/{id}/content", s.handleSaveFileContent)
 	mux.HandleFunc("GET /_/api/status", s.handleStatus)
@@ -153,15 +158,7 @@ func (s *Server) handleAddRoots(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		Paths []string `json:"paths"`
 	}
-	r.Body = http.MaxBytesReader(w, r.Body, maxRequestBodyBytes)
-	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-		if _, ok := errors.AsType[*http.MaxBytesError](err); ok {
-			http.Error(w, "request body too large", http.StatusRequestEntityTooLarge)
-
-			return
-		}
-		http.Error(w, "invalid request body", http.StatusBadRequest)
-
+	if !readJSON(w, r, &body) {
 		return
 	}
 
@@ -209,6 +206,24 @@ type statusResponse struct {
 	PID       int      `json:"pid"`
 	FileCount int      `json:"file_count"`
 	Roots     []string `json:"roots"`
+}
+
+// readJSON decodes the request body into v. It answers the request and returns
+// false when the body is unusable.
+func readJSON(w http.ResponseWriter, r *http.Request, v any) bool {
+	r.Body = http.MaxBytesReader(w, r.Body, maxRequestBodyBytes)
+	if err := json.NewDecoder(r.Body).Decode(v); err != nil {
+		if _, ok := errors.AsType[*http.MaxBytesError](err); ok {
+			http.Error(w, "request body too large", http.StatusRequestEntityTooLarge)
+
+			return false
+		}
+		http.Error(w, "invalid request body", http.StatusBadRequest)
+
+		return false
+	}
+
+	return true
 }
 
 func writeJSON(w http.ResponseWriter, v any) {

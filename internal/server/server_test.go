@@ -83,6 +83,8 @@ func TestWatcher_OrdersEpisodesByNumber(t *testing.T) {
 		{"leading zeros", []string{"01.txt", "2.txt", "010.txt"}},
 		{"same number written differently", []string{"01.txt", "1.txt"}},
 		{"several numbers", []string{"1章2話.txt", "1章10話.txt", "2章1話.txt"}},
+		{"numbers before other characters", []string{"１.txt", "2.txt", "第.txt"}},
+		{"zero before other characters", []string{"第０話.txt", "第1話.txt", "第話.txt"}},
 		{"longer than an integer", []string{"99999999999999999999.txt", "100000000000000000000.txt"}},
 	}
 
@@ -273,6 +275,8 @@ func newRunningServer(t *testing.T, baseDir string, roots ...string) *server.Ser
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
 	go w.Run(ctx)
+
+	srv.AttachRoots(w)
 
 	return srv
 }

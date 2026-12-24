@@ -1,21 +1,25 @@
 import { startTransition, useDeferredValue, useReducer, useState } from "react";
 import {
+  useActionData,
   useLoaderData,
   useNavigate,
   useNavigation,
   useRevalidator,
   useSearchParams,
+  useSubmit,
 } from "react-router";
 
+import { FileNameDialog } from "./components/FileNameDialog";
 import { FileSwitcher } from "./components/FileSwitcher";
 import { SettingsPanel } from "./components/SettingsPanel";
 import { Sidebar } from "./components/Sidebar";
+import { nextEpisodeName } from "./lib/next-episode";
 import { loadManuscriptPreferences, saveManuscriptPreferences } from "./lib/storage";
 import { manuscriptReducer } from "./manuscript";
 import type { ManuscriptAction, ManuscriptState } from "./manuscript";
 import { ManuscriptView } from "./ManuscriptView";
 import { FILE_QUERY_PARAM, searchWithFile } from "./workspace";
-import type { Workspace } from "./workspace";
+import type { CatalogRefusal, CatalogRequest, Workspace } from "./workspace";
 
 function initialManuscriptState(): ManuscriptState {
   return {
@@ -23,6 +27,19 @@ function initialManuscriptState(): ManuscriptState {
     activeDiagnosticId: null,
   };
 }
+
+const folderOf = (path: string) => path.slice(0, path.lastIndexOf("/") + 1);
+
+const nameOf = (path: string) => path.slice(path.lastIndexOf("/") + 1);
+
+type NameDialog = Readonly<{
+  kind: CatalogRequest["kind"];
+  initialName: string;
+  // 開いたときの原稿 作成か改名が終わると別の原稿に移るので、そのとき閉じる
+  fileId: string | null;
+  // 開く前に断られた理由 前に開いたときのものを見せないために使う
+  previousRefusal: CatalogRefusal | undefined;
+}>;
 
 export function App() {
   const workspace = useLoaderData<Workspace>();
@@ -50,6 +67,11 @@ export function App() {
   const status = workspace.status !== "" ? workspace.status : preferenceStatus;
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [fileSwitcherOpen, setFileSwitcherOpen] = useState(false);
+  const submit = useSubmit();
+  const refusal = useActionData<CatalogRefusal>();
+  const [nameDialog, setNameDialog] = useState<NameDialog | null>(null);
+  const currentFile = workspace.document?.file ?? null;
+  if (nameDialog !== null && nameDialog.fileId !== (currentFile?.id ?? null)) setNameDialog(null);
 
   const commitPreferenceAction = (action: ManuscriptAction) => {
     const next = manuscriptReducer(manuscript, action);
@@ -68,6 +90,59 @@ export function App() {
     startTransition(() =>
       navigate({ search: searchWithFile(searchParams, path) }, { replace: true }),
     );
+  };
+
+  const changeCatalog = (request: CatalogRequest) => {
+    // 今の検索パラメーターを action に渡し、作ったファイルに移るときに引き継ぐ
+    void submit(request, {
+      method: "post",
+      encType: "application/json",
+      action: `?index&${searchParams.toString()}`,
+      replace: true,
+    });
+  };
+
+  const openNameDialog = (kind: NameDialog["kind"], initialName: string) => {
+    setFileSwitcherOpen(false);
+    setNameDialog({
+      kind,
+      initialName,
+      fileId: currentFile?.id ?? null,
+      previousRefusal: refusal,
+    });
+  };
+
+  const startCreate = () => {
+    const folder = currentFile === null ? null : folderOf(currentFile.path);
+    const siblings = workspace.files
+      .filter(({ path }) => folder === null || folderOf(path) === folder)
+      .map(({ path }) => nameOf(path));
+    openNameDialog(
+      "create",
+      nextEpisodeName(siblings, currentFile === null ? null : nameOf(currentFile.path)),
+    );
+  };
+
+  const startRename = () => {
+    if (currentFile !== null)
+      openNameDialog("rename", nameOf(currentFile.path).replace(/\.txt$/iu, ""));
+  };
+
+  const submitName = (name: string) => {
+    if (nameDialog === null) return;
+    if (nameDialog.kind === "rename") {
+      if (currentFile === null || name === nameDialog.initialName) {
+        setNameDialog(null);
+        return;
+      }
+      changeCatalog({ kind: "rename", name, id: currentFile.id });
+      return;
+    }
+    clearDiagnostic();
+    // 編集を隠していても、作ったらすぐ書けるようにする
+    if (!manuscript.preferences.editor)
+      commitPreferenceAction({ kind: "editor-visibility.replace", editor: true });
+    changeCatalog({ kind: "create", name, beside: currentFile?.id ?? null });
   };
 
   const settings = (
@@ -102,7 +177,12 @@ export function App() {
         <a className="skip-link visually-hidden" href="#preview">
           原稿へスキップ
         </a>
-        <Sidebar files={workspace.files} selectedPath={highlightedPath} onSelect={clearDiagnostic}>
+        <Sidebar
+          files={workspace.files}
+          selectedPath={highlightedPath}
+          onSelect={clearDiagnostic}
+          onCreate={startCreate}
+        >
           {settings}
         </Sidebar>
 
@@ -114,7 +194,15 @@ export function App() {
           aria-busy={pending}
           data-pending={pending ? "" : undefined}
         >
-          {workspace.document === null ? null : workspace.document.kind === "failed" ? (
+          {workspace.document === null ? (
+            <div className="workspace-empty">
+              <p>まだ原稿がありません</p>
+              <button type="button" onClick={startCreate}>
+                新しい原稿を書く
+              </button>
+              <p>フォルダーに .txt ファイルを入れても、ここに表示されます。</p>
+            </div>
+          ) : workspace.document.kind === "failed" ? (
             <div className="preview__failure preview__failure--content" role="alert">
               <p>本文を取得できませんでした</p>
               <button
@@ -150,6 +238,7 @@ export function App() {
               onFilesOpen={() => {
                 setFileSwitcherOpen(true);
               }}
+              onRename={startRename}
               onDiagnosticSelect={(id) => {
                 dispatch({ kind: "diagnostic.select", id });
               }}
@@ -165,6 +254,23 @@ export function App() {
           files={workspace.files}
           selectedPath={highlightedPath}
           onSelect={selectFile}
+          onCreate={startCreate}
+        />
+        <FileNameDialog
+          open={nameDialog !== null}
+          title={nameDialog?.kind === "rename" ? "名前を変える" : "新しい原稿"}
+          submitLabel={nameDialog?.kind === "rename" ? "変える" : "書き始める"}
+          initialName={nameDialog?.initialName ?? ""}
+          error={
+            nameDialog !== null && refusal !== undefined && refusal !== nameDialog.previousRefusal
+              ? refusal.reason
+              : null
+          }
+          pending={navigation.state !== "idle"}
+          onSubmit={submitName}
+          onClose={() => {
+            setNameDialog(null);
+          }}
         />
       </div>
     </>

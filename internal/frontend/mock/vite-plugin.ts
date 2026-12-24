@@ -1,6 +1,6 @@
 import { Buffer } from "node:buffer";
 import { createHash } from "node:crypto";
-import { readFile, readdir, writeFile } from "node:fs/promises";
+import { readFile, readdir, rename, writeFile } from "node:fs/promises";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { join, relative, resolve, sep } from "node:path";
 import process from "node:process";
@@ -22,7 +22,7 @@ async function catalog(root: string): Promise<FileEntry[]> {
       const path = relative(root, join(entry.parentPath, entry.name)).split(sep).join("/");
       return { id: fileId(path), path };
     })
-    .sort((left, right) => left.path.localeCompare(right.path, "ja", { numeric: true }));
+    .sort((left, right) => left.path.localeCompare(right.path, "en", { numeric: true }));
 }
 
 function sendEvent(response: ServerResponse, event: string, data: unknown) {
@@ -34,7 +34,44 @@ export function mockFrontend(directory = join(import.meta.dirname, "manuscripts"
   const clients = new Set<ServerResponse>();
   let stopWatching = () => {};
 
+  // 名前の細かい検査は Go のサーバーに任せ、ここでは画面を動かすのに要るものだけを確かめる
+  async function change(request: IncomingMessage, response: ServerResponse, pathname: string) {
+    const renamed = /^\/_\/api\/files\/([^/]+)\/rename$/.exec(pathname)?.[1];
+    if (renamed === undefined && pathname !== "/_/api/files") {
+      response.writeHead(405).end();
+      return;
+    }
+    const body = JSON.parse(await text(request)) as { name: string; beside?: string };
+    const neighborId = renamed ?? body.beside ?? "";
+    const files = await catalog(root);
+    const neighbor = files.find((entry) => entry.id === neighborId);
+    if (neighborId !== "" && neighbor === undefined) {
+      response.writeHead(404).end();
+      return;
+    }
+    if (body.name === "" || /[/\\]/.test(body.name)) {
+      response.writeHead(400).end();
+      return;
+    }
+    const name = body.name.endsWith(".txt") ? body.name : `${body.name}.txt`;
+    const folder = neighbor === undefined ? "" : neighbor.path.replace(/[^/]*$/, "");
+    const path = `${folder}${name}`;
+    if (files.some((entry) => entry.path === path)) {
+      response.writeHead(409).end();
+      return;
+    }
+    if (renamed !== undefined && neighbor !== undefined)
+      await rename(join(root, neighbor.path), join(root, path));
+    else await writeFile(join(root, path), "", { flag: "wx" });
+    response.writeHead(200, { "Content-Type": "application/json" });
+    response.end(JSON.stringify({ id: fileId(path), path }));
+  }
+
   async function respond(request: IncomingMessage, response: ServerResponse, pathname: string) {
+    if (request.method === "POST") {
+      await change(request, response, pathname);
+      return;
+    }
     const id = /^\/_\/api\/files\/([^/]+)\/content$/.exec(pathname)?.[1];
     const methods = id === undefined ? ["GET"] : ["GET", "PUT"];
     if (request.method === undefined || !methods.includes(request.method)) {

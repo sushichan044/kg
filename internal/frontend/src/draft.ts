@@ -255,6 +255,22 @@ export class Drafts {
     return draft;
   }
 
+  /**
+   * 保存していない編集を保存する 保存できずに残った編集があれば false を返す
+   */
+  async settle(id: string): Promise<boolean> {
+    const draft = this.#drafts.get(id);
+    await draft?.flush();
+    return draft === undefined || !draft.hasUnsavedEdit;
+  }
+
+  /**
+   * 名前が変わって無くなったファイルの編集を手放す
+   */
+  forget(id: string): void {
+    this.#drafts.delete(id);
+  }
+
   async flush(): Promise<void> {
     await Promise.all(Array.from(this.#drafts.values(), (draft) => draft.flush()));
   }

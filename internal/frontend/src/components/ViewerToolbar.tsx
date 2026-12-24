@@ -7,6 +7,7 @@ import SearchIcon from "~icons/lucide/search";
 
 import type { Draft } from "../draft";
 import { classNames } from "./class-names";
+import { FileNameButton } from "./FileNameButton";
 import { IconButton } from "./IconButton";
 import { SaveStatus } from "./SaveStatus";
 import { ZoomControls } from "./ZoomControls";
@@ -24,6 +25,7 @@ type ViewerToolbarProps = ZoomControlsProps &
     sidebarOpen: boolean;
     onSidebarToggle: () => void;
     onFilesOpen: () => void;
+    onRename: () => void;
     onExport: () => void;
     exporting: boolean;
   }>;
@@ -39,6 +41,7 @@ export function ViewerToolbar({
   sidebarOpen,
   onSidebarToggle,
   onFilesOpen,
+  onRename,
   onExport,
   exporting,
   ...zoomProps
@@ -64,9 +67,9 @@ export function ViewerToolbar({
           <SearchIcon aria-hidden="true" />
         </IconButton>
         <div className="toolbar-document">
-          <strong className="toolbar-label" title={documentLabel}>
+          <FileNameButton className="toolbar-label" path={documentLabel} onClick={onRename}>
             {documentLabel}
-          </strong>
+          </FileNameButton>
           {composed !== null ? (
             <span className="toolbar-summary">
               {composed.layout.stats.chars}字・{composed.layout.stats.pages}ページ
