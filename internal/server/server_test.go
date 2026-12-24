@@ -70,6 +70,38 @@ func TestHandler_ListFilesReturnsCatalogInOrder(t *testing.T) {
 	assert.Equal(t, "b.txt", files[1].Path)
 }
 
+func TestWatcher_OrdersEpisodesByNumber(t *testing.T) {
+	t.Parallel()
+
+	testCases := []struct {
+		name string
+		want []string
+	}{
+		{"half-width digits", []string{"第1話.txt", "第2話.txt", "第10話.txt"}},
+		{"full-width digits", []string{"第１話.txt", "第２話.txt", "第１０話.txt"}},
+		{"mixed widths", []string{"第1話.txt", "第２話.txt", "第10話.txt"}},
+		{"leading zeros", []string{"01.txt", "2.txt", "010.txt"}},
+		{"same number written differently", []string{"01.txt", "1.txt"}},
+		{"several numbers", []string{"1章2話.txt", "1章10話.txt", "2章1話.txt"}},
+		{"longer than an integer", []string{"99999999999999999999.txt", "100000000000000000000.txt"}},
+	}
+
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			dir := t.TempDir()
+			for _, name := range tc.want {
+				writeFile(t, filepath.Join(dir, name), "x")
+			}
+
+			srv := newRunningServer(t, dir, dir)
+
+			assert.Equal(t, tc.want, relPaths(srv.Files()))
+		})
+	}
+}
+
 func TestHandler_FileContentReturnsRawText(t *testing.T) {
 	t.Parallel()
 

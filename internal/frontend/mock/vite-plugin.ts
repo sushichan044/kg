@@ -22,7 +22,7 @@ async function catalog(root: string): Promise<FileEntry[]> {
       const path = relative(root, join(entry.parentPath, entry.name)).split(sep).join("/");
       return { id: fileId(path), path };
     })
-    .sort((left, right) => left.path.localeCompare(right.path));
+    .sort((left, right) => left.path.localeCompare(right.path, "ja", { numeric: true }));
 }
 
 function sendEvent(response: ServerResponse, event: string, data: unknown) {

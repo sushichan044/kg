@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 )
@@ -139,8 +140,8 @@ func sortedFiles(files map[string]File) []File {
 		out = append(out, f)
 	}
 
-	sort.Slice(out, func(i, j int) bool {
-		return out[i].RelPath < out[j].RelPath
+	slices.SortFunc(out, func(a, b File) int {
+		return compareNatural(a.RelPath, b.RelPath)
 	})
 
 	return out
