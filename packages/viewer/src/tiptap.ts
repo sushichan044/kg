@@ -5,6 +5,8 @@ export type {
   ManuscriptDiagnosticsOptions,
   SourceDiagnostics,
 } from "./ManuscriptDiagnostics";
+export { ManuscriptKit } from "./ManuscriptKit";
+export type { ManuscriptKitOptions } from "./ManuscriptKit";
 export { ManuscriptUpdate } from "./ManuscriptUpdate";
 export type { ManuscriptUpdateOptions } from "./ManuscriptUpdate";
 export { PlainText } from "./PlainText";
