@@ -134,6 +134,7 @@ select {
 }
 
 .preview {
+  container: preview / inline-size;
   min-inline-size: 0;
   min-block-size: 0;
   display: flex;
@@ -145,6 +146,10 @@ select {
   display: grid;
   flex: 1;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  /* 指摘の一覧は、開いているあいだだけ列を足す */
+  grid-auto-flow: column;
+  grid-auto-columns: 19rem;
   min-block-size: 0;
 }
 
@@ -454,22 +459,29 @@ select {
   display: none;
 }
 
-.diagnostic-drawer {
-  position: fixed;
-  z-index: 10;
-  inset-block: 4.25rem 1rem;
-  inset-inline-end: 1rem;
-  inline-size: min(22rem, calc(100% - 2rem));
+.diagnostic-panel {
   min-block-size: 0;
   padding: 1rem;
   overflow: auto;
-  border: 1px solid #d5d9df;
-  border-radius: 6px;
+  border-inline-start: 1px solid rgb(0 0 0 / 14%);
   background: var(--sidebar);
-  box-shadow: 0 8px 28px rgb(0 0 0 / 12%);
 }
 
-.diagnostic-drawer > header button {
+/* 横に並べると本文とプレビューが細くなりすぎる幅では、下に置く */
+@container preview (inline-size < 60rem) {
+  .panes {
+    grid-auto-flow: row;
+    grid-auto-rows: 40%;
+  }
+
+  .diagnostic-panel {
+    grid-column: 1 / -1;
+    border-inline-start: 0;
+    border-block-start: 1px solid rgb(0 0 0 / 14%);
+  }
+}
+
+.diagnostic-panel > header button {
   min-block-size: 2rem;
   border: 0;
   background: transparent;
@@ -477,7 +489,7 @@ select {
   cursor: pointer;
 }
 
-.diagnostic-drawer__fix-all {
+.diagnostic-panel__fix-all {
   inline-size: 100%;
   min-block-size: 2.25rem;
   margin-block-end: 0.5rem;
@@ -496,7 +508,7 @@ select {
   gap: 0.35rem;
 }
 
-.diagnostic-drawer > header,
+.diagnostic-panel > header,
 .mobile-sheet__header {
   display: flex;
   align-items: safe center;
@@ -505,7 +517,7 @@ select {
   margin-block-end: 1rem;
 }
 
-:where(.diagnostic-drawer, .mobile-sheet__header) h2 {
+:where(.diagnostic-panel, .mobile-sheet__header) h2 {
   margin: 0;
   font-size: 1rem;
 }
@@ -609,16 +621,16 @@ select {
 }
 
 @media (pointer: coarse) {
-  :where(.mobile-sheet, .diagnostic-drawer) button,
-  :where(.mobile-sheet, .diagnostic-drawer) input,
-  :where(.mobile-sheet, .diagnostic-drawer) select {
+  :where(.mobile-sheet, .diagnostic-panel) button,
+  :where(.mobile-sheet, .diagnostic-panel) input,
+  :where(.mobile-sheet, .diagnostic-panel) select {
     min-block-size: 2.75rem;
   }
 }
 
 @media (forced-colors: active) {
   .file-list__item[aria-current="page"],
-  .diagnostic-drawer,
+  .diagnostic-panel,
   .mobile-toolbar {
     border-color: Highlight;
   }
@@ -796,13 +808,6 @@ select {
   .app[data-sidebar] {
     grid-template-columns: minmax(0, 1fr);
   }
-
-  .diagnostic-drawer {
-    inset-block: auto max(0.75rem, env(safe-area-inset-bottom));
-    inset-inline-end: 0.75rem;
-    inline-size: calc(100% - 1.5rem);
-    max-block-size: 60dvb;
-  }
 }
 
 .file-name,
@@ -836,11 +841,11 @@ select {
   font-variant-numeric: tabular-nums;
 }
 
-.diagnostic-drawer [data-stale] {
+.diagnostic-panel [data-stale] {
   opacity: 0.55;
 }
 
-.diagnostic-drawer__failure {
+.diagnostic-panel__failure {
   margin-block: 0 0.75rem;
   color: #6b7280;
   font-size: 0.875rem;

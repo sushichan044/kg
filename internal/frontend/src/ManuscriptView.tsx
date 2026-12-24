@@ -181,7 +181,7 @@ export function ManuscriptView({
     failure !== null ||
     composed === null ||
     typography === undefined;
-  const [diagnosticDrawerOpen, setDiagnosticDrawerOpen] = useState(false);
+  const [diagnosticPanelOpen, setDiagnosticPanelOpen] = useState(false);
   const [settingsSheetOpen, setSettingsSheetOpen] = useState(false);
   const viewRef = useRef<NovelViewHandle>(null);
   const editorRef = useRef<ManuscriptEditorHandle>(null);
@@ -265,7 +265,7 @@ export function ManuscriptView({
         onZoomChange={changeZoom}
         onFitChange={enableFit}
         onDiagnosticsOpen={() => {
-          setDiagnosticDrawerOpen((open) => !open);
+          setDiagnosticPanelOpen((open) => !open);
         }}
       />
       <header className="mobile-toolbar">
@@ -297,7 +297,7 @@ export function ManuscriptView({
           label={`診断 ${diagnostics.length}件`}
           className="diagnostics-trigger"
           onClick={() => {
-            setDiagnosticDrawerOpen((open) => !open);
+            setDiagnosticPanelOpen((open) => !open);
           }}
         >
           <DiagnosticsIcon aria-hidden="true" /> <span>{diagnostics.length}</span>
@@ -358,50 +358,49 @@ export function ManuscriptView({
             <FailurePanel failure={failure} onRetry={manuscriptState.retry} />
           )}
         </section>
+        {diagnosticPanelOpen ? (
+          <aside className="diagnostic-panel" aria-label="診断">
+            <header>
+              <h2>診断</h2>
+              <IconButton
+                label="診断を閉じる"
+                onClick={() => {
+                  setDiagnosticPanelOpen(false);
+                }}
+              >
+                <CloseIcon aria-hidden="true" />
+              </IconButton>
+            </header>
+            {output?.proofreadFailure != null ? (
+              <p role="alert" className="diagnostic-panel__failure">
+                校正できませんでした: {ProofreadError.describe(output.proofreadFailure)}
+              </p>
+            ) : null}
+            {editable && fixableCount > 0 ? (
+              <button type="button" className="diagnostic-panel__fix-all" onClick={fixAll}>
+                {fixableCount}件をまとめて直す
+              </button>
+            ) : null}
+            {diagnostics.length === 0 && output?.proofreadFailure === null ? (
+              <p>指摘はありません</p>
+            ) : null}
+            <div data-stale={manuscriptState.pending ? "" : undefined}>
+              <DiagnosticList
+                diagnostics={diagnostics}
+                activeDiagnosticId={activeDiagnosticId}
+                onSelect={selectDiagnostic}
+                {...(editable
+                  ? {
+                      onFix: ({ id }) => {
+                        editorRef.current?.fixDiagnostic(id);
+                      },
+                    }
+                  : {})}
+              />
+            </div>
+          </aside>
+        ) : null}
       </div>
-
-      {diagnosticDrawerOpen ? (
-        <aside className="diagnostic-drawer" aria-label="診断">
-          <header>
-            <h2>診断</h2>
-            <IconButton
-              label="診断を閉じる"
-              onClick={() => {
-                setDiagnosticDrawerOpen(false);
-              }}
-            >
-              <CloseIcon aria-hidden="true" />
-            </IconButton>
-          </header>
-          {output?.proofreadFailure != null ? (
-            <p role="alert" className="diagnostic-drawer__failure">
-              校正できませんでした: {ProofreadError.describe(output.proofreadFailure)}
-            </p>
-          ) : null}
-          {editable && fixableCount > 0 ? (
-            <button type="button" className="diagnostic-drawer__fix-all" onClick={fixAll}>
-              {fixableCount}件をまとめて直す
-            </button>
-          ) : null}
-          {diagnostics.length === 0 && output?.proofreadFailure === null ? (
-            <p>指摘はありません</p>
-          ) : null}
-          <div data-stale={manuscriptState.pending ? "" : undefined}>
-            <DiagnosticList
-              diagnostics={diagnostics}
-              activeDiagnosticId={activeDiagnosticId}
-              onSelect={selectDiagnostic}
-              {...(editable
-                ? {
-                    onFix: ({ id }) => {
-                      editorRef.current?.fixDiagnostic(id);
-                    },
-                  }
-                : {})}
-            />
-          </div>
-        </aside>
-      ) : null}
 
       <Sheet
         open={settingsSheetOpen}
