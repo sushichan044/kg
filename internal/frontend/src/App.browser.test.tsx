@@ -204,26 +204,38 @@ const test = base.extend<Fixtures>({
   },
 });
 
-test("opens diagnostics over the manuscript without resizing the preview", async ({
-  renderApp,
-}) => {
+test.for([
+  { layout: "beside the panes", width: 1280 },
+  { layout: "below the panes", width: 1000 },
+  { layout: "below the pane on a phone", width: 390 },
+])(
+  "opens diagnostics $layout without covering the manuscript",
+  async ({ width }, { renderApp }) => {
+    await page.viewport(width, 800);
+    const screen = await renderApp();
+
+    await screen.getByRole("button", { name: "診断 4件" }).click();
+
+    const panel = screen.getByRole("complementary", { name: "診断" });
+    await expect.element(panel).toBeVisible();
+    const { left, top, right, bottom } = panel.element().getBoundingClientRect();
+    expect(right).toBeLessThanOrEqual(width);
+    expect(bottom).toBeLessThanOrEqual(800);
+    const panes = [...screen.container.querySelectorAll(".pane-editor, .pane-preview")]
+      .map((pane) => pane.getBoundingClientRect())
+      .filter((pane) => pane.width > 0);
+    expect(panes).not.toHaveLength(0);
+    for (const pane of panes) expect(pane.right <= left || pane.bottom <= top).toBe(true);
+  },
+);
+
+test("moves to the manuscript from a diagnostic", async ({ renderApp }) => {
   await page.viewport(1280, 800);
   const screen = await renderApp();
+  await screen.getByRole("button", { name: "診断 4件" }).click();
+  const panel = screen.getByRole("complementary", { name: "診断" });
 
-  const diagnosticsTrigger = screen.getByRole("button", { name: "診断 4件" });
-  await expect.element(diagnosticsTrigger).toBeVisible();
-  const preview = screen.container.querySelector(".kgv-viewport");
-  expect.assert(preview !== null);
-  const width = preview.getBoundingClientRect().width;
-
-  await diagnosticsTrigger.click();
-
-  const drawer = screen.getByRole("complementary", { name: "診断" });
-  await expect.element(drawer).toBeVisible();
-  expect(preview.getBoundingClientRect().width).toBe(width);
-  expect(screen.container.querySelector('[role="dialog"]')).toBeNull();
-
-  await drawer
+  await panel
     .getByRole("button", { name: /行.*列の本文へ移動/ })
     .nth(3)
     .click();
