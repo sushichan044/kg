@@ -13,7 +13,7 @@ import type { PDFDocumentProxy } from "pdfjs-dist";
 import pdfWorkerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
 import { createElement, createRef } from "react";
 import { expect, test as base } from "vite-plus/test";
-import { server } from "vite-plus/test/browser";
+import { commands, server } from "vite-plus/test/browser";
 import { render } from "vitest-browser-react";
 
 import { exportPdf } from "./export-pdf";
@@ -203,6 +203,27 @@ test("writes a PDF/X-1a file in black ink only", async ({ load }) => {
   );
   expect(new Set(colors)).toEqual(new Set(["0 g", "0 G"]));
 });
+
+// 中身は CI が scripts/check-pdf で、kg の外の検証ツールに確かめさせる
+test.for([
+  { fontPreset: "mincho", bleedMm: 0 },
+  { fontPreset: "genei-koburi", bleedMm: 3 },
+] as const)(
+  "saves a $fontPreset sample for the external validators",
+  async ({ fontPreset, bleedMm }, { load }) => {
+    const typography = await load(fontPreset);
+    const composed = compose({ typography });
+
+    const result = await exportPdf({ composed, typography, title: "見本", bleedMm });
+
+    expect.assert(result.ok);
+    await commands.writeFile(
+      `${server.config.root}/.vitest/pdf/${server.browser}-${fontPreset}.pdf`,
+      Array.from(result.value, (byte) => String.fromCodePoint(byte)).join(""),
+      "latin1",
+    );
+  },
+);
 
 test.for([
   { bleedMm: undefined, media: [148, 210], trim: [0, 0, 148, 210] },

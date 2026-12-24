@@ -1,13 +1,13 @@
 import { FontPreset, ManuscriptResult } from "@sushichan044/kg-core";
 import type { NovelComposedManuscript } from "@sushichan044/kg-core";
 
+import { subsetFont } from "./font-subset";
 import { createHarfBuzzShaper } from "./harfbuzz-shaper";
 import { createPagePlacer } from "./page-glyphs";
 import type { PlacedGlyph } from "./page-glyphs";
 import { pageSideAt } from "./page-style";
 import { createPdfWriter, pdfText } from "./pdf-writer";
 import type { PdfRef, PdfWriter } from "./pdf-writer";
-import { subsetTrueType } from "./truetype-subset";
 import type { RenderTypography } from "./typography";
 
 export type ExportPdfOptions = Readonly<{
@@ -115,7 +115,7 @@ async function embedFont(
   used: ReadonlySet<number>,
 ): Promise<PdfRef> {
   const glyphs = [...used].sort((left, right) => left - right);
-  const subset = subsetTrueType(file, glyphs);
+  const subset = await subsetFont(file, glyphs);
   const fullName = `${subsetTag(glyphs)}+${name}`;
   const program = await pdf.addStream(subset.data, `/Length1 ${subset.data.length}`);
   const descriptor = pdf.add(
