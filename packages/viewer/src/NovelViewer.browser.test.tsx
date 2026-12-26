@@ -1153,6 +1153,62 @@ test("shows a blank page until the first result, and keeps the zoom", async () =
   );
 });
 
+test("draws the text frames with the result, and redraws only what changes", async () => {
+  const parsed = parseManuscript("本文");
+  expect.assert(parsed.ok);
+  const { value: manuscript } = parsed;
+  const settingsOf = (text: string): NovelCompositionSettings => ({
+    ...NovelCompositionSettings.defaults,
+    frames: [
+      {
+        page: "first",
+        text,
+        rightMm: 0,
+        topMm: 0,
+        widthMm: 10,
+        heightMm: 40,
+        fontSizeQ: 16,
+        linePitchQ: 24,
+      },
+    ],
+  });
+  const typography = {
+    fontFaces: [],
+    fontPreset: NovelCompositionSettings.defaults.appearance.fontPreset,
+    fontFamily: "serif",
+    dispose: () => {},
+  };
+  const viewer = (text: string, ready = true) => {
+    const settings = settingsOf(text);
+    const result = composeManuscript(manuscript, { composer: novelComposer, settings });
+    expect.assert(result.ok);
+    return (
+      <NovelViewer
+        composed={ready ? result.value : null}
+        settings={settings}
+        typography={typography}
+      />
+    );
+  };
+  const frames = (container: Element) =>
+    Array.from(container.querySelectorAll(".kgv-text-frame"), (frame) =>
+      Array.from(frame.querySelectorAll(".kgv-glyph"), drawnText).join(""),
+    );
+
+  const screen = await render(viewer("題名", false));
+  const blank = frames(screen.container);
+  await screen.rerender(viewer("題名"));
+  const first = frames(screen.container);
+  const text = screen.container.querySelector(".kgv-page-text");
+  await screen.rerender(viewer("別の題"));
+
+  expect(blank).toEqual([]);
+  expect(first).toEqual(["題名"]);
+  expect(frames(screen.container)).toEqual(["別の題"]);
+  expect.assert(text !== null);
+  expect(drawnText(text).trim()).toBe("別の題\n本文");
+});
+
 test("fits a page of another paper size before it is painted", async ({ onTestFinished }) => {
   const viewer = (paper: "a5" | "a6") => (
     <NovelViewer

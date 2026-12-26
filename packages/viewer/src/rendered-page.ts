@@ -1,11 +1,11 @@
 import { ManuscriptRange } from "@sushichan044/kg-core";
 import type {
+  ComposedTextFrame,
   SingleGlyphUnit,
   AnnotationPlacement,
   ComposedAnnotationFragment,
   ManuscriptDiagnostic,
   NovelLine,
-  NovelPage,
   PresentationKind,
 } from "@sushichan044/kg-core";
 
@@ -45,13 +45,13 @@ type RenderedSpace = Readonly<{
   advanceEm: number;
   suppressed: boolean;
 }>;
-type EmphasisMark = Readonly<{
+export type EmphasisMark = Readonly<{
   key: string;
   mark: string;
   placement: AnnotationPlacement;
 }>;
 
-type RenderedLine = Readonly<{
+export type RenderedLine = Readonly<{
   id: string;
   line: NovelLine;
   bands: readonly DiagnosticBand[];
@@ -59,28 +59,40 @@ type RenderedLine = Readonly<{
   marks: readonly EmphasisMark[];
 }>;
 
+export type RenderedFrame = Omit<ComposedTextFrame, "lines"> &
+  Readonly<{ lines: ReadonlyArray<RenderedLine & Readonly<{ offsetEm: number }>> }>;
+
 export type RenderedPage = Readonly<{
+  /**
+   * 読み上げ用の文字。枠の文字も含む
+   */
   text: string;
+  frames: readonly RenderedFrame[];
   diagnosticIds: ReadonlySet<string>;
   stages: ReadonlyArray<Readonly<{ id: string; lines: readonly RenderedLine[] }>>;
 }>;
 
-function pageText(page: NovelPage): string {
-  return page.stages
-    .flatMap(({ lines }) =>
-      lines.map(({ items }) =>
-        items
-          .flatMap((item) =>
-            item.kind === "glyph" ||
-            item.kind === "combined-glyph" ||
-            (item.kind === "glue" && item.origin === "source")
-              ? [item.value]
-              : [],
-          )
-          .join(""),
-      ),
+function linesText(lines: readonly NovelLine[]): string {
+  return lines
+    .map(({ items }) =>
+      items
+        .flatMap((item) =>
+          item.kind === "glyph" ||
+          item.kind === "combined-glyph" ||
+          (item.kind === "glue" && item.origin === "source")
+            ? [item.value]
+            : [],
+        )
+        .join(""),
     )
     .join("\n");
+}
+
+function pageText({ page, frames }: PageContent): string {
+  return [
+    ...frames.map(({ lines }) => linesText(lines.map(({ line }) => line))),
+    linesText(page.stages.flatMap(({ lines }) => lines)),
+  ].join("\n");
 }
 
 export function annotationKey(annotation: ComposedAnnotationFragment): string {
@@ -253,19 +265,47 @@ function lineDiagnostics(
   return { bands: assignBandLanes(placed), cells };
 }
 
+function renderLine(
+  line: NovelLine,
+  index: number,
+  diagnostics: readonly ManuscriptDiagnostic[],
+): RenderedLine {
+  const { bands, cells } = lineDiagnostics(line, diagnostics);
+  return { id: `line:${index}`, line, bands, cells, marks: emphasisMarks(line) };
+}
+
+function renderFrame(
+  frame: Omit<ComposedTextFrame, "lines">,
+  lines: ComposedTextFrame["lines"],
+): RenderedFrame {
+  return {
+    ...frame,
+    // 枠の文字は原稿に無いので、診断は付かない
+    lines: lines.map(({ offsetEm, line }, index) =>
+      Object.assign(renderLine(line, index, []), { offsetEm }),
+    ),
+  };
+}
+
 /**
  * 組版結果の 1 ページを、描く要素の並びに直す。
  */
-export function renderPage({ page, diagnostics }: PageContent): RenderedPage {
+export function renderPage(content: PageContent): RenderedPage {
+  const { page, frames, diagnostics } = content;
   const own = pageDiagnostics(page, diagnostics);
   const diagnosticIds = new Set<string>();
   const stages = page.stages.map((stage, stageIndex) => ({
     id: `stage:${stageIndex}`,
     lines: stage.lines.map((line, lineIndex) => {
-      const { bands, cells } = lineDiagnostics(line, own);
-      for (const { diagnostic } of bands) diagnosticIds.add(diagnostic.id);
-      return { id: `line:${lineIndex}`, line, bands, cells, marks: emphasisMarks(line) };
+      const rendered = renderLine(line, lineIndex, own);
+      for (const { diagnostic } of rendered.bands) diagnosticIds.add(diagnostic.id);
+      return rendered;
     }),
   }));
-  return { text: pageText(page), diagnosticIds, stages };
+  return {
+    text: pageText(content),
+    frames: frames.map(({ lines, ...frame }) => renderFrame(frame, lines)),
+    diagnosticIds,
+    stages,
+  };
 }

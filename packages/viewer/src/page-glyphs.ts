@@ -4,9 +4,10 @@ import type { ShapeRequest } from "@sushichan044/kg-core/plugin";
 import { annotationsForRange } from "./annotations";
 import { glyphOrientation } from "./glyphs";
 import type { HarfBuzzShaper, ShapedGlyph } from "./harfbuzz-shaper";
+import { pageContentAt } from "./page-content";
 import { folioPlacement } from "./page-style";
 import { renderPage } from "./rendered-page";
-import type { RenderedCell } from "./rendered-page";
+import type { RenderedCell, RenderedLine } from "./rendered-page";
 import { splitUprightHalfwidth } from "./upright-halfwidth";
 
 /**
@@ -80,8 +81,9 @@ export function createPagePlacer({
 }>): (index: number, side: "left" | "right", pageNumber: number | null) => PageGlyphs {
   const {
     settings: { flow },
-    layout: { geometry, pages },
+    layout,
   } = composed;
+  const { geometry } = layout;
   const cell = geometry.cellSizeMm;
   const { baselineEm } = shaper;
   const { features, westernKerning } = font.rendering;
@@ -105,8 +107,8 @@ export function createPagePlacer({
   };
 
   return (index, side, pageNumber) => {
-    const page = pages[index];
-    if (page === undefined) throw new RangeError(`There is no page ${index}`);
+    const content = pageContentAt(layout, index);
+    if (content === undefined) throw new RangeError(`There is no page ${index}`);
     const placed: PlacedGlyph[] = [];
     const missing: string[] = [];
 
@@ -196,56 +198,83 @@ export function createPagePlacer({
       }
     };
 
-    const drawCell = (item: RenderedCell, style: Style, centerMm: number, lineTopMm: number) => {
-      const topMm = lineTopMm + item.offsetEm * cell;
-      const heightMm = item.advanceEm * cell;
+    const drawCell = (
+      item: RenderedCell,
+      style: Style,
+      cellMm: number,
+      centerMm: number,
+      lineTopMm: number,
+    ) => {
+      const topMm = lineTopMm + item.offsetEm * cellMm;
+      const heightMm = item.advanceEm * cellMm;
       if (item.horizontal !== null) {
-        const run = { text: item.horizontal.text, sizeMm: cell, style };
+        const run = { text: item.horizontal.text, sizeMm: cellMm, style };
         const glyphs = shape(run.text, "horizontal", western, style);
         const scaleX = Math.min(1, 1 / item.horizontal.advanceEm);
-        const leftMm = centerMm - (advanceOf(glyphs) / 2) * scaleX * cell;
-        drawHorizontal(run, glyphs, leftMm, topMm + (heightMm - cell) / 2, scaleX);
+        const leftMm = centerMm - (advanceOf(glyphs) / 2) * scaleX * cellMm;
+        drawHorizontal(run, glyphs, leftMm, topMm + (heightMm - cellMm) / 2, scaleX);
         return;
       }
-      const run = { text: item.drawnText, sizeMm: cell, style };
+      const run = { text: item.drawnText, sizeMm: cellMm, style };
       if (glyphOrientation(item.drawnText, item.presentation) === "sideways")
         drawSideways(run, centerMm, topMm, heightMm);
       else drawUpright(run, centerMm, topMm, heightMm);
     };
 
+    // こまの大きさが cellMm の行を、右上を (rightMm, topMm) に合わせて描く
+    const drawLine = (
+      { line, cells, marks }: RenderedLine,
+      cellMm: number,
+      rightMm: number,
+      topMm: number,
+    ) => {
+      const centerMm = rightMm - cellMm / 2;
+      for (const item of cells) {
+        if (item.kind === "space") continue;
+        const annotations = annotationsForRange(line, item.range);
+        const style = {
+          bold: annotations.some(({ kind }) => kind === "bold"),
+          slant: annotations.some(({ kind }) => kind === "italic"),
+        };
+        drawCell(item, style, cellMm, centerMm, topMm);
+      }
+      const readings = line.annotations.flatMap((annotation) =>
+        annotation.kind === "ruby"
+          ? annotation.readingItems.map(({ value, placement }) => ({ text: value, placement }))
+          : [],
+      );
+      const emphasis = marks.map(({ mark, placement }) => ({ text: mark, placement }));
+      for (const { text, placement } of [...readings, ...emphasis]) {
+        const sizeMm = placement.blockSizeEm * cellMm;
+        drawUpright(
+          { text, sizeMm, style: PLAIN },
+          // ルビと圏点の行送りの向きの位置は、行の右端から左へ測る
+          rightMm - (placement.blockOffsetEm + placement.blockSizeEm / 2) * cellMm,
+          topMm + placement.inlineSpan.offsetEm * cellMm,
+          placement.inlineSpan.advanceEm * cellMm,
+        );
+      }
+    };
+
+    const { stages, frames } = renderPage(content);
     const leftMm = side === "right" ? geometry.innerMm : geometry.outerMm;
     let stageTopMm = geometry.topMm;
-    for (const { lines } of renderPage({ page, diagnostics: [] }).stages) {
-      for (const [lineIndex, { line, cells, marks }] of lines.entries()) {
+    for (const { lines } of stages) {
+      for (const [lineIndex, line] of lines.entries()) {
         const lineLeftMm = leftMm + (lines.length - 1 - lineIndex) * (cell + geometry.lineGapMm);
-        for (const item of cells) {
-          if (item.kind === "space") continue;
-          const annotations = annotationsForRange(line, item.range);
-          const style = {
-            bold: annotations.some(({ kind }) => kind === "bold"),
-            slant: annotations.some(({ kind }) => kind === "italic"),
-          };
-          drawCell(item, style, lineLeftMm + cell / 2, stageTopMm);
-        }
-        const readings = line.annotations.flatMap((annotation) =>
-          annotation.kind === "ruby"
-            ? annotation.readingItems.map(({ value, placement }) => ({ text: value, placement }))
-            : [],
-        );
-        const emphasis = marks.map(({ mark, placement }) => ({ text: mark, placement }));
-        for (const { text, placement } of [...readings, ...emphasis]) {
-          const sizeMm = placement.blockSizeEm * cell;
-          drawUpright(
-            { text, sizeMm, style: PLAIN },
-            // ルビと圏点の行送りの向きの位置は、行の右端から左へ測る
-            lineLeftMm + cell - (placement.blockOffsetEm + placement.blockSizeEm / 2) * cell,
-            stageTopMm + placement.inlineSpan.offsetEm * cell,
-            placement.inlineSpan.advanceEm * cell,
-          );
-        }
+        drawLine(line, cell, lineLeftMm + cell, stageTopMm);
       }
       stageTopMm += flow.lineLengthEm * cell + geometry.stageGapMm;
     }
+    const rightMm = leftMm + geometry.contentWidthMm;
+    for (const frame of frames)
+      for (const [lineIndex, line] of frame.lines.entries())
+        drawLine(
+          line,
+          frame.cellSizeMm,
+          rightMm - frame.rightMm - lineIndex * frame.linePitchMm,
+          geometry.topMm + frame.topMm + line.offsetEm * frame.cellSizeMm,
+        );
 
     if (pageNumber === null) return { glyphs: placed, missing };
     const { sizeMm, topMm } = folioPlacement(geometry);

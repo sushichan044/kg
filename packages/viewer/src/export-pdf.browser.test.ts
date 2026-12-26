@@ -5,7 +5,7 @@ import {
   NovelCompositionSettings,
   parseManuscript,
 } from "@sushichan044/kg-core";
-import type { FontPresetId, PageSpacing } from "@sushichan044/kg-core";
+import type { FontPresetId, PageSpacing, TextFrame } from "@sushichan044/kg-core";
 import { snapdom } from "@zumer/snapdom";
 import { getDocument, GlobalWorkerOptions } from "pdfjs-dist";
 import type { PDFDocumentProxy } from "pdfjs-dist";
@@ -34,8 +34,10 @@ const SCREEN_ZOOM = 400;
 const POINTS_PER_MM = 72 / 25.4;
 
 // 同じ位置とみなすずれ（画素） Linux の WebKit は、最小の HTML でも縦組みの正立の字だけを
-// 字の大きさの 0.12 倍（約 3 画素）右下に描く。書体の値に合うのは Chromium と PDF のほう
-const REACH = server.browser === "webkit" ? 4 : 2;
+// 字の大きさの 0.12 倍右下に描く。書体の値に合うのは Chromium と PDF のほう
+const reachFor = (fontSizeQ: number) =>
+  server.browser === "webkit" ? Math.ceil(((0.12 * fontSizeQ) / 4 / 25.4) * DPI) + 1 : 2;
+const REACH = reachFor(NovelCompositionSettings.defaults.appearance.fontSizeQ);
 
 // 描き方の分かれる字を、ひととおり入れる
 const SOURCE = `　[[rb:吾輩 > わがはい]]は[b:太い猫word]で[i:斜めの犬slant]ある。名前は、まだ無い。
@@ -44,7 +46,13 @@ const SOURCE = `　[[rb:吾輩 > わがはい]]は[b:太い猫word]で[i:斜め�
 　2026年12月、OKとEnglish wordsを100回。ｶﾞｷﾞとあ゙ッ。
 　（括弧）と〝引用〟、ゃゅょっァィゥ、${"長い段落を続ける。".repeat(160)}`;
 
-type Subject = Readonly<{ typography: ReadyTypography; source?: string; spacing?: PageSpacing }>;
+type Subject = Readonly<{
+  typography: ReadyTypography;
+  source?: string;
+  spacing?: PageSpacing;
+  leading?: number;
+  frames?: readonly TextFrame[];
+}>;
 
 const test = base.extend<{
   load: (fontPreset: FontPresetId) => Promise<ReadyTypography>;
@@ -61,7 +69,7 @@ const test = base.extend<{
   },
 });
 
-function compose({ typography, source = SOURCE, spacing }: Subject) {
+function compose({ typography, source = SOURCE, spacing, leading = 0, frames = [] }: Subject) {
   const standard = NovelCompositionSettings.forPaper("a5", NovelCompositionSettings.defaults);
   const placed =
     spacing === undefined
@@ -76,6 +84,8 @@ function compose({ typography, source = SOURCE, spacing }: Subject) {
     settings: {
       ...base,
       appearance: { ...base.appearance, fontPreset: typography.fontPreset },
+      offsets: { ...base.offsets, document: { leading, trailing: 0 } },
+      frames,
     },
   });
   expect.assert(composed.ok);
@@ -348,4 +358,99 @@ test("rejects a negative bleed", async ({ load }) => {
   });
 
   await expect(result).rejects.toThrow(RangeError);
+});
+
+// 左右どちらのページでも、折り返しても、字の大きさが本文と違っても、画面と同じ位置に描く
+test.for([
+  { fontPreset: "mincho", startPageSide: "right" },
+  { fontPreset: "genei-koburi", startPageSide: "left" },
+] as const)(
+  "draws text frames in $fontPreset on the $startPageSide page as the screen does",
+  { timeout: 60_000 },
+  async ({ fontPreset, startPageSide }, { load }) => {
+    const typography = await load(fontPreset);
+    const shared = { page: "first", topMm: 0, heightMm: 80, linePitchQ: 24 } as const;
+    const composed = compose({
+      typography,
+      source: "本文です。",
+      leading: 6,
+      frames: [
+        {
+          ...shared,
+          text: "吾輩は“猫”である！？　Hello World、ｶﾞｷﾞと12月のあ゙ッ――長い題名を折り返す",
+          rightMm: -1,
+          widthMm: 14,
+          fontSizeQ: 18,
+        },
+        { ...shared, text: "夏目漱石", rightMm: 18, widthMm: 5, fontSizeQ: 10, align: "end" },
+      ],
+    });
+    expect(composed.layout.frames[0]?.lines.length).toBeGreaterThan(1);
+
+    const { pdf } = await exported({ composed, typography, title: "見本", startPageSide });
+
+    const printed = await drawPdfPage(pdf, 0);
+    const screen = await drawScreenPage(composed, typography, { index: 0, startPageSide }, printed);
+    expect(strayRatio(printed, screen, reachFor(18))).toBeLessThan(0.001);
+    expect(strayRatio(screen, printed, reachFor(18))).toBeLessThan(0.001);
+  },
+);
+
+test("draws a text frame of the body's size as the manuscript's own text", async ({ load }) => {
+  const typography = await load("genei-koburi");
+  const written = compose({ typography, source: "題名（猫）\n\nEnglish\n\n本文です。" });
+  const { cellSizeMm, fontSizeQ, lineGapMm } = written.layout.geometry;
+  const pitchMm = cellSizeMm + lineGapMm;
+  const frame = {
+    page: "first",
+    topMm: 0,
+    widthMm: cellSizeMm,
+    heightMm: cellSizeMm * 27,
+    fontSizeQ,
+    linePitchQ: pitchMm * 4,
+  } as const;
+  const reserved = compose({
+    typography,
+    source: "本文です。",
+    leading: 4,
+    frames: [
+      { ...frame, text: "題名（猫）", rightMm: 0 },
+      { ...frame, text: "English", rightMm: pitchMm * 2 },
+    ],
+  });
+
+  const framed = await exported({ composed: reserved, typography, title: "見本" });
+  const plain = await exported({ composed: written, typography, title: "見本" });
+
+  const actual = await drawPdfPage(framed.pdf, 0);
+  const expected = await drawPdfPage(plain.pdf, 0);
+  expect(strayRatio(actual, expected, 1)).toBe(0);
+  expect(strayRatio(expected, actual, 1)).toBe(0);
+});
+
+test("reports the characters of a text frame that the font cannot embed", async ({ load }) => {
+  const typography = await load("mincho");
+  const composed = compose({
+    typography,
+    source: "本文です。",
+    frames: [
+      {
+        page: "first",
+        text: "猫🐈",
+        rightMm: 0,
+        topMm: 0,
+        widthMm: 10,
+        heightMm: 80,
+        fontSizeQ: 16,
+        linePitchQ: 24,
+      },
+    ],
+  });
+
+  const result = await exportPdf({ composed, typography, title: "見本" });
+
+  expect(result).toEqual({
+    ok: false,
+    error: { kind: "missing-glyphs", glyphs: [{ text: "🐈", pages: [0] }] },
+  });
 });

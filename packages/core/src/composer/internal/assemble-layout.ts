@@ -1,4 +1,5 @@
 import { ManuscriptRange } from "../../range/manuscript-range";
+import type { ComposedTextFrame } from "../composed-text-frame";
 import type { NovelCompositionSettings } from "../composition-settings";
 import { ManuscriptGeometry } from "../manuscript-geometry";
 import { NovelLayout } from "../novel-layout";
@@ -95,6 +96,7 @@ export function assembledOf(layout: NovelLayout): AssembledLayout | undefined {
 
 export function assembleLayout(
   paragraphs: readonly PlacedParagraph[],
+  frames: readonly ComposedTextFrame[],
   characters: number,
   settings: NovelCompositionSettings,
   previous?: AssembledLayout,
@@ -110,6 +112,7 @@ export function assembleLayout(
     pages,
     layout: NovelLayout.trust({
       pages: pages.map(({ page }) => page),
+      frames,
       geometry: ManuscriptGeometry.of(settings.flow, settings.appearance, settings.page),
       stats: { chars: characters, sourceLines: paragraphs.length, pages: pages.length },
     }),

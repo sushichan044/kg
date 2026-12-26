@@ -70,6 +70,7 @@ const b5 = NovelCompositionSettings.forPaper("jis-b5", {
 | `flow`                  | Characters per line, lines per column block (段), and column blocks per page |
 | `page`                  | Margins and gaps in millimeters                                              |
 | `offsets`               | Blank lines kept before and after the document, each page, and each block    |
+| `frames`                | Text placed on the page apart from the manuscript, such as a title. Optional |
 
 On A5 and A6, `forPaper` uses a set `flow`, `page`, and `fontSizeQ`. On other sizes, it
 centers the text on the page. `composeManuscript` returns an error if the text area
@@ -101,6 +102,44 @@ if (placed.ok) {
 
 `fillMargins` takes the same arguments, but picks the characters per line and the lines that
 fill the area. Here it gives 28 characters and 24 lines.
+
+### Text frames
+
+A text frame puts vertical text on the first page, apart from the manuscript. Use frames for a
+title and an author:
+
+```ts
+const settings: NovelCompositionSettings = {
+  ...defaults,
+  offsets: { ...defaults.offsets, document: { leading: 4, trailing: 0 } },
+  frames: [
+    {
+      page: "first",
+      text: "吾輩は猫である",
+      rightMm: 0,
+      topMm: 0,
+      widthMm: 10,
+      heightMm: 80,
+      fontSizeQ: 18,
+      linePitchQ: 24,
+    },
+  ],
+};
+```
+
+| Field                 | Description                                                                                                      |
+| --------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `page`                | `"first"`                                                                                                        |
+| `text`                | Plain text. It folds at the height of the frame, and a line break starts a new line                              |
+| `rightMm`, `topMm`    | Distance from the top right corner of the text area to that of the frame. Negative values reach into the margins |
+| `widthMm`, `heightMm` | Size of the frame. It must hold at least one character                                                           |
+| `fontSizeQ`           | Font size in Q. The font is the one in `appearance`                                                              |
+| `linePitchQ`          | Distance from the center of one line to the next in Q                                                            |
+| `align`               | Place lines at the `"start"` (top), `"center"`, or `"end"` (bottom) of the frame. Default: `"start"`             |
+
+- The manuscript does not flow around a frame. Leave room for it with `offsets`.
+- `layout.frames` holds the typeset frames in the same order. `overflows` is `true` when the
+  lines do not fit in the width. They are still drawn.
 
 ## Proofreading
 

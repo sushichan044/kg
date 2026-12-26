@@ -2,6 +2,7 @@ import type { NovelComposedManuscript } from "@sushichan044/kg-core";
 import type { Ref } from "react";
 
 import { NovelPage } from "./NovelPage";
+import { pageContentAt } from "./page-content";
 import { pageSideAt, pageStyle } from "./page-style";
 import type { RenderTypography } from "./typography";
 
@@ -68,8 +69,8 @@ export function ManuscriptPage({
   ref,
 }: ManuscriptPageProps) {
   const { pages } = composed.layout;
-  const page = pages[index];
-  if (page === undefined) return null;
+  const content = pageContentAt(composed.layout, index);
+  if (content === undefined) return null;
   if (typography.fontPreset !== composed.settings.appearance.fontPreset)
     return <p role="alert">書体と組版設定が一致しません。</p>;
   return (
@@ -82,7 +83,7 @@ export function ManuscriptPage({
     >
       <NovelPage
         {...NO_INTERACTION}
-        content={{ page, diagnostics: [] }}
+        content={content}
         pageIndex={index}
         pageCount={pages.length}
         pageNumber={showPageNumber ? startPageNumber + index : null}
