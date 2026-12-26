@@ -1,8 +1,7 @@
-import type { NovelCompositionSettings } from "@sushichan044/kg-core";
 import type { BuiltInRuleEntries } from "@sushichan044/kg-core/lint";
 
 import { assertNever } from "./lib/assert-never";
-import type { ManuscriptNotation, ManuscriptPreferences } from "./lib/storage";
+import type { ManuscriptNotation, ManuscriptPreferences, PageLayout } from "./lib/storage";
 
 export type ManuscriptState = Readonly<{
   preferences: ManuscriptPreferences;
@@ -10,7 +9,7 @@ export type ManuscriptState = Readonly<{
 }>;
 
 export type ManuscriptAction =
-  | Readonly<{ kind: "composition.replace"; composition: NovelCompositionSettings }>
+  | Readonly<{ kind: "layout.replace"; layout: PageLayout }>
   | Readonly<{ kind: "grid-visibility.replace"; showGrid: boolean }>
   | Readonly<{ kind: "editor-visibility.replace"; editor: boolean }>
   | Readonly<{ kind: "spread.replace"; spread: boolean }>
@@ -22,6 +21,7 @@ export type ManuscriptAction =
   | Readonly<{ kind: "start-page-number.replace"; startPageNumber: number }>
   | Readonly<{ kind: "image-format.replace"; imageFormat: ManuscriptPreferences["imageFormat"] }>
   | Readonly<{ kind: "notation.replace"; notation: ManuscriptNotation }>
+  | Readonly<{ kind: "bleed.replace"; bleedMm: ManuscriptPreferences["bleedMm"] }>
   | Readonly<{ kind: "rules.replace"; rules: BuiltInRuleEntries }>
   | Readonly<{ kind: "zoom.replace"; zoom: number; fit: boolean }>
   | Readonly<{ kind: "diagnostic.select"; id: string | null }>;
@@ -31,10 +31,10 @@ export function manuscriptReducer(
   action: ManuscriptAction,
 ): ManuscriptState {
   switch (action.kind) {
-    case "composition.replace": {
+    case "layout.replace": {
       return {
         ...state,
-        preferences: { ...state.preferences, composition: action.composition },
+        preferences: { ...state.preferences, ...action.layout },
         activeDiagnosticId: null,
       };
     }
@@ -77,6 +77,9 @@ export function manuscriptReducer(
     }
     case "image-format.replace": {
       return { ...state, preferences: { ...state.preferences, imageFormat: action.imageFormat } };
+    }
+    case "bleed.replace": {
+      return { ...state, preferences: { ...state.preferences, bleedMm: action.bleedMm } };
     }
     case "rules.replace": {
       return { ...state, preferences: { ...state.preferences, rules: action.rules } };

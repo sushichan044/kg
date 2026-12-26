@@ -166,6 +166,8 @@ export function App() {
         }}
         notation={manuscript.preferences.notation}
         composition={manuscript.preferences.composition}
+        margins={manuscript.preferences.margins}
+        bleedMm={manuscript.preferences.bleedMm}
         spread={manuscript.preferences.spread}
         startPageSide={manuscript.preferences.startPageSide}
         showPageNumber={manuscript.preferences.showPageNumber}
@@ -176,8 +178,11 @@ export function App() {
         onNotationChange={(notation) => {
           commitPreferenceAction({ kind: "notation.replace", notation });
         }}
-        onCompositionChange={(composition) => {
-          commitPreferenceAction({ kind: "composition.replace", composition });
+        onBleedChange={(bleedMm) => {
+          commitPreferenceAction({ kind: "bleed.replace", bleedMm });
+        }}
+        onLayoutChange={(layout) => {
+          commitPreferenceAction({ kind: "layout.replace", layout });
         }}
         onGridChange={(showGrid) => {
           commitPreferenceAction({ kind: "grid-visibility.replace", showGrid });

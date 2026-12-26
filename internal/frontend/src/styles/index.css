@@ -391,6 +391,7 @@ select {
   padding: 0.35rem;
 }
 
+.settings-group p,
 .fixed-format p {
   margin: 0;
   font-size: 0.85rem;

@@ -8,6 +8,7 @@ export type ExportRequest = Readonly<{
   startPageSide: "left" | "right";
   showPageNumber: boolean;
   startPageNumber: number;
+  bleedMm: number;
   format: PageImageFormat;
   filename: string;
 }>;

@@ -195,6 +195,7 @@ export function ManuscriptView({
       startPageSide: manuscript.preferences.startPageSide,
       showPageNumber: manuscript.preferences.showPageNumber,
       startPageNumber: manuscript.preferences.startPageNumber,
+      bleedMm: manuscript.preferences.bleedMm,
       format: manuscript.preferences.imageFormat,
       filename: file.path.split("/").at(-1) ?? "pages",
     });

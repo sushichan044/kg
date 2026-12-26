@@ -23,6 +23,7 @@ export { NovelFlowSettings } from "./composer/novel-flow-settings";
 export { ManuscriptOffsets } from "./composer/manuscript-offsets";
 export { ManuscriptAppearanceSettings } from "./appearance/appearance-settings";
 export { ManuscriptPageSettings } from "./composer/page-settings";
+export type { PageMargins } from "./composer/page-settings";
 export { FontPreset } from "./appearance/font-preset";
 export { prepareTextForFont, prepareManuscriptForFont } from "./appearance/font-preparation";
 export type { PreparedFontManuscript } from "./appearance/font-preparation";

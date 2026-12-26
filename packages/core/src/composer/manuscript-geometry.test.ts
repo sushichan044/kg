@@ -51,9 +51,6 @@ describe("physical page dimensions", () => {
     const composed = composeManuscript(parsed.value, { composer: novelComposer, settings });
     expect.assert(composed.ok);
     expect(composed.value.layout.stats.pages).toBe(2);
-    expect(rejection({ ...settings, appearance: { ...settings.appearance, fontSizeQ: 13 } })).toBe(
-      "InvalidSettings",
-    );
   });
 
   test.each(["topMm", "bottomMm", "innerMm", "outerMm", "lineGapMm", "stageGapMm"] as const)(
@@ -65,25 +62,46 @@ describe("physical page dimensions", () => {
     },
   );
 
-  test.each(["lineLengthEm", "linesPerStage", "stagesPerPage"] as const)(
-    "rejects changes to the A5 %s",
-    (key) => {
-      expect(rejection({ ...a5, flow: { ...a5.flow, [key]: a5.flow[key] + 1 } })).toBe(
-        "InvalidSettings",
-      );
-    },
-  );
+  test.each(["a5", "a6"] as const)("keeps the %s format for its own margins", (paperSize) => {
+    const settings = NovelCompositionSettings.forPaper(paperSize, a5);
 
-  test("rejects another font size on A5", () => {
-    expect(rejection({ ...a5, appearance: { ...a5.appearance, fontSizeQ: 13 } })).toBe(
-      "InvalidSettings",
-    );
+    const fitted = NovelCompositionSettings.forMargins(settings.page, settings);
+
+    expect(fitted.flow).toEqual(settings.flow);
+    expect(fitted.page.lineGapMm).toBeCloseTo(settings.page.lineGapMm, 10);
+    expect(fitted.page.stageGapMm).toBeCloseTo(settings.page.stageGapMm, 10);
+    expect(fitted.page.bottomMm).toBeCloseTo(settings.page.bottomMm, 10);
+    expect(NovelCompositionSettings.is(fitted)).toBe(true);
   });
 
-  test("rejects a geometrically consistent alternative to the fixed A5 format", () => {
-    expect(rejection({ ...a5, page: { ...a5.page, topMm: 13, bottomMm: 15.55 } })).toBe(
-      "InvalidSettings",
-    );
+  test("fills the area inside the given margins", () => {
+    const margins = { topMm: 10, bottomMm: 10, innerMm: 15, outerMm: 10 };
+
+    const fitted = NovelCompositionSettings.forMargins(margins, a5);
+
+    expect(NovelCompositionSettings.is(fitted)).toBe(true);
+    expect(fitted.flow).toEqual({ lineLengthEm: 28, linesPerStage: 24, stagesPerPage: 2 });
+    expect(fitted.page).toMatchObject(margins);
+    expect(fitted.page.lineGapMm).toBeCloseTo((123 - 24 * 3.175) / 23, 10);
+    expect(fitted.page.stageGapMm).toBeCloseTo(190 - 56 * 3.175, 10);
+    expect(fitted.appearance).toEqual(a5.appearance);
+  });
+
+  test("leaves the rest of a single stage in the bottom margin", () => {
+    const settings = NovelCompositionSettings.forPaper("a6", a5);
+    const margins = { topMm: 10, bottomMm: 10, innerMm: 15, outerMm: 10 };
+
+    const fitted = NovelCompositionSettings.forMargins(margins, settings);
+
+    expect(NovelCompositionSettings.is(fitted)).toBe(true);
+    expect(fitted.flow.lineLengthEm).toBe(42);
+    expect(fitted.page).toMatchObject({ topMm: 10, bottomMm: 12, innerMm: 15, outerMm: 10 });
+  });
+
+  test("rejects margins that leave no room for the text", () => {
+    const margins = { topMm: 10, bottomMm: 10, innerMm: 70, outerMm: 60 };
+
+    expect(rejection(NovelCompositionSettings.forMargins(margins, a5))).toBe("InvalidSettings");
   });
 
   test("centres a variable format on A4 and accepts roundoff", () => {

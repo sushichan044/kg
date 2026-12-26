@@ -745,9 +745,8 @@ for (const zoom of [50, 100, 150]) {
     expect(
       second.getBoundingClientRect().right - secondFolio.getBoundingClientRect().right,
     ).toBeCloseTo(mm(13), 1);
-    expect(
-      folio.getBoundingClientRect().top + folio.getBoundingClientRect().height / 2 - bounds.top,
-    ).toBeCloseTo(mm(10), 0);
+    // 本文との間は全角 1 字分
+    expect(textBounds.top - folio.getBoundingClientRect().bottom).toBeCloseTo(mm(3.175), 0);
     expect(textBounds.left - bounds.left).toBeCloseTo(mm(13), 1);
     expect(bounds.right - textBounds.right).toBeCloseTo(mm(21.825), 0);
     expect(bottom.getBoundingClientRect().top - top.getBoundingClientRect().bottom).toBeCloseTo(

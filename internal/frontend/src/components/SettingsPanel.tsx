@@ -12,27 +12,48 @@ import { useState } from "react";
 import * as v from "valibot";
 
 import { StartPageNumberSchema } from "../lib/storage";
-import type { ManuscriptNotation, ManuscriptPreferences } from "../lib/storage";
+import type { ManuscriptNotation, ManuscriptPreferences, PageLayout } from "../lib/storage";
 
-type SettingsPanelProps = Readonly<{
-  notation: ManuscriptNotation;
-  composition: NovelCompositionSettings;
-  showGrid: boolean;
-  spread: boolean;
-  startPageSide: "left" | "right";
-  showPageNumber: boolean;
-  startPageNumber: number;
-  imageFormat: ManuscriptPreferences["imageFormat"];
-  onSpreadChange: (spread: boolean) => void;
-  onStartPageSideChange: (side: "left" | "right") => void;
-  onPageNumberChange: (showPageNumber: boolean) => void;
-  onStartPageNumberChange: (startPageNumber: number) => void;
-  onImageFormatChange: (imageFormat: ManuscriptPreferences["imageFormat"]) => void;
-  status: string;
-  onNotationChange: (notation: ManuscriptNotation) => void;
-  onCompositionChange: (composition: NovelCompositionSettings) => void;
-  onGridChange: (showGrid: boolean) => void;
-}>;
+type SettingsPanelProps = PageLayout &
+  Readonly<{
+    notation: ManuscriptNotation;
+    showGrid: boolean;
+    spread: boolean;
+    startPageSide: "left" | "right";
+    showPageNumber: boolean;
+    startPageNumber: number;
+    imageFormat: ManuscriptPreferences["imageFormat"];
+    onSpreadChange: (spread: boolean) => void;
+    onStartPageSideChange: (side: "left" | "right") => void;
+    onPageNumberChange: (showPageNumber: boolean) => void;
+    onStartPageNumberChange: (startPageNumber: number) => void;
+    onImageFormatChange: (imageFormat: ManuscriptPreferences["imageFormat"]) => void;
+    status: string;
+    onNotationChange: (notation: ManuscriptNotation) => void;
+    bleedMm: ManuscriptPreferences["bleedMm"];
+    onBleedChange: (bleedMm: ManuscriptPreferences["bleedMm"]) => void;
+    onLayoutChange: (layout: PageLayout) => void;
+    onGridChange: (showGrid: boolean) => void;
+  }>;
+
+const BLEEDS = [
+  { value: 0, label: "なし（原寸）" },
+  { value: 3, label: "3mm" },
+  { value: 5, label: "5mm" },
+] as const;
+
+const FLOWS = [
+  ["lineLengthEm", "一行の字数"],
+  ["linesPerStage", "一段の行数"],
+  ["stagesPerPage", "一頁の段数"],
+] as const;
+
+const MARGINS = [
+  ["topMm", "天"],
+  ["bottomMm", "地"],
+  ["innerMm", "ノド"],
+  ["outerMm", "小口"],
+] as const;
 
 type FlowKey = keyof NovelCompositionSettings["flow"];
 type OffsetScope = keyof NovelCompositionSettings["offsets"];
@@ -44,9 +65,25 @@ function numericValue(value: string): number | null {
   return Number.isFinite(parsed) ? parsed : null;
 }
 
+/**
+ * いまの紙面の余白を、入力欄で扱いやすい桁数にする
+ */
+function currentMargins({ topMm, bottomMm, innerMm, outerMm }: ManuscriptPageSettings) {
+  // 切り上げると、行や字が 1 つ入らなくなることがある
+  const rounded = (mm: number) => Math.floor(mm * 100 + 1e-6) / 100;
+  return {
+    topMm: rounded(topMm),
+    bottomMm: rounded(bottomMm),
+    innerMm: rounded(innerMm),
+    outerMm: rounded(outerMm),
+  };
+}
+
 export function SettingsPanel({
   notation,
   composition: savedComposition,
+  margins: savedMargins,
+  bleedMm,
   showGrid,
   spread,
   startPageSide,
@@ -60,28 +97,50 @@ export function SettingsPanel({
   onImageFormatChange,
   status,
   onNotationChange,
-  onCompositionChange,
+  onBleedChange,
+  onLayoutChange,
   onGridChange,
 }: SettingsPanelProps) {
   const [pending, setPending] = useState<Readonly<{
     base: NovelCompositionSettings;
-    value: NovelCompositionSettings;
+    value: PageLayout;
   }> | null>(null);
   const [detailsOpen, setDetailsOpen] = useState(false);
   const draft = pending?.base === savedComposition ? pending.value : null;
-  const composition = draft ?? savedComposition;
-  const fixed = NovelCompositionSettings.isFixedPaper(composition.appearance.paperSize);
+  const layout = draft ?? {
+    composition: savedComposition,
+    margins: savedMargins,
+  };
+  const { composition, margins } = layout;
+  const fixed =
+    margins === null && NovelCompositionSettings.isFixedPaper(composition.appearance.paperSize);
 
-  const accept = (candidate: NovelCompositionSettings) => {
-    const result = v.safeParse(NovelCompositionSettings.schema, candidate);
+  const acceptLayout = (next: PageLayout) => {
+    // 余白を指定しているあいだは、紙や文字サイズなどを変えても余白を保ち、字数と行数を決め直す
+    const candidate =
+      next.margins === null
+        ? next
+        : {
+            ...next,
+            composition: NovelCompositionSettings.forMargins(next.margins, next.composition),
+          };
+    const result = v.safeParse(NovelCompositionSettings.schema, candidate.composition);
     if (result.success) {
       setPending(null);
-      onCompositionChange(result.output);
+      onLayoutChange({ ...candidate, composition: result.output });
     } else {
       setPending({ base: savedComposition, value: candidate });
       // 直すための入力欄は折りたたみの中にある
       setDetailsOpen(true);
     }
+  };
+  const accept = (candidate: NovelCompositionSettings) => {
+    acceptLayout({ ...layout, composition: candidate });
+  };
+  const changeMargin = (key: (typeof MARGINS)[number][0], value: string) => {
+    const parsed = numericValue(value);
+    if (parsed === null || parsed < 0 || margins === null) return;
+    acceptLayout({ ...layout, margins: { ...margins, [key]: parsed } });
   };
   const recenter = (candidate: NovelCompositionSettings) => {
     accept({
@@ -193,7 +252,9 @@ export function SettingsPanel({
       </fieldset>
       {draft !== null ? (
         <p className="paper-warning" role="alert">
-          用紙に収まりません。「組版の詳細」で、字数・行数・段数・文字サイズ・空き行を調整してください。
+          {margins === null
+            ? "用紙に収まりません。「組版の詳細」で、字数・行数・段数・文字サイズ・空き行を調整してください。"
+            : "この余白では本文を組めません。本文が10字×10行以上入るように、余白・段数・文字サイズ・空き行を調整してください。"}
         </p>
       ) : null}
 
@@ -225,26 +286,28 @@ export function SettingsPanel({
         ) : (
           <fieldset className="settings-group">
             <legend>字数と行数</legend>
-            {(
-              [
-                ["lineLengthEm", "一行の字数"],
-                ["linesPerStage", "一段の行数"],
-                ["stagesPerPage", "一頁の段数"],
-              ] as const
-            ).map(([key, label]) => (
-              <label key={key} className="control">
-                <span>{label}</span>
-                <input
-                  type="number"
-                  min={NovelFlowSettings.ranges[key].min}
-                  max={NovelFlowSettings.ranges[key].max}
-                  value={composition.flow[key]}
-                  onChange={(event) => {
-                    changeFlow(key, event.currentTarget.value);
-                  }}
-                />
-              </label>
-            ))}
+            {margins === null ? null : (
+              <p>
+                余白に合わせて、{composition.flow.lineLengthEm}字×{composition.flow.linesPerStage}
+                行で組みます。
+              </p>
+            )}
+            {(margins === null ? FLOWS : FLOWS.filter(([key]) => key === "stagesPerPage")).map(
+              ([key, label]) => (
+                <label key={key} className="control">
+                  <span>{label}</span>
+                  <input
+                    type="number"
+                    min={NovelFlowSettings.ranges[key].min}
+                    max={NovelFlowSettings.ranges[key].max}
+                    value={composition.flow[key]}
+                    onChange={(event) => {
+                      changeFlow(key, event.currentTarget.value);
+                    }}
+                  />
+                </label>
+              ),
+            )}
             <label className="control">
               <span>文字サイズ（Q）</span>
               <input
@@ -263,6 +326,63 @@ export function SettingsPanel({
                 }}
               />
             </label>
+          </fieldset>
+        )}
+        <label className="select-control">
+          <span>塗り足し</span>
+          <select
+            value={bleedMm}
+            onChange={(event) => {
+              const bleed = BLEEDS.find(({ value }) => String(value) === event.currentTarget.value);
+              if (bleed !== undefined) onBleedChange(bleed.value);
+            }}
+          >
+            {BLEEDS.map(({ value, label }) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="select-control">
+          <span>余白</span>
+          <select
+            value={margins === null ? "standard" : "custom"}
+            onChange={(event) => {
+              if (event.currentTarget.value === "custom")
+                acceptLayout({ ...layout, margins: currentMargins(composition.page) });
+              else
+                acceptLayout({
+                  ...layout,
+                  margins: null,
+                  composition: NovelCompositionSettings.forPaper(
+                    composition.appearance.paperSize,
+                    composition,
+                  ),
+                });
+            }}
+          >
+            <option value="standard">標準</option>
+            <option value="custom">指定する</option>
+          </select>
+        </label>
+        {margins === null ? null : (
+          <fieldset className="settings-group">
+            <legend>仕上がりの端からの余白</legend>
+            {MARGINS.map(([key, label]) => (
+              <label key={key} className="control">
+                <span>{label}（mm）</span>
+                <input
+                  type="number"
+                  min={0}
+                  step="any"
+                  value={margins[key]}
+                  onChange={(event) => {
+                    changeMargin(key, event.currentTarget.value);
+                  }}
+                />
+              </label>
+            ))}
           </fieldset>
         )}
         <label className="select-control">

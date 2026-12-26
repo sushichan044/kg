@@ -10,6 +10,7 @@ import { ManuscriptGeometry } from "./manuscript-geometry";
 import { ManuscriptOffsets } from "./manuscript-offsets";
 import { NovelFlowSettings } from "./novel-flow-settings";
 import { ManuscriptPageSettings } from "./page-settings";
+import type { PageMargins } from "./page-settings";
 
 const NovelCompositionSettingsSchema = v.pipe(
   readonlyObject({
@@ -40,22 +41,6 @@ const NovelCompositionSettingsSchema = v.pipe(
     ({ appearance, page }) => page.lineGapMm + 1e-6 >= appearance.fontSizeQ / 8,
     "line gap must leave room for half-size annotations",
   ),
-  v.check(({ flow, appearance, page }) => {
-    const format = FixedPageFormat.of(appearance.paperSize);
-    return (
-      format === null ||
-      (appearance.fontSizeQ === format.fontSizeQ &&
-        flow.lineLengthEm === format.flow.lineLengthEm &&
-        flow.linesPerStage === format.flow.linesPerStage &&
-        flow.stagesPerPage === format.flow.stagesPerPage &&
-        page.lineGapMm === format.page.lineGapMm &&
-        page.stageGapMm === format.page.stageGapMm &&
-        page.topMm === format.page.topMm &&
-        page.bottomMm === format.page.bottomMm &&
-        page.innerMm === format.page.innerMm &&
-        page.outerMm === format.page.outerMm)
-    );
-  }, "A5 and A6 use their fixed page formats"),
 );
 
 /**
@@ -74,7 +59,7 @@ export const NovelCompositionSettings = {
   } as const satisfies NovelCompositionSettings,
 
   /**
-   * `flow`、`page`、`fontSizeQ` を変えられない用紙サイズかどうか。
+   * `forPaper` が、決まった `flow`、`page`、`fontSizeQ` を使う用紙サイズかどうか。
    */
   isFixedPaper: (paperSize: PaperSizeId): boolean => FixedPageFormat.of(paperSize) !== null,
 
@@ -100,6 +85,22 @@ export const NovelCompositionSettings = {
       page: ManuscriptPageSettings.centered(settings.flow, appearance),
     };
   },
+
+  /**
+   * 余白を決めて、文字サイズと段数を変えずに、入るだけの字数と行数を選ぶ。
+   * 余白が広すぎて本文が入らないときは、`is` を満たさない設定になる。
+   */
+  forMargins: (
+    margins: PageMargins,
+    settings: NovelCompositionSettings,
+  ): NovelCompositionSettings => ({
+    ...settings,
+    ...ManuscriptPageSettings.withinMargins(
+      margins,
+      settings.flow.stagesPerPage,
+      settings.appearance,
+    ),
+  }),
 
   is: (value: unknown): value is NovelCompositionSettings =>
     v.is(NovelCompositionSettingsSchema, value),

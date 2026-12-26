@@ -689,6 +689,47 @@ test("shows fixed A5 dimensions and restores them after editing another paper fo
   });
 });
 
+test("fits the text inside the chosen margins, whatever the bleed is", async ({ renderApp }) => {
+  await page.viewport(1280, 900);
+  const screen = await renderApp();
+  await screen.getByText("組版の詳細", { exact: true }).click();
+  const settings = screen.getByRole("complementary");
+  const saved = () =>
+    JSON.parse(localStorage.getItem("kg.manuscript.preferences.v7") ?? "null") as unknown;
+
+  await settings.getByRole("combobox", { name: "塗り足し" }).selectOptions("3mm");
+  await settings.getByRole("combobox", { name: "余白" }).selectOptions("指定する");
+
+  await expect
+    .element(settings.getByText("余白に合わせて、27字×23行で組みます。", { exact: true }))
+    .toBeVisible();
+  await settings.getByRole("spinbutton", { name: "天（mm）" }).fill("10");
+  await settings.getByRole("spinbutton", { name: "地（mm）" }).fill("10");
+  await settings.getByRole("spinbutton", { name: "ノド（mm）" }).fill("15");
+  await settings.getByRole("spinbutton", { name: "小口（mm）" }).fill("10");
+
+  await expect
+    .element(settings.getByText("余白に合わせて、28字×24行で組みます。", { exact: true }))
+    .toBeVisible();
+  expect(saved()).toMatchObject({
+    bleedMm: 3,
+    margins: { topMm: 10, bottomMm: 10, innerMm: 15, outerMm: 10 },
+    composition: { page: { topMm: 10, bottomMm: 10, innerMm: 15, outerMm: 10 } },
+  });
+
+  await settings.getByRole("spinbutton", { name: "ノド（mm）" }).fill("120");
+
+  await expect.element(screen.getByRole("alert")).toBeVisible();
+  expect(saved()).toMatchObject({ margins: { innerMm: 15 } });
+
+  await settings.getByRole("combobox", { name: "余白" }).selectOptions("標準");
+
+  await expect
+    .element(settings.getByText("27字×23行×2段、文字サイズ12.7Q", { exact: true }))
+    .toBeVisible();
+  expect(saved()).toMatchObject({ margins: null, bleedMm: 3 });
+});
+
 test("lets a user correct an oversized format without saving invalid settings", async ({
   renderApp,
 }) => {

@@ -71,9 +71,27 @@ const b5 = NovelCompositionSettings.forPaper("jis-b5", {
 | `page`                  | Margins and gaps in millimeters                                              |
 | `offsets`               | Blank lines kept before and after the document, each page, and each block    |
 
-A5 and A6 have a fixed `flow`, `page`, and `fontSizeQ`. On other sizes, `forPaper`
+On A5 and A6, `forPaper` uses a set `flow`, `page`, and `fontSizeQ`. On other sizes, it
 centers the text on the page. `composeManuscript` returns an error if the text area
 and the margins do not add up to the paper size.
+
+To choose the margins yourself, use `forMargins`. It keeps the font size and the number of
+column blocks, and picks the characters per line and the lines that fit:
+
+```ts
+const custom = NovelCompositionSettings.forMargins(
+  { topMm: 10, bottomMm: 10, innerMm: 15, outerMm: 10 },
+  defaults,
+);
+
+custom.flow; // { lineLengthEm: 28, linesPerStage: 24, stagesPerPage: 2 }
+```
+
+The margins are measured from the edge of the finished page. A bleed is added outside it on
+export and does not change them. The remaining space goes into the gaps between lines and
+column blocks. With one column block, the bottom margin takes the remaining height, which is
+less than one character. Ruby and hanging punctuation can extend into the margins. If the
+margins leave too little room, `NovelCompositionSettings.is` returns `false` for the result.
 
 ## Proofreading
 

@@ -34,11 +34,23 @@ export const StartPageNumberSchema = v.pipe(
   v.maxValue(9999),
 );
 
+const marginLength = () => v.pipe(v.number(), v.finite(), v.minValue(0));
+// 仕上がりの端から測った余白
+const MarginsSchema = readonlyObject({
+  topMm: marginLength(),
+  bottomMm: marginLength(),
+  innerMm: marginLength(),
+  outerMm: marginLength(),
+});
+
 const ManuscriptPreferencesSchema = v.pipe(
   v.object({
     version: v.literal(7),
     notation: v.union([v.literal("pixiv"), v.literal("kakuyomu")]),
     composition: NovelCompositionSettings.schema,
+    // 指定しているあいだは、composition の字数、行数、余白をここから決める
+    margins: v.optional(v.nullable(MarginsSchema), null),
+    bleedMm: v.optional(v.picklist([0, 3, 5]), 0),
     showGrid: v.boolean(),
     editor: v.optional(v.boolean(), true),
     spread: v.optional(v.boolean(), false),
@@ -56,6 +68,8 @@ const ManuscriptPreferencesSchema = v.pipe(
 
 const PageSchema = v.pipe(v.number(), v.integer(), v.minValue(0));
 const PreviousA5Schema = v.looseObject({
+  // 余白を指定できる版が保存した設定は、同じ値でも利用者が選んだもの
+  margins: v.optional(v.undefined()),
   composition: v.looseObject({
     appearance: v.looseObject({ paperSize: v.literal("a5") }),
     page: v.looseObject({ topMm: v.literal(12), bottomMm: v.literal(16.55) }),
@@ -70,6 +84,10 @@ const RetiredFontPresetSchema = v.looseObject({
 
 type AppState = v.InferOutput<typeof AppStateSchema>;
 export type ManuscriptPreferences = v.InferOutput<typeof ManuscriptPreferencesSchema>;
+/**
+ * 組版の設定と、それを決める余白の指定 互いに関係するので、まとめて置き換える
+ */
+export type PageLayout = Pick<ManuscriptPreferences, "composition" | "margins">;
 export type ManuscriptNotation = ManuscriptPreferences["notation"];
 
 /**
@@ -83,6 +101,8 @@ export const DEFAULT_MANUSCRIPT_PREFERENCES: ManuscriptPreferences = {
   version: 7,
   notation: "pixiv",
   composition: NovelCompositionSettings.defaults,
+  margins: null,
+  bleedMm: 0,
   showGrid: true,
   editor: true,
   spread: false,

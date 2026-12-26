@@ -115,6 +115,25 @@ test("writes a grayscale BMP that the browser can read", async () => {
   expect(ratio).toBeLessThan(0.5);
 }, 60_000);
 
+test("adds the bleed around the finished size", async () => {
+  const composed = compose();
+  const { paperWidthMm, paperHeightMm } = composed.layout.geometry;
+
+  const [image] = await collect(exportPageImages({ composed, typography, pages: [0], bleedMm: 3 }));
+
+  expect.assert(image !== undefined);
+  const { width, height, ratio } = await inkOf(image);
+  expect(width).toBe(Math.round(((paperWidthMm + 6) * 600) / 25.4));
+  expect(height).toBe(Math.round(((paperHeightMm + 6) * 600) / 25.4));
+  expect(ratio).toBeGreaterThan(0.001);
+}, 60_000);
+
+test.for([-1, Number.NaN])("rejects a bleed of %s", async (bleedMm) => {
+  const result = collect(exportPageImages({ composed: compose(), typography, bleedMm }));
+
+  await expect(result).rejects.toThrow(RangeError);
+});
+
 test.for([
   { name: "from the given number", options: { startPageNumber: 11 }, numbers: ["13", "11"] },
   { name: "not at all", options: { showPageNumber: false }, numbers: [undefined, undefined] },

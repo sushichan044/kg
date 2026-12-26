@@ -147,6 +147,11 @@ The `/export` entry turns pages into PNG or BMP files. It draws one page at a ti
 screen and encodes it in a worker of its own. It hands over one image per page, so
 progress, file names, and archives are left to the application.
 
+Margins are measured from the edge of the finished page. A bleed only widens the sheet
+around it, so `folioPlacement` and the page geometry never depend on the bleed. The page
+number keeps one character of space above the text, as JLReq asks, and moves with the top
+margin. When that margin is too small, the page number is centered in it.
+
 Viewer CSS is explicitly imported and scoped with the `kgv-` namespace. React
 and React DOM remain peer dependencies.
 
@@ -183,8 +188,8 @@ Application selection and manuscript preferences use separate keys:
 
 - `kg.app.state.v1` stores the selected path.
 - `kg.manuscript.preferences.v7` stores the notation, composition settings,
-  proofreading rules that differ from the recommended ones, grid visibility, spread
-  layout, zoom, and fit mode.
+  margins, bleed, proofreading rules that differ from the recommended ones, grid
+  visibility, spread layout, zoom, and fit mode.
 - per-document visible-page state uses best-effort session storage.
 
 The frontend validates current payloads with Valibot and falls back to defaults

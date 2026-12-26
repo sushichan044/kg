@@ -2,9 +2,10 @@ import * as v from "valibot";
 
 import { A5_PAGE_FORMAT } from "../appearance/a5-page-format";
 import type { ManuscriptAppearanceSettings } from "../appearance/appearance-settings";
+import { FixedPageFormat } from "../appearance/fixed-page-format";
 import { PaperSize } from "../appearance/paper-size";
 import { readonlyObject } from "../internal/schema";
-import type { NovelFlowSettings } from "./novel-flow-settings";
+import { NovelFlowSettings } from "./novel-flow-settings";
 
 const length = () => v.pipe(v.number(), v.finite(), v.minValue(0));
 const ManuscriptPageSettingsSchema = readonlyObject({
@@ -17,6 +18,20 @@ const ManuscriptPageSettingsSchema = readonlyObject({
 });
 
 export type ManuscriptPageSettings = v.InferOutput<typeof ManuscriptPageSettingsSchema>;
+
+/**
+ * 仕上がりの端から測った四方の余白
+ */
+export type PageMargins = Pick<
+  ManuscriptPageSettings,
+  "topMm" | "bottomMm" | "innerMm" | "outerMm"
+>;
+
+// 割り切れるはずの字数や行数が、浮動小数点の誤差で 1 つ減るのを防ぐ
+const wholeCount = (count: number) => Math.floor(count + 1e-9);
+
+const clampCount = (key: keyof NovelFlowSettings, count: number) =>
+  Math.min(NovelFlowSettings.ranges[key].max, Math.max(NovelFlowSettings.ranges[key].min, count));
 
 export const ManuscriptPageSettings = {
   schema: ManuscriptPageSettingsSchema,
@@ -49,6 +64,51 @@ export const ManuscriptPageSettings = {
       bottomMm: vertical,
       innerMm: horizontal,
       outerMm: horizontal,
+    };
+  },
+
+  /**
+   * 余白の内側に、文字サイズと段数を変えずに入るだけの字数と行数を置く
+   *
+   * 端数は行間と段間に配り、四方の余白を指定どおりにする。1 段組みでは縦の端数を配る先が無いので、
+   * 地の余白が 1 字分に満たない範囲で広くなる
+   */
+  withinMargins: (
+    { topMm, bottomMm, innerMm, outerMm }: PageMargins,
+    stagesPerPage: number,
+    appearance: ManuscriptAppearanceSettings,
+  ): Readonly<{ flow: NovelFlowSettings; page: ManuscriptPageSettings }> => {
+    const cell = appearance.fontSizeQ / 4;
+    const paper = PaperSize.of(appearance.paperSize);
+    const widthMm = paper.widthMm - innerMm - outerMm;
+    const heightMm = paper.heightMm - topMm - bottomMm;
+    // 決まった判型では、その行間と段間を文字サイズに比例させて使う
+    const format = FixedPageFormat.of(appearance.paperSize);
+    const scale = format === null ? 1 : appearance.fontSizeQ / format.fontSizeQ;
+    const lineGapMm = format === null ? cell / 2 : format.page.lineGapMm * scale;
+    const stageGapMm =
+      format === null || format.page.stageGapMm === 0 ? cell * 2 : format.page.stageGapMm * scale;
+
+    const linesPerStage = clampCount(
+      "linesPerStage",
+      wholeCount((widthMm + lineGapMm) / (cell + lineGapMm)),
+    );
+    const lineLengthEm = clampCount(
+      "lineLengthEm",
+      wholeCount(((heightMm + stageGapMm) / stagesPerPage - stageGapMm) / cell),
+    );
+    const slackMm = heightMm - stagesPerPage * lineLengthEm * cell;
+    return {
+      flow: { lineLengthEm, linesPerStage, stagesPerPage },
+      page: {
+        topMm,
+        innerMm,
+        outerMm,
+        lineGapMm: (widthMm - linesPerStage * cell) / (linesPerStage - 1),
+        ...(stagesPerPage === 1
+          ? { stageGapMm: 0, bottomMm: bottomMm + slackMm }
+          : { stageGapMm: slackMm / (stagesPerPage - 1), bottomMm }),
+      },
     };
   },
 } as const;

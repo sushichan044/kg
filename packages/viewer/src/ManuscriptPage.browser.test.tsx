@@ -23,7 +23,7 @@ const typography: RenderTypography = {
   dispose: () => {},
 };
 
-function compose() {
+function compose(settings: NovelCompositionSettings = NovelCompositionSettings.defaults) {
   const source = Array.from({ length: 200 }, (_, index) => `　第${index}段落、English 12。`);
   const parsed = parseManuscript(source.join("\n"));
   expect.assert(parsed.ok);
@@ -83,6 +83,48 @@ test("draws the paper without a shadow or skipped painting", async () => {
   expect(getComputedStyle(page).boxShadow).toBe("none");
   expect(getComputedStyle(page).contentVisibility).toBe("visible");
 });
+
+test.for([
+  { startPageSide: "right", index: 0, inner: "left" },
+  { startPageSide: "right", index: 1, inner: "right" },
+  { startPageSide: "left", index: 0, inner: "right" },
+] as const)(
+  "keeps the margins around the text of page $index from the $startPageSide side with a bleed",
+  async ({ startPageSide, index, inner }) => {
+    const bleedMm = 3;
+    const fitted = NovelCompositionSettings.forMargins(
+      { topMm: 14, bottomMm: 10, innerMm: 15, outerMm: 11 },
+      settings,
+    );
+    const paper = createRef<HTMLDivElement>();
+
+    await render(
+      <ManuscriptPage
+        composed={compose(fitted)}
+        typography={typography}
+        index={index}
+        startPageSide={startPageSide}
+        bleedMm={bleedMm}
+        ref={paper}
+      />,
+    );
+
+    const sheet = paper.current?.getBoundingClientRect();
+    const text = paper.current?.querySelector(".kgv-page-grid")?.getBoundingClientRect();
+    const folio = paper.current?.querySelector(".kgv-folio")?.getBoundingClientRect();
+    expect.assert(sheet !== undefined && text !== undefined && folio !== undefined);
+    const px = (mm: number) => (mm * 96) / 25.4;
+    const outer = inner === "left" ? "right" : "left";
+    const sides = { left: text.left - sheet.left, right: sheet.right - text.right };
+    expect(sheet.width).toBeCloseTo(px(154), 0);
+    expect(sheet.height).toBeCloseTo(px(216), 0);
+    expect(text.top - sheet.top).toBeCloseTo(px(14 + bleedMm), 0);
+    expect(sheet.bottom - text.bottom).toBeCloseTo(px(10 + bleedMm), 0);
+    expect(sides[inner]).toBeCloseTo(px(15 + bleedMm), 0);
+    expect(sides[outer]).toBeCloseTo(px(11 + bleedMm), 0);
+    expect(text.top - folio.bottom).toBeCloseTo(px(3.175), 0);
+  },
+);
 
 test("draws nothing for a page that does not exist", async () => {
   const paper = createRef<HTMLDivElement>();
