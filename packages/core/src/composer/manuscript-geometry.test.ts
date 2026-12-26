@@ -51,9 +51,6 @@ describe("physical page dimensions", () => {
     const composed = composeManuscript(parsed.value, { composer: novelComposer, settings });
     expect.assert(composed.ok);
     expect(composed.value.layout.stats.pages).toBe(2);
-    expect(rejection({ ...settings, appearance: { ...settings.appearance, fontSizeQ: 13 } })).toBe(
-      "InvalidSettings",
-    );
   });
 
   test.each(["topMm", "bottomMm", "innerMm", "outerMm", "lineGapMm", "stageGapMm"] as const)(
@@ -65,25 +62,104 @@ describe("physical page dimensions", () => {
     },
   );
 
-  test.each(["lineLengthEm", "linesPerStage", "stagesPerPage"] as const)(
-    "rejects changes to the A5 %s",
-    (key) => {
-      expect(rejection({ ...a5, flow: { ...a5.flow, [key]: a5.flow[key] + 1 } })).toBe(
-        "InvalidSettings",
-      );
-    },
-  );
+  const margins = { topMm: 10, bottomMm: 10, innerMm: 15, outerMm: 10 };
 
-  test("rejects another font size on A5", () => {
-    expect(rejection({ ...a5, appearance: { ...a5.appearance, fontSizeQ: 13 } })).toBe(
-      "InvalidSettings",
-    );
+  test.each(["a5", "a6"] as const)("keeps the %s format for its own margins", (paperSize) => {
+    const settings = NovelCompositionSettings.forPaper(paperSize, a5);
+    const { lineGapMm, stageGapMm, ...own } = settings.page;
+
+    const placed = NovelCompositionSettings.forMargins(own, settings);
+    const filled = NovelCompositionSettings.fillMargins(own, settings);
+
+    expect.assert(placed.ok && filled.ok);
+    expect(filled.value).toEqual(placed.value);
+    expect(placed.value.flow).toEqual(settings.flow);
+    expect(placed.value.page.lineGapMm).toBeCloseTo(lineGapMm, 10);
+    expect(placed.value.page.stageGapMm).toBeCloseTo(stageGapMm, 10);
+    expect(placed.value.page.bottomMm).toBeCloseTo(own.bottomMm, 10);
   });
 
-  test("rejects a geometrically consistent alternative to the fixed A5 format", () => {
-    expect(rejection({ ...a5, page: { ...a5.page, topMm: 13, bottomMm: 15.55 } })).toBe(
-      "InvalidSettings",
+  test("keeps the characters and lines, and spreads the gaps to the given margins", () => {
+    const placed = NovelCompositionSettings.forMargins(margins, a5);
+
+    expect.assert(placed.ok);
+    expect(placed.value.flow).toEqual(a5.flow);
+    expect(placed.value.appearance).toEqual(a5.appearance);
+    expect(placed.value.page).toMatchObject(margins);
+    expect(placed.value.page.lineGapMm).toBeCloseTo((123 - 23 * 3.175) / 22, 10);
+    expect(placed.value.page.stageGapMm).toBeCloseTo(190 - 54 * 3.175, 10);
+  });
+
+  test("keeps the given gaps and leaves the rest at the bottom and the outer edge", () => {
+    const placed = NovelCompositionSettings.forMargins(
+      { ...margins, linePitchQ: 21, stageGapMm: 10 },
+      a5,
     );
+
+    expect.assert(placed.ok);
+    expect(placed.value.page).toMatchObject({
+      stageGapMm: 10,
+      topMm: 10,
+      innerMm: 15,
+    });
+    expect(placed.value.page.lineGapMm).toBeCloseTo(5.25 - 3.175, 10);
+    expect(placed.value.page.bottomMm).toBeCloseTo(18.55, 10);
+    expect(placed.value.page.outerMm).toBeCloseTo(14.325, 10);
+  });
+
+  test("chooses as many characters and lines as the margins allow when asked", () => {
+    const filled = NovelCompositionSettings.fillMargins(margins, a5);
+
+    expect.assert(filled.ok);
+    expect(filled.value.flow).toEqual({ lineLengthEm: 28, linesPerStage: 24, stagesPerPage: 2 });
+    expect(filled.value.page).toMatchObject(margins);
+  });
+
+  test("leaves the rest of a single stage in the bottom margin", () => {
+    const settings = NovelCompositionSettings.forPaper("a6", a5);
+
+    const placed = NovelCompositionSettings.forMargins(margins, settings);
+
+    expect.assert(placed.ok);
+    expect(placed.value.flow).toEqual(settings.flow);
+    expect(placed.value.page).toMatchObject({ topMm: 10, bottomMm: 15, stageGapMm: 0 });
+  });
+
+  test.each([
+    {
+      name: "gaps cannot shrink enough",
+      spacing: { ...margins, innerMm: 30, outerMm: 20 },
+      // 1 行ごとに二分の行間が要る
+      widthMm: 23 * 3.175 + 22 * 1.5875 - 98,
+      heightMm: 0,
+    },
+    {
+      name: "given stage gap is too wide",
+      spacing: { ...margins, stageGapMm: 20 },
+      widthMm: 0,
+      heightMm: 54 * 3.175 + 20 - 190,
+    },
+  ])("tells how much is missing when the $name", ({ spacing, widthMm, heightMm }) => {
+    const placed = NovelCompositionSettings.forMargins(spacing, a5);
+
+    expect.assert(!placed.ok && placed.error.kind === "PageOverflow");
+    expect(placed.error.widthMm).toBeCloseTo(widthMm, 10);
+    expect(placed.error.heightMm).toBeCloseTo(heightMm, 10);
+  });
+
+  test("keeps the given line pitch when the font size changes", () => {
+    const smaller = { ...a5, appearance: { ...a5.appearance, fontSizeQ: 12 } };
+
+    const placed = NovelCompositionSettings.forMargins({ ...margins, linePitchQ: 21 }, smaller);
+
+    expect.assert(placed.ok);
+    expect(placed.value.page.lineGapMm).toBeCloseTo(5.25 - 3, 10);
+  });
+
+  test("rejects a line pitch without room for ruby", () => {
+    const placed = NovelCompositionSettings.forMargins({ ...margins, linePitchQ: 16 }, a5);
+
+    expect(placed).toEqual({ ok: false, error: { kind: "InvalidSettings" } });
   });
 
   test("centres a variable format on A4 and accepts roundoff", () => {

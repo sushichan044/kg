@@ -4,6 +4,7 @@ import type { ShapeRequest } from "@sushichan044/kg-core/plugin";
 import { annotationsForRange } from "./annotations";
 import { glyphOrientation } from "./glyphs";
 import type { HarfBuzzShaper, ShapedGlyph } from "./harfbuzz-shaper";
+import { folioPlacement } from "./page-style";
 import { renderPage } from "./rendered-page";
 import type { RenderedCell } from "./rendered-page";
 import { splitUprightHalfwidth } from "./upright-halfwidth";
@@ -57,11 +58,6 @@ type Run = Readonly<{
 type StackPart = Readonly<{ glyphs: readonly ShapedGlyph[]; upright: boolean; advanceEm: number }>;
 
 const PLAIN: Style = { bold: false, slant: false };
-
-/**
- * ノンブルの位置と大きさ structural.css の `.kgv-folio` と同じ
- */
-const FOLIO = { centerMm: 10, sizeEm: 0.7 } as const;
 
 const advanceOf = (glyphs: readonly ShapedGlyph[]) =>
   glyphs.reduce((sum, { advanceEm }) => sum + advanceEm, 0);
@@ -252,16 +248,16 @@ export function createPagePlacer({
     }
 
     if (pageNumber === null) return { glyphs: placed, missing };
-    const folioSizeMm = Math.min(cell * FOLIO.sizeEm, geometry.topMm);
-    const folio = { text: String(pageNumber), sizeMm: folioSizeMm, style: PLAIN };
+    const { sizeMm, topMm } = folioPlacement(geometry);
+    const folio = { text: String(pageNumber), sizeMm, style: PLAIN };
     const digits = shape(folio.text, "horizontal", { kern: 1 }, PLAIN);
     drawHorizontal(
       folio,
       digits,
       side === "right"
-        ? geometry.paperWidthMm - geometry.outerMm - advanceOf(digits) * folioSizeMm
+        ? geometry.paperWidthMm - geometry.outerMm - advanceOf(digits) * sizeMm
         : geometry.outerMm,
-      Math.min(FOLIO.centerMm, geometry.topMm - folioSizeMm / 2) - folioSizeMm / 2,
+      topMm,
     );
     return { glyphs: placed, missing };
   };

@@ -177,10 +177,11 @@ test("discards named presets while preserving existing display preferences", () 
 });
 
 test("preserves preferences when migrating the former A5 margins", () => {
+  const { spacing: _spacing, ...former } = DEFAULT_MANUSCRIPT_PREFERENCES;
   localStorage.setItem(
     "kg.manuscript.preferences.v7",
     JSON.stringify({
-      ...DEFAULT_MANUSCRIPT_PREFERENCES,
+      ...former,
       zoom: 125,
       composition: {
         ...DEFAULT_MANUSCRIPT_PREFERENCES.composition,

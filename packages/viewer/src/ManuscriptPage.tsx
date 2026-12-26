@@ -35,7 +35,11 @@ export type ManuscriptPageProps = Readonly<{
    */
   showGrid?: boolean;
   /**
-   * 紙の要素 紙と同じ大きさで、影は付かない
+   * 仕上がりの外に四方へ足す塗り足しの幅 既定は 0 で、紙は仕上がりの大きさになる
+   */
+  bleedMm?: number;
+  /**
+   * 紙の要素 塗り足しを含む紙と同じ大きさで、影は付かない
    */
   ref?: Ref<HTMLDivElement>;
 }>;
@@ -60,6 +64,7 @@ export function ManuscriptPage({
   showPageNumber = true,
   startPageNumber = 1,
   showGrid = true,
+  bleedMm = 0,
   ref,
 }: ManuscriptPageProps) {
   const { pages } = composed.layout;
@@ -73,7 +78,7 @@ export function ManuscriptPage({
       className="kgv-sheet"
       lang="ja"
       data-typography={typography.fontPreset}
-      style={pageStyle(composed, typography.fontFamily, 100)}
+      style={pageStyle(composed, typography.fontFamily, 100, bleedMm)}
     >
       <NovelPage
         {...NO_INTERACTION}

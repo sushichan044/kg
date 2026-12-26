@@ -43,6 +43,10 @@ export type ExportPageImagesOptions = Readonly<{
    */
   startPageNumber?: number;
   /**
+   * 仕上がりの外に四方へ足す塗り足しの幅 既定は 0 で、画像は仕上がりの大きさになる
+   */
+  bleedMm?: number;
+  /**
    * 画像の形式 既定は `"png"`
    */
   format?: PageImageFormat;
@@ -82,6 +86,7 @@ function createStage({
   startPageSide,
   showPageNumber,
   startPageNumber,
+  bleedMm = 0,
   decoratePage,
 }: ExportPageImagesOptions) {
   const host = document.createElement("div");
@@ -101,6 +106,7 @@ function createStage({
             typography,
             index,
             showGrid: false,
+            bleedMm,
             ref: paper,
             ...(startPageSide === undefined ? {} : { startPageSide }),
             ...(showPageNumber === undefined ? {} : { showPageNumber }),
@@ -155,14 +161,17 @@ export async function* exportPageImages(
   const {
     composed,
     typography,
+    bleedMm = 0,
     format = "png",
     color = "monochrome",
     signal = new AbortController().signal,
   } = options;
+  if (!Number.isFinite(bleedMm) || bleedMm < 0)
+    throw new RangeError("bleedMm must be a non-negative finite number");
   const { pages, geometry } = composed.layout;
   const size: PageSize = {
-    width: Math.round((geometry.paperWidthMm * PAGE_IMAGE_DPI) / 25.4),
-    height: Math.round((geometry.paperHeightMm * PAGE_IMAGE_DPI) / 25.4),
+    width: Math.round(((geometry.paperWidthMm + bleedMm * 2) * PAGE_IMAGE_DPI) / 25.4),
+    height: Math.round(((geometry.paperHeightMm + bleedMm * 2) * PAGE_IMAGE_DPI) / 25.4),
   };
   signal.throwIfAborted();
   await document.fonts.ready;

@@ -195,11 +195,9 @@ export function ManuscriptView({
       startPageSide: manuscript.preferences.startPageSide,
       showPageNumber: manuscript.preferences.showPageNumber,
       startPageNumber: manuscript.preferences.startPageNumber,
+      bleedMm: manuscript.preferences.bleedMm,
       filename: file.path.split("/").at(-1) ?? "pages",
-      output:
-        kind === "pdf"
-          ? { kind, bleedMm: manuscript.preferences.bleedMm }
-          : { kind, format: manuscript.preferences.imageFormat },
+      output: kind === "pdf" ? { kind } : { kind, format: manuscript.preferences.imageFormat },
     });
   };
 

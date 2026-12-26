@@ -34,17 +34,30 @@ export const StartPageNumberSchema = v.pipe(
   v.maxValue(9999),
 );
 
+const marginLength = () => v.pipe(v.number(), v.finite(), v.minValue(0));
+// 仕上がりの端から測った余白と、行送りと段間 null の間は余白の内側を満たすように決める
+const SpacingSchema = readonlyObject({
+  topMm: marginLength(),
+  bottomMm: marginLength(),
+  innerMm: marginLength(),
+  outerMm: marginLength(),
+  linePitchQ: v.nullable(marginLength()),
+  stageGapMm: v.nullable(marginLength()),
+});
+
 const ManuscriptPreferencesSchema = v.pipe(
   v.object({
     version: v.literal(7),
     notation: v.union([v.literal("pixiv"), v.literal("kakuyomu")]),
     composition: NovelCompositionSettings.schema,
+    // 指定しているあいだは、composition の余白、行送り、段間をここから決める
+    spacing: v.optional(v.nullable(SpacingSchema), null),
+    bleedMm: v.optional(v.picklist([0, 3, 5]), 0),
     showGrid: v.boolean(),
     editor: v.optional(v.boolean(), true),
     spread: v.optional(v.boolean(), false),
     startPageSide: v.optional(v.picklist(["left", "right"]), "right"),
     // PDF の仕上がりの外に足す幅 印刷所が求めるときだけ付ける
-    bleedMm: v.optional(v.picklist([0, 3, 5]), 0),
     showPageNumber: v.optional(v.boolean(), true),
     startPageNumber: v.optional(StartPageNumberSchema, 1),
     imageFormat: v.optional(v.picklist(["png", "bmp"]), "png"),
@@ -58,6 +71,8 @@ const ManuscriptPreferencesSchema = v.pipe(
 
 const PageSchema = v.pipe(v.number(), v.integer(), v.minValue(0));
 const PreviousA5Schema = v.looseObject({
+  // 余白を指定できる版が保存した設定は、同じ値でも利用者が選んだもの
+  spacing: v.optional(v.undefined()),
   composition: v.looseObject({
     appearance: v.looseObject({ paperSize: v.literal("a5") }),
     page: v.looseObject({ topMm: v.literal(12), bottomMm: v.literal(16.55) }),
@@ -72,6 +87,10 @@ const RetiredFontPresetSchema = v.looseObject({
 
 type AppState = v.InferOutput<typeof AppStateSchema>;
 export type ManuscriptPreferences = v.InferOutput<typeof ManuscriptPreferencesSchema>;
+/**
+ * 組版の設定と、それを決める余白の指定 互いに関係するので、まとめて置き換える
+ */
+export type PageLayout = Pick<ManuscriptPreferences, "composition" | "spacing">;
 export type ManuscriptNotation = ManuscriptPreferences["notation"];
 
 /**
@@ -85,11 +104,12 @@ export const DEFAULT_MANUSCRIPT_PREFERENCES: ManuscriptPreferences = {
   version: 7,
   notation: "pixiv",
   composition: NovelCompositionSettings.defaults,
+  spacing: null,
+  bleedMm: 0,
   showGrid: true,
   editor: true,
   spread: false,
   startPageSide: "right",
-  bleedMm: 0,
   showPageNumber: true,
   startPageNumber: 1,
   imageFormat: "png",

@@ -1,10 +1,11 @@
 import {
   composeManuscript,
+  ManuscriptResult,
   pixivParser,
   NovelCompositionSettings,
   parseManuscript,
 } from "@sushichan044/kg-core";
-import type { FontPresetId } from "@sushichan044/kg-core";
+import type { FontPresetId, PageSpacing } from "@sushichan044/kg-core";
 import { snapdom } from "@zumer/snapdom";
 import { getDocument, GlobalWorkerOptions } from "pdfjs-dist";
 import type { PDFDocumentProxy } from "pdfjs-dist";
@@ -43,7 +44,7 @@ const SOURCE = `　[[rb:吾輩 > わがはい]]は[b:太い猫word]で[i:斜め�
 　2026年12月、OKとEnglish wordsを100回。ｶﾞｷﾞとあ゙ッ。
 　（括弧）と〝引用〟、ゃゅょっァィゥ、${"長い段落を続ける。".repeat(160)}`;
 
-type Subject = Readonly<{ typography: ReadyTypography; source?: string }>;
+type Subject = Readonly<{ typography: ReadyTypography; source?: string; spacing?: PageSpacing }>;
 
 const test = base.extend<{
   load: (fontPreset: FontPresetId) => Promise<ReadyTypography>;
@@ -60,8 +61,14 @@ const test = base.extend<{
   },
 });
 
-function compose({ typography, source = SOURCE }: Subject) {
-  const base = NovelCompositionSettings.forPaper("a5", NovelCompositionSettings.defaults);
+function compose({ typography, source = SOURCE, spacing }: Subject) {
+  const standard = NovelCompositionSettings.forPaper("a5", NovelCompositionSettings.defaults);
+  const placed =
+    spacing === undefined
+      ? ManuscriptResult.succeed(standard)
+      : NovelCompositionSettings.forMargins(spacing, standard);
+  expect.assert(placed.ok);
+  const base = placed.value;
   const parsed = parseManuscript(source, { parser: pixivParser });
   expect.assert(parsed.ok);
   const composed = composeManuscript(typography.prepare(parsed.value).parsed, {
@@ -122,7 +129,8 @@ async function drawPdfPage(pdf: PDFDocumentProxy, index: number): Promise<Ink> {
 async function drawScreenPage(
   composed: ExportPdfOptions["composed"],
   typography: ReadyTypography,
-  page: Readonly<{ index: number; showPageNumber?: boolean; startPageNumber?: number }>,
+  page: Readonly<{ index: number; showPageNumber?: boolean; startPageNumber?: number }> &
+    Pick<ExportPdfOptions, "startPageSide">,
   { width, height }: Ink,
 ): Promise<Ink> {
   const paper = createRef<HTMLDivElement>();
@@ -180,6 +188,34 @@ test.for([
 
     const printed = await drawPdfPage(pdf, index);
     const screen = await drawScreenPage(composed, typography, { index, ...folio }, printed);
+    expect(strayRatio(printed, screen, REACH)).toBeLessThan(0.001);
+    expect(strayRatio(screen, printed, REACH)).toBeLessThan(0.001);
+  },
+);
+
+test.for([
+  { index: 0, topMm: 10 },
+  { index: 1, topMm: 10 },
+  // ノンブルと本文の間に、全角 1 字分が入らない余白
+  { index: 0, topMm: 4 },
+])(
+  "draws page $index with a top margin of $topMm mm as the screen does",
+  { timeout: 60_000 },
+  async ({ index, topMm }, { load }) => {
+    const typography = await load("mincho");
+    const spacing = { topMm, bottomMm: 10, innerMm: 15, outerMm: 8, stageGapMm: 10 };
+    const composed = compose({ typography, spacing });
+    expect.assert(composed.layout.pages.length > 1);
+
+    const { pdf } = await exported({ composed, typography, title: "見本", startPageSide: "left" });
+
+    const printed = await drawPdfPage(pdf, index);
+    const screen = await drawScreenPage(
+      composed,
+      typography,
+      { index, startPageSide: "left" },
+      printed,
+    );
     expect(strayRatio(printed, screen, REACH)).toBeLessThan(0.001);
     expect(strayRatio(screen, printed, REACH)).toBeLessThan(0.001);
   },

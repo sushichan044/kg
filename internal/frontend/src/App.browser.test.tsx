@@ -689,6 +689,103 @@ test("shows fixed A5 dimensions and restores them after editing another paper fo
   });
 });
 
+test("keeps the characters and lines when the margins change, unless asked to fill them", async ({
+  renderApp,
+}) => {
+  await page.viewport(1280, 900);
+  const screen = await renderApp();
+  await screen.getByText("組版の詳細", { exact: true }).click();
+  const settings = screen.getByRole("complementary");
+  const saved = () =>
+    JSON.parse(localStorage.getItem("kg.manuscript.preferences.v7") ?? "null") as unknown;
+
+  await settings.getByRole("combobox", { name: "塗り足し" }).selectOptions("3mm");
+  await settings.getByRole("combobox", { name: "余白" }).selectOptions("指定する");
+  await settings.getByRole("spinbutton", { name: "天（mm）" }).fill("10");
+  await settings.getByRole("spinbutton", { name: "地（mm）" }).fill("10");
+  await settings.getByRole("spinbutton", { name: "ノド（mm）" }).fill("15");
+  await settings.getByRole("spinbutton", { name: "小口（mm）" }).fill("10");
+
+  await expect.element(settings.getByText("余白ちょうどに組みます。")).toBeVisible();
+  expect(saved()).toMatchObject({
+    bleedMm: 3,
+    composition: {
+      flow: { lineLengthEm: 27, linesPerStage: 23, stagesPerPage: 2 },
+      page: { topMm: 10, bottomMm: 10, innerMm: 15, outerMm: 10 },
+    },
+  });
+
+  await settings.getByRole("spinbutton", { name: "段間（mm）" }).fill("10");
+
+  await expect
+    .element(settings.getByText("余りを広げて、地18.55mm、小口10mmになります。"))
+    .toBeVisible();
+
+  await settings.getByRole("spinbutton", { name: "行送り（Q）" }).fill("21");
+  await settings.getByRole("spinbutton", { name: "文字サイズ（Q）" }).fill("12");
+
+  await expect.element(settings.getByRole("spinbutton", { name: "行送り（Q）" })).toHaveValue(21);
+  expect(saved()).toMatchObject({
+    spacing: { linePitchQ: 21 },
+    composition: { appearance: { fontSizeQ: 12 }, page: { lineGapMm: 2.25 } },
+  });
+
+  await settings.getByRole("spinbutton", { name: "文字サイズ（Q）" }).fill("12.7");
+  await settings.getByRole("spinbutton", { name: "行送り（Q）" }).fill("");
+  await settings.getByRole("spinbutton", { name: "ノド（mm）" }).fill("60");
+
+  await expect.element(screen.getByText(/横に30mm足りません/)).toBeVisible();
+  expect(saved()).toMatchObject({ spacing: { innerMm: 15, stageGapMm: 10 } });
+
+  await settings.getByRole("spinbutton", { name: "ノド（mm）" }).fill("15");
+  await settings.getByRole("button", { name: "字数と行数を余白いっぱいにする" }).click();
+
+  await expect.element(settings.getByRole("spinbutton", { name: "一段の行数" })).toHaveValue(24);
+  expect(saved()).toMatchObject({ composition: { flow: { lineLengthEm: 28, linesPerStage: 24 } } });
+
+  await settings.getByRole("combobox", { name: "余白" }).selectOptions("標準");
+
+  await expect
+    .element(settings.getByText("27字×23行×2段、文字サイズ12.7Q", { exact: true }))
+    .toBeVisible();
+  expect(saved()).toMatchObject({ spacing: null, bleedMm: 3 });
+});
+
+test.for(["a4", "jis-b5"])(
+  "starts custom margins from the standard ones of %s",
+  async (paper, { renderApp }) => {
+    await page.viewport(1280, 900);
+    const screen = await renderApp();
+    await screen.getByText("組版の詳細", { exact: true }).click();
+    const settings = screen.getByRole("complementary");
+    await settings.getByRole("combobox", { name: "用紙" }).selectOptions(paper);
+
+    await settings.getByRole("combobox", { name: "余白" }).selectOptions("指定する");
+
+    await expect.element(settings.getByText("余白ちょうどに組みます。")).toBeVisible();
+    await expect.element(settings.getByRole("alert")).not.toBeInTheDocument();
+  },
+);
+
+test("tells why the margins cannot be filled", async ({ renderApp }) => {
+  await page.viewport(1280, 900);
+  const screen = await renderApp();
+  await screen.getByText("組版の詳細", { exact: true }).click();
+  const settings = screen.getByRole("complementary");
+  await settings.getByRole("spinbutton", { name: "段先頭" }).fill("22");
+  await settings.getByRole("combobox", { name: "余白" }).selectOptions("指定する");
+  await settings.getByRole("spinbutton", { name: "ノド（mm）" }).fill("25");
+  await settings.getByRole("spinbutton", { name: "小口（mm）" }).fill("10");
+
+  await settings.getByRole("button", { name: "字数と行数を余白いっぱいにする" }).click();
+
+  await expect.element(settings.getByRole("alert")).toBeVisible();
+
+  await settings.getByRole("spinbutton", { name: "段先頭" }).fill("0");
+
+  await expect.element(settings.getByRole("alert")).not.toBeInTheDocument();
+});
+
 test("lets a user correct an oversized format without saving invalid settings", async ({
   renderApp,
 }) => {
@@ -722,9 +819,7 @@ test("selects the fixed A6 composition from the paper control", async ({ renderA
   await expect
     .element(settings.getByText("41字×17行×1段、文字サイズ12Q", { exact: true }))
     .toBeVisible();
-  await expect
-    .element(settings.getByText("行間7H、行送り19H、段間0mm", { exact: true }))
-    .toBeVisible();
+  await expect.element(settings.getByText("行送り19Q、段間0mm", { exact: true })).toBeVisible();
   await expect
     .element(settings.getByRole("spinbutton", { name: "一行の字数" }))
     .not.toBeInTheDocument();
@@ -1279,7 +1374,7 @@ test("downloads a PDF at the finished size, with a bleed only when it is chosen"
       expect(downloads).toHaveLength(1);
     });
     await screen.getByText("組版の詳細", { exact: true }).click();
-    await screen.getByRole("combobox", { name: "PDF塗り足し" }).selectOptions("3mm");
+    await screen.getByRole("combobox", { name: "塗り足し" }).selectOptions("3mm");
     await expect.element(button).toBeEnabled();
     await button.click();
     await waitFor(() => {

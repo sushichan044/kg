@@ -5,11 +5,13 @@ import { FixedPageFormat } from "../appearance/fixed-page-format";
 import type { PaperSizeId } from "../appearance/paper-size-id";
 import { validAdditionalSentenceEndingMarks } from "../internal/japanese-punctuation";
 import { readonlyObject } from "../internal/schema";
+import { ManuscriptResult } from "../result/manuscript-result";
 import { LineOffset } from "./line-offset";
 import { ManuscriptGeometry } from "./manuscript-geometry";
 import { ManuscriptOffsets } from "./manuscript-offsets";
 import { NovelFlowSettings } from "./novel-flow-settings";
 import { ManuscriptPageSettings } from "./page-settings";
+import type { PageOverflow, PageSpacing } from "./page-settings";
 
 const NovelCompositionSettingsSchema = v.pipe(
   readonlyObject({
@@ -40,28 +42,36 @@ const NovelCompositionSettingsSchema = v.pipe(
     ({ appearance, page }) => page.lineGapMm + 1e-6 >= appearance.fontSizeQ / 8,
     "line gap must leave room for half-size annotations",
   ),
-  v.check(({ flow, appearance, page }) => {
-    const format = FixedPageFormat.of(appearance.paperSize);
-    return (
-      format === null ||
-      (appearance.fontSizeQ === format.fontSizeQ &&
-        flow.lineLengthEm === format.flow.lineLengthEm &&
-        flow.linesPerStage === format.flow.linesPerStage &&
-        flow.stagesPerPage === format.flow.stagesPerPage &&
-        page.lineGapMm === format.page.lineGapMm &&
-        page.stageGapMm === format.page.stageGapMm &&
-        page.topMm === format.page.topMm &&
-        page.bottomMm === format.page.bottomMm &&
-        page.innerMm === format.page.innerMm &&
-        page.outerMm === format.page.outerMm)
-    );
-  }, "A5 and A6 use their fixed page formats"),
 );
 
 /**
  * 配置や物理的なサイズを変えるすべての値。拡大率や UI 上の選択はアプリ側で持つ。
  */
 export type NovelCompositionSettings = v.InferOutput<typeof NovelCompositionSettingsSchema>;
+
+/**
+ * 余白の内側に組めない理由。
+ */
+export type PageFitError =
+  | (Readonly<{ kind: "PageOverflow" }> & PageOverflow)
+  | Readonly<{ kind: "InvalidSettings" }>;
+
+function forMargins(
+  spacing: PageSpacing,
+  settings: NovelCompositionSettings,
+): ManuscriptResult<NovelCompositionSettings, PageFitError> {
+  const { page, overflow } = ManuscriptPageSettings.withinMargins(
+    spacing,
+    settings.flow,
+    settings.appearance,
+  );
+  if (overflow.widthMm > 0 || overflow.heightMm > 0)
+    return ManuscriptResult.fail({ kind: "PageOverflow", ...overflow });
+  const placed = v.safeParse(NovelCompositionSettingsSchema, { ...settings, page });
+  return placed.success
+    ? ManuscriptResult.succeed(placed.output)
+    : ManuscriptResult.fail({ kind: "InvalidSettings" });
+}
 
 export const NovelCompositionSettings = {
   schema: NovelCompositionSettingsSchema,
@@ -74,7 +84,7 @@ export const NovelCompositionSettings = {
   } as const satisfies NovelCompositionSettings,
 
   /**
-   * `flow`、`page`、`fontSizeQ` を変えられない用紙サイズかどうか。
+   * `forPaper` が、決まった `flow`、`page`、`fontSizeQ` を使う用紙サイズかどうか。
    */
   isFixedPaper: (paperSize: PaperSizeId): boolean => FixedPageFormat.of(paperSize) !== null,
 
@@ -100,6 +110,27 @@ export const NovelCompositionSettings = {
       page: ManuscriptPageSettings.centered(settings.flow, appearance),
     };
   },
+
+  /**
+   * 余白を決める。字数、行数、段数、文字サイズは変えない。
+   */
+  forMargins,
+
+  /**
+   * 余白を決めて、文字サイズと段数を変えずに、入るだけの字数と行数を選ぶ。
+   */
+  fillMargins: (
+    spacing: PageSpacing,
+    settings: NovelCompositionSettings,
+  ): ManuscriptResult<NovelCompositionSettings, PageFitError> =>
+    forMargins(spacing, {
+      ...settings,
+      flow: ManuscriptPageSettings.flowWithinMargins(
+        spacing,
+        settings.flow.stagesPerPage,
+        settings.appearance,
+      ),
+    }),
 
   is: (value: unknown): value is NovelCompositionSettings =>
     v.is(NovelCompositionSettingsSchema, value),

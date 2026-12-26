@@ -12,10 +12,9 @@ export type ExportRequest = Readonly<{
   startPageSide: "left" | "right";
   showPageNumber: boolean;
   startPageNumber: number;
+  bleedMm: number;
   filename: string;
-  output:
-    | Readonly<{ kind: "image"; format: PageImageFormat }>
-    | Readonly<{ kind: "pdf"; bleedMm: number }>;
+  output: Readonly<{ kind: "image"; format: PageImageFormat }> | Readonly<{ kind: "pdf" }>;
 }>;
 
 const REPORTED_GLYPHS = 5;
@@ -68,7 +67,6 @@ export async function exportPages(request: ExportRequest, signal: AbortSignal): 
   const pdf = await exportPdf({
     ...pages,
     title,
-    bleedMm: output.bleedMm,
     signal,
   });
   if (!pdf.ok) throw new Error(describeMissingGlyphs(pdf.error.glyphs));
