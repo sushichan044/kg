@@ -281,8 +281,6 @@ export function SettingsPanel({
           <label className="control">
             <span>ノンブルの開始番号</span>
             <input
-              // 入力の途中の空欄や範囲外の値は保存せず、欄を離れたら保存した値に戻す
-              key={startPageNumber}
               type="number"
               min={1}
               max={9999}
@@ -293,6 +291,10 @@ export function SettingsPanel({
                   event.currentTarget.valueAsNumber,
                 );
                 if (parsed.success) onStartPageNumberChange(parsed.output);
+              }}
+              // 入力の途中の空欄や範囲外の値は保存せず、欄を離れたら保存した値に戻す
+              onBlur={(event) => {
+                event.currentTarget.value = String(startPageNumber);
               }}
             />
           </label>

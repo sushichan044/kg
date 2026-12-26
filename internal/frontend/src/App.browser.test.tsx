@@ -1150,11 +1150,15 @@ test("numbers the pages from the chosen number, or not at all", async ({
   });
   const start = screen.getByRole("spinbutton", { name: "ノンブルの開始番号" });
 
-  await start.fill("15");
+  await userEvent.tripleClick(start);
+  await userEvent.keyboard("15");
 
   await vi.waitFor(() => {
     expect(numbers()).toEqual(["15", "16"]);
   });
+  await userEvent.clear(start);
+  await userEvent.tab();
+  await expect.element(start).toHaveValue(15);
   await screen.getByRole("checkbox", { name: "ノンブル" }).click();
   await vi.waitFor(() => {
     expect(numbers()).toEqual([]);
