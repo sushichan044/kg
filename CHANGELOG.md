@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.14.3](https://github.com/sushichan044/kg/compare/v0.14.2...v0.14.3) (2026-12-26)
+
+
+### Features
+
+* remove UI that writers do not need to act ([00d7ea2](https://github.com/sushichan044/kg/commit/00d7ea219b0ad5377d431c67e9356b1bd52a8c5f))
+* 画面から、書くのに要らない UI を削る ([7cf36e7](https://github.com/sushichan044/kg/commit/7cf36e708ad3851e0990cac2f2b00a748b4f37a2))
+
 ## [0.14.2](https://github.com/sushichan044/kg/compare/v0.14.1...v0.14.2) (2026-12-26)
 
 

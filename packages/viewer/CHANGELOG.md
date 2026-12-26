@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.16.3](https://github.com/sushichan044/kg/compare/kg-viewer-v0.16.2...kg-viewer-v0.16.3) (2026-12-26)
+
+
+### Features
+
+* remove UI that writers do not need to act ([00d7ea2](https://github.com/sushichan044/kg/commit/00d7ea219b0ad5377d431c67e9356b1bd52a8c5f))
+* 画面から、書くのに要らない UI を削る ([7cf36e7](https://github.com/sushichan044/kg/commit/7cf36e708ad3851e0990cac2f2b00a748b4f37a2))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @sushichan044/kg-core bumped to 0.16.3
+
 ## [0.16.2](https://github.com/sushichan044/kg/compare/kg-viewer-v0.16.1...kg-viewer-v0.16.2) (2026-12-26)
 
 
