@@ -3,6 +3,7 @@ import { resolveGlyphOrientation } from "@sushichan044/kg-core/plugin";
 import type { GlyphOrientation } from "@sushichan044/kg-core/plugin";
 import type { CSSProperties, ReactNode } from "react";
 
+import { generatedUpright } from "./annotations";
 import { joinClassNames } from "./class-names";
 import type { RenderedCell } from "./rendered-page";
 import { splitUprightHalfwidth } from "./upright-halfwidth";
@@ -117,5 +118,39 @@ export function renderGlyph(cell: RenderedCell): ReactNode {
         cell.value
       )}
     </span>
+  );
+}
+
+/**
+ * こま 1 つ分の、原稿に無い字を描く。選択範囲とコピーに入らないよう、生成コンテンツにする。
+ */
+export function renderGeneratedGlyph({
+  drawnText,
+  presentation,
+  horizontal,
+  fallback,
+}: RenderedCell): ReactNode {
+  if (horizontal !== null)
+    return (
+      <span
+        lang="ja"
+        className="kgv-glyph kgv-glyph-tate-chu-yoko"
+        data-text={horizontal.text}
+        style={
+          { "--kgv-tate-chu-yoko-scale": Math.min(1, 1 / horizontal.advanceEm) } as TateChuYokoStyle
+        }
+      />
+    );
+  const orientation = glyphOrientation(drawnText, presentation);
+  return (
+    <span
+      lang={orientation === "sideways" ? "en" : "ja"}
+      className={joinClassNames(
+        "kgv-glyph",
+        presentationClass(drawnText, presentation),
+        fallback && orientation === "upright" && "kgv-glyph-fallback",
+      )}
+      {...(orientation === "upright" ? generatedUpright(drawnText) : { "data-text": drawnText })}
+    />
   );
 }

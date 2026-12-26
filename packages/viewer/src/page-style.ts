@@ -5,6 +5,7 @@ import type { CSSProperties } from "react";
 import { cssFontFeatures } from "./typography-profile";
 
 type PageStyle = CSSProperties & {
+  "--kgv-mm": string;
   "--kgv-cell-size": string;
   "--kgv-line-gap": string;
   "--kgv-line-length": number;
@@ -63,6 +64,7 @@ export function pageStyle(
   const mm = (length: number) => `${length * (zoom / 100)}mm`;
   const folio = folioPlacement(geometry);
   return {
+    "--kgv-mm": mm(1),
     "--kgv-cell-size": mm(geometry.cellSizeMm),
     "--kgv-line-gap": mm(geometry.lineGapMm),
     "--kgv-line-length": settings.flow.lineLengthEm,

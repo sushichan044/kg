@@ -212,7 +212,7 @@ function NovelViewerRenderer({
     onViewEvent?.(event);
   });
 
-  const contents = usePageContents(pages, diagnostics, visiblePage);
+  const contents = usePageContents(composed.layout, diagnostics, visiblePage);
   // 利用者が毎回新しい関数を渡しても、すべてのページを描き直さない
   const latestSelect = useRef(onDiagnosticSelect);
   useEffect(() => {
@@ -510,11 +510,14 @@ function AutomaticNovelViewer(props: ComposedNovelViewerProps) {
   );
 }
 
-// 本文が無ければ字幅を測らないので、書体を待たずに組める
+// 本文も枠も無ければ字幅を測らないので、書体を待たずに組める
 function composeBlankPage(settings: NovelCompositionSettings): NovelComposedManuscript | null {
   const parsed = parseManuscript("");
   if (!parsed.ok) return null;
-  const composed = composeManuscript(parsed.value, { composer: novelComposer, settings });
+  const composed = composeManuscript(parsed.value, {
+    composer: novelComposer,
+    settings: { ...settings, frames: [] },
+  });
   return composed.ok ? composed.value : null;
 }
 

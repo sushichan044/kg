@@ -1,19 +1,34 @@
 import type {
+  ComposedTextFrame,
   ManuscriptDiagnostic,
   NovelComposedManuscript,
   NovelPage,
 } from "@sushichan044/kg-core";
 import { useDeferredValue } from "react";
 
+type Layout = NovelComposedManuscript["layout"];
+
 /**
- * ページの本文と、原稿全体への診断。
+ * ページの本文、ページに置いた枠、原稿全体への診断。
  *
  * ノンブルのように、本文が同じでも変わるものは入れない。入れると、本文の変わらないページに古い値が残る。
  */
 export type PageContent = Readonly<{
   page: NovelPage;
+  frames: readonly ComposedTextFrame[];
   diagnostics: readonly ManuscriptDiagnostic[];
 }>;
+
+export function pageContentAt(
+  { pages, frames }: Layout,
+  index: number,
+  diagnostics: readonly ManuscriptDiagnostic[] = [],
+): PageContent | undefined {
+  const page = pages[index];
+  return page === undefined
+    ? undefined
+    : { page, frames: frames.filter(({ pageIndex }) => pageIndex === index), diagnostics };
+}
 
 /**
  * 表示中のページから前後にこの枚数までは、組版結果が変わったらその場で描く。
@@ -72,6 +87,7 @@ export function drawsSame(before: PageContent | null, after: PageContent | null)
   return (
     pageDiagnostics(before.page, before.diagnostics).length === 0 &&
     pageDiagnostics(after.page, after.diagnostics).length === 0 &&
+    looksEqual(before.frames, after.frames) &&
     looksEqual(before.page.stages, after.page.stages)
   );
 }
@@ -84,11 +100,13 @@ export function drawsSame(before: PageContent | null, after: PageContent | null)
  * ページは `null` で、描き直しを待つページは前の内容のままになる。
  */
 export function usePageContents(
-  pages: NovelComposedManuscript["layout"]["pages"],
+  layout: Layout,
   diagnostics: readonly ManuscriptDiagnostic[],
   visiblePage: number,
 ): ReadonlyArray<Readonly<{ id: string; content: PageContent | null }>> {
-  const latest = pages.map((page) => ({ page, diagnostics }));
+  const latest = layout.pages.flatMap(
+    (_, index) => pageContentAt(layout, index, diagnostics) ?? [],
+  );
   const deferred = useDeferredValue(latest, NO_PAGES);
   // 原稿が短くなった直後は、表示中のページがもう無いことがある
   const focus = Math.min(visiblePage, latest.length - 1);

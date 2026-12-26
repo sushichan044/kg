@@ -161,6 +161,12 @@ that the font lacks fails the export instead of printing differently per machine
 The page is exactly the finished size by default, because convenience-store copiers
 scale the page box to the sheet. A bleed is added only on request.
 
+Text apart from the manuscript, such as a title, is a text frame in the composition
+settings. Core typesets it with the rules of the body and returns it beside the pages, so
+the preview, the images, and the PDF draw the same result. Each of them draws only what the
+composed manuscript holds; none adds text of its own except the page number. See
+[ADR 0010](adr/0010-place-text-frames-in-the-composition.md).
+
 Viewer CSS is explicitly imported and scoped with the `kgv-` namespace. React
 and React DOM remain peer dependencies.
 

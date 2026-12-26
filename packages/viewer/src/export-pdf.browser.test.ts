@@ -5,7 +5,7 @@ import {
   NovelCompositionSettings,
   parseManuscript,
 } from "@sushichan044/kg-core";
-import type { FontPresetId, PageSpacing } from "@sushichan044/kg-core";
+import type { FontPresetId, PageSpacing, TextFrame } from "@sushichan044/kg-core";
 import { snapdom } from "@zumer/snapdom";
 import { getDocument, GlobalWorkerOptions } from "pdfjs-dist";
 import type { PDFDocumentProxy } from "pdfjs-dist";
@@ -49,6 +49,7 @@ type Subject = Readonly<{
   source?: string;
   spacing?: PageSpacing;
   leading?: number;
+  frames?: readonly TextFrame[];
 }>;
 
 const test = base.extend<{
@@ -66,7 +67,7 @@ const test = base.extend<{
   },
 });
 
-function compose({ typography, source = SOURCE, spacing, leading = 0 }: Subject) {
+function compose({ typography, source = SOURCE, spacing, leading = 0, frames = [] }: Subject) {
   const standard = NovelCompositionSettings.forPaper("a5", NovelCompositionSettings.defaults);
   const placed =
     spacing === undefined
@@ -82,6 +83,7 @@ function compose({ typography, source = SOURCE, spacing, leading = 0 }: Subject)
       ...base,
       appearance: { ...base.appearance, fontPreset: typography.fontPreset },
       offsets: { ...base.offsets, document: { leading, trailing: 0 } },
+      frames,
     },
   });
   expect.assert(composed.ok);
@@ -356,65 +358,97 @@ test("rejects a negative bleed", async ({ load }) => {
   await expect(result).rejects.toThrow(RangeError);
 });
 
-// 本文と同じ描き方で組んだ紙面と重ねる
-test.for(["mincho", "genei-koburi"] as const)(
-  "draws leading text in %s as the manuscript's own text",
+// 左右どちらのページでも、折り返しても、字の大きさが本文と違っても、画面と同じ位置に描く
+test.for([
+  { fontPreset: "mincho", startPageSide: "right" },
+  { fontPreset: "genei-koburi", startPageSide: "left" },
+] as const)(
+  "draws text frames in $fontPreset on the $startPageSide page as the screen does",
   { timeout: 60_000 },
-  async (fontPreset, { load }) => {
+  async ({ fontPreset, startPageSide }, { load }) => {
     const typography = await load(fontPreset);
-    const lineLength = NovelCompositionSettings.forPaper("a5", NovelCompositionSettings.defaults)
-      .flow.lineLengthEm;
-    const written = compose({
+    const shared = { page: "first", topMm: 0, heightMm: 80, linePitchQ: 24 } as const;
+    const composed = compose({
       typography,
-      source: `English\n\n${"　".repeat(lineLength - 5)}題名（猫）\n\n本文です。`,
-    });
-    const reserved = compose({ typography, source: "本文です。", leading: 4 });
-
-    const { pdf } = await exported({
-      composed: reserved,
-      typography,
-      title: "見本",
-      leadingText: [
-        { line: 0, text: "English" },
-        { line: 2, text: "題名（猫）", align: "end" },
+      source: "本文です。",
+      leading: 6,
+      frames: [
+        {
+          ...shared,
+          text: "吾輩は“猫”である！？　Hello World、ｶﾞｷﾞと12月のあ゙ッ――長い題名を折り返す",
+          rightMm: -1,
+          widthMm: 14,
+          fontSizeQ: 18,
+        },
+        { ...shared, text: "夏目漱石", rightMm: 18, widthMm: 5, fontSizeQ: 10, align: "end" },
       ],
     });
+    expect(composed.layout.frames[0]?.lines.length).toBeGreaterThan(1);
 
-    const actual = await drawPdfPage(pdf, 0);
-    const expected = await drawPdfPage(
-      (await exported({ composed: written, typography, title: "見本" })).pdf,
-      0,
-    );
-    expect(strayRatio(actual, expected, REACH)).toBeLessThan(0.001);
-    expect(strayRatio(expected, actual, REACH)).toBeLessThan(0.001);
+    const { pdf } = await exported({ composed, typography, title: "見本", startPageSide });
+
+    const printed = await drawPdfPage(pdf, 0);
+    const screen = await drawScreenPage(composed, typography, { index: 0, startPageSide }, printed);
+    expect(strayRatio(printed, screen, REACH)).toBeLessThan(0.001);
+    expect(strayRatio(screen, printed, REACH)).toBeLessThan(0.001);
   },
 );
 
-test("reports the characters of the leading text that the font cannot embed", async ({ load }) => {
-  const typography = await load("mincho");
-
-  const result = await exportPdf({
-    composed: compose({ typography, source: "本文です。", leading: 2 }),
+test("draws a text frame of the body's size as the manuscript's own text", async ({ load }) => {
+  const typography = await load("genei-koburi");
+  const written = compose({ typography, source: "題名（猫）\n\nEnglish\n\n本文です。" });
+  const { cellSizeMm, fontSizeQ, lineGapMm } = written.layout.geometry;
+  const pitchMm = cellSizeMm + lineGapMm;
+  const frame = {
+    page: "first",
+    topMm: 0,
+    widthMm: cellSizeMm,
+    heightMm: cellSizeMm * 27,
+    fontSizeQ,
+    linePitchQ: pitchMm * 4,
+  } as const;
+  const reserved = compose({
     typography,
-    title: "見本",
-    leadingText: [{ line: 0, text: "猫🐈" }],
+    source: "本文です。",
+    leading: 4,
+    frames: [
+      { ...frame, text: "題名（猫）", rightMm: 0 },
+      { ...frame, text: "English", rightMm: pitchMm * 2 },
+    ],
   });
+
+  const framed = await exported({ composed: reserved, typography, title: "見本" });
+  const plain = await exported({ composed: written, typography, title: "見本" });
+
+  const actual = await drawPdfPage(framed.pdf, 0);
+  const expected = await drawPdfPage(plain.pdf, 0);
+  expect(strayRatio(actual, expected, 1)).toBe(0);
+  expect(strayRatio(expected, actual, 1)).toBe(0);
+});
+
+test("reports the characters of a text frame that the font cannot embed", async ({ load }) => {
+  const typography = await load("mincho");
+  const composed = compose({
+    typography,
+    source: "本文です。",
+    frames: [
+      {
+        page: "first",
+        text: "猫🐈",
+        rightMm: 0,
+        topMm: 0,
+        widthMm: 10,
+        heightMm: 80,
+        fontSizeQ: 16,
+        linePitchQ: 24,
+      },
+    ],
+  });
+
+  const result = await exportPdf({ composed, typography, title: "見本" });
 
   expect(result).toEqual({
     ok: false,
     error: { kind: "missing-glyphs", glyphs: [{ text: "🐈", pages: [0] }] },
   });
-});
-
-test("rejects leading text outside the reserved lines", async ({ load }) => {
-  const typography = await load("mincho");
-
-  const result = exportPdf({
-    composed: compose({ typography, leading: 2 }),
-    typography,
-    title: "見本",
-    leadingText: [{ line: 2, text: "題名" }],
-  });
-
-  await expect(result).rejects.toThrow(RangeError);
 });

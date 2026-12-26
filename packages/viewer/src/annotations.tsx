@@ -9,6 +9,7 @@ import type { CSSProperties, ReactNode } from "react";
 
 import { joinClassNames } from "./class-names";
 import { annotationKey } from "./rendered-page";
+import type { EmphasisMark } from "./rendered-page";
 import { splitUprightHalfwidth } from "./upright-halfwidth";
 
 export type PositionedStyle = CSSProperties & {
@@ -21,7 +22,7 @@ type DecorationStyle = PositionedStyle & {
   "--kgv-decoration-block-size": number;
 };
 
-export function decorationStyle(placement: AnnotationPlacement): DecorationStyle {
+function decorationStyle(placement: AnnotationPlacement): DecorationStyle {
   return {
     "--kgv-item-offset": placement.inlineSpan.offsetEm,
     "--kgv-item-advance": placement.inlineSpan.advanceEm,
@@ -77,8 +78,8 @@ export function wrapAnnotations(
   }, children);
 }
 
-// ルビは選択範囲に入らないよう生成コンテンツで描くので、半角形も部分ごとの生成コンテンツに分ける
-function rubyReading(value: string): { "data-text"?: string; children?: ReactNode } {
+// 原稿の本文でない字は選択範囲に入らないよう生成コンテンツで描くので、半角形も部分ごとの生成コンテンツに分ける
+export function generatedUpright(value: string): { "data-text"?: string; children?: ReactNode } {
   const parts = splitUprightHalfwidth(value);
   if (parts.every(({ combined }) => !combined)) return { "data-text": value };
   return {
@@ -99,7 +100,7 @@ function rubyReading(value: string): { "data-text"?: string; children?: ReactNod
   };
 }
 
-export function renderRuby(annotation: Extract<ComposedAnnotationFragment, { kind: "ruby" }>) {
+function renderRuby(annotation: Extract<ComposedAnnotationFragment, { kind: "ruby" }>) {
   return (
     <ruby
       key={annotationKey(annotation)}
@@ -120,11 +121,39 @@ export function renderRuby(annotation: Extract<ComposedAnnotationFragment, { kin
               )}
               data-side={item.placement.side}
               style={decorationStyle(item.placement)}
-              {...rubyReading(item.value)}
+              {...generatedUpright(item.value)}
             />
           ))}
         </span>
       </rt>
     </ruby>
+  );
+}
+
+/**
+ * 行に添えるルビと圏点。行と同じ大きさのレイヤーに描く。
+ */
+export function renderDecorations(line: NovelLine, marks: readonly EmphasisMark[]): ReactNode {
+  return (
+    <>
+      <span className="kgv-line-ruby" aria-hidden="true">
+        {line.annotations.filter((annotation) => annotation.kind === "ruby").map(renderRuby)}
+      </span>
+      {marks.length > 0 ? (
+        <span className="kgv-line-emphasis" aria-hidden="true">
+          <span className="kgv-emphasis">
+            {marks.map(({ key, mark, placement }) => (
+              <span
+                key={key}
+                className="kgv-emphasis-mark"
+                data-side={placement.side}
+                style={decorationStyle(placement)}
+                data-text={mark}
+              />
+            ))}
+          </span>
+        </span>
+      ) : null}
+    </>
   );
 }

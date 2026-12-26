@@ -4,7 +4,7 @@ import type { NovelComposedManuscript } from "@sushichan044/kg-core";
 import { subsetFont } from "./font-subset";
 import { createHarfBuzzShaper } from "./harfbuzz-shaper";
 import { createPagePlacer } from "./page-glyphs";
-import type { LeadingText, PlacedGlyph } from "./page-glyphs";
+import type { PlacedGlyph } from "./page-glyphs";
 import { pageSideAt } from "./page-style";
 import { createPdfWriter, pdfText } from "./pdf-writer";
 import type { PdfRef, PdfWriter } from "./pdf-writer";
@@ -39,10 +39,6 @@ export type ExportPdfOptions = Readonly<{
    * 仕上がりの外に四方へ足す塗り足しの幅 既定は 0 で、ページは仕上がりの大きさになる
    */
   bleedMm?: number;
-  /**
-   * 原稿の前に空けた行に描く、題名や著者名など 既定では何も描かない
-   */
-  leadingText?: readonly LeadingText[];
   /**
    * 書き出しを途中でやめるためのシグナル
    */
@@ -164,15 +160,11 @@ export async function exportPdf({
   showPageNumber = true,
   startPageNumber = 1,
   bleedMm = 0,
-  leadingText = [],
   signal = new AbortController().signal,
 }: ExportPdfOptions): Promise<ManuscriptResult<Uint8Array<ArrayBuffer>, PdfExportError>> {
   if (!Number.isFinite(bleedMm) || bleedMm < 0)
     throw new RangeError("bleedMm must be a non-negative finite number");
   const { pages, geometry } = composed.layout;
-  const leading = composed.settings.offsets.document.leading;
-  if (leadingText.some(({ line }) => !Number.isInteger(line) || line < 0 || line >= leading))
-    throw new RangeError("leadingText must be on the lines reserved by offsets.document.leading");
   const font = FontPreset.of(composed.settings.appearance.fontPreset);
   const files = await Promise.all(
     typography.fontFaces.map(async ({ src, weight }) => {
@@ -192,7 +184,6 @@ export async function exportPdf({
       font,
       shaper,
       weights: new Set(files.map(({ weight }) => weight)),
-      leadingText,
     });
     for (const index of pages.keys()) {
       signal.throwIfAborted();

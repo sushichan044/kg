@@ -80,7 +80,7 @@ const bodyOnly = (text: string) => text.replaceAll(/[\n\r]/g, "");
 function compose(
   source: string,
   typography: ReadyTypography,
-  overrides: Partial<Pick<NovelCompositionSettings, "flow" | "offsets">> = {},
+  overrides: Partial<Pick<NovelCompositionSettings, "flow" | "offsets" | "frames">> = {},
 ) {
   const parsed = parseManuscript(source, { parser: pixivParser });
   expect.assert(parsed.ok);
@@ -194,6 +194,40 @@ test("copies only the manuscript text when the whole page is selected", async ({
 
   expect(bodyOnly(selected)).toBe("　組版見本を確かめる。Hello, World、25歳");
   expect(pasted).toBe("　組版見本を確かめる。Hello, World、25歳");
+});
+
+test("leaves the text frames out of the selection and the clipboard", async ({ typography }) => {
+  const frame = {
+    page: "first",
+    text: "題名はHello、25歳と“ｱ”！？　の話",
+    rightMm: 0,
+    topMm: 0,
+    widthMm: 10,
+    heightMm: 40,
+    fontSizeQ: 16,
+    linePitchQ: 24,
+  } as const;
+  const screen = await render(
+    <>
+      <NovelViewer
+        composed={compose("本文です。", typography, { frames: [frame] })}
+        typography={typography}
+      />
+      <textarea aria-label="paste target" />
+    </>,
+  );
+  const page = screen.container.querySelector(".kgv-page");
+  expect.assert(page !== null);
+  const selection = window.getSelection();
+  expect.assert(selection !== null);
+
+  selection.selectAllChildren(page);
+  const selected = selection.toString();
+  const pasted = await pasteClipboard(screen.getByLabelText("paste target"));
+
+  expect(page.querySelectorAll(".kgv-text-frame .kgv-glyph").length).toBeGreaterThan(0);
+  expect(bodyOnly(selected)).toBe("本文です。");
+  expect(pasted).toBe("本文です。");
 });
 
 const paddingCases = [
