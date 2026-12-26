@@ -143,7 +143,7 @@ combined units directly, maps diagnostic bands through exact/shared source
 placements, and consumes core's decoration coordinates without deciding
 typography.
 
-The `/export` entry turns pages into PNG files. It draws one page at a time off
+The `/export` entry turns pages into PNG or BMP files. It draws one page at a time off
 screen and encodes it in a worker of its own. It hands over one image per page, so
 progress, file names, and archives are left to the application.
 
@@ -160,7 +160,7 @@ processing results from the viewer's `useManuscript`. It also owns:
 - server-sent file events;
 - selected document and diagnostic state;
 - composition settings, proofreading rules, grid visibility, and zoom;
-- the ZIP of the PNG files that the viewer's `exportPageImages` makes;
+- the ZIP of the image files that the viewer's `exportPageImages` makes;
 - desktop and mobile shells; and
 - local and session persistence.
 

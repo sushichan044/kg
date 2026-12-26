@@ -67,8 +67,8 @@ async function collect(images: AsyncIterable<PageImage>): Promise<PageImage[]> {
 }
 
 // 画素のうち、黒いものの割合
-async function inkOf({ png }: PageImage) {
-  const bitmap = await createImageBitmap(new Blob([png], { type: "image/png" }));
+async function inkOf({ bytes }: PageImage, type = "image/png") {
+  const bitmap = await createImageBitmap(new Blob([bytes], { type }));
   const { width, height } = bitmap;
   const context = new OffscreenCanvas(width, height).getContext("2d");
   expect.assert(context !== null);
@@ -89,7 +89,7 @@ test("draws the chosen pages at 600 dpi in the given order", async ({ terminate 
   const images = await collect(exportPageImages({ composed, typography, pages: [2, 0] }));
 
   expect(images.map(({ index }) => index)).toEqual([2, 0]);
-  const drawn = await Promise.all(images.map(inkOf));
+  const drawn = await Promise.all(images.map(async (image) => inkOf(image)));
   for (const { width, height, ratio } of drawn) {
     expect(width).toBe(Math.round((paperWidthMm * 600) / 25.4));
     expect(height).toBe(Math.round((paperHeightMm * 600) / 25.4));
@@ -99,6 +99,43 @@ test("draws the chosen pages at 600 dpi in the given order", async ({ terminate 
   expect(stages()).toBe(0);
   expect(terminate).toHaveBeenCalledTimes(1);
 }, 60_000);
+
+test("writes a grayscale BMP that the browser can read", async () => {
+  const composed = compose();
+  const { paperWidthMm } = composed.layout.geometry;
+
+  const [image] = await collect(
+    exportPageImages({ composed, typography, pages: [0], format: "bmp", color: "grayscale" }),
+  );
+
+  expect.assert(image !== undefined);
+  const { width, ratio } = await inkOf(image, "image/bmp");
+  expect(width).toBe(Math.round((paperWidthMm * 600) / 25.4));
+  expect(ratio).toBeGreaterThan(0.001);
+  expect(ratio).toBeLessThan(0.5);
+}, 60_000);
+
+test.for([
+  { name: "from the given number", options: { startPageNumber: 11 }, numbers: ["13", "11"] },
+  { name: "not at all", options: { showPageNumber: false }, numbers: [undefined, undefined] },
+])("numbers the pages $name", { timeout: 60_000 }, async ({ options, numbers }) => {
+  mockBlankCanvas();
+  const drawn: Array<string | undefined> = [];
+
+  await collect(
+    exportPageImages({
+      composed: compose(),
+      typography,
+      pages: [2, 0],
+      ...options,
+      decoratePage: (paper) => {
+        drawn.push(paper.querySelector<HTMLElement>(".kgv-folio")?.dataset["text"]);
+      },
+    }),
+  );
+
+  expect(drawn).toEqual(numbers);
+});
 
 test("keeps a decoration on its own page", async () => {
   const composed = compose();
@@ -117,7 +154,7 @@ test("keeps a decoration on its own page", async () => {
     }),
   );
 
-  const [first, second] = await Promise.all(images.map(inkOf));
+  const [first, second] = await Promise.all(images.map(async (image) => inkOf(image)));
 
   expect(first?.ratio).toBeGreaterThan(0.9);
   expect(second?.ratio).toBeLessThan(0.5);

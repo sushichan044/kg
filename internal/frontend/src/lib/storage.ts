@@ -27,6 +27,13 @@ const RulesSchema = v.pipe(
   ),
 );
 
+export const StartPageNumberSchema = v.pipe(
+  v.number(),
+  v.integer(),
+  v.minValue(1),
+  v.maxValue(9999),
+);
+
 const ManuscriptPreferencesSchema = v.pipe(
   v.object({
     version: v.literal(7),
@@ -36,6 +43,9 @@ const ManuscriptPreferencesSchema = v.pipe(
     editor: v.optional(v.boolean(), true),
     spread: v.optional(v.boolean(), false),
     startPageSide: v.optional(v.picklist(["left", "right"]), "right"),
+    showPageNumber: v.optional(v.boolean(), true),
+    startPageNumber: v.optional(StartPageNumberSchema, 1),
+    imageFormat: v.optional(v.picklist(["png", "bmp"]), "png"),
     // 勧める設定から変えたルールだけを持つ
     rules: v.optional(RulesSchema, {}),
     zoom: v.pipe(v.number(), v.finite(), v.minValue(1)),
@@ -77,6 +87,9 @@ export const DEFAULT_MANUSCRIPT_PREFERENCES: ManuscriptPreferences = {
   editor: true,
   spread: false,
   startPageSide: "right",
+  showPageNumber: true,
+  startPageNumber: 1,
+  imageFormat: "png",
   rules: {},
   zoom: 100,
   fit: true,

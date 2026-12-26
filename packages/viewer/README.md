@@ -421,6 +421,8 @@ Only `composed` is required.
 | `showGrid`           | Draw grid lines. Default: `true`                                                                                                                               |
 | `spread`             | Show facing pages. Default: `false`                                                                                                                            |
 | `startPageSide`      | Side of the first page, `"left"` or `"right"`. Default: `"right"`                                                                                              |
+| `showPageNumber`     | Draw page numbers. Default: `true`                                                                                                                             |
+| `startPageNumber`    | Number of the first page. Default: `1`                                                                                                                         |
 | `fit`                | Keep the zoom at a value that shows a whole page. Default: `false`                                                                                             |
 | `zoom`               | Control the zoom: `{ value, min, max, step, onChange }`, in percent. The page being read stays in view when it changes. `step` rounds the zoom chosen by `fit` |
 | `onViewEvent`        | Called with `{ kind: "visible-page.change", page }` on scroll                                                                                                  |
@@ -433,18 +435,20 @@ Only `composed` is required.
 Draws one page at once, without scrolling, zoom, or a shadow. To save pages as images,
 use [`exportPageImages`](#exportpageimages), which draws them for you.
 
-| Prop            | Description                                                                              |
-| --------------- | ---------------------------------------------------------------------------------------- |
-| `composed`      | The whole typeset manuscript. The page number and the margins follow from the page in it |
-| `typography`    | The fonts used to typeset it                                                             |
-| `index`         | The page to draw, from 0. Nothing is drawn if there is no such page                      |
-| `startPageSide` | Side of the first page, `"left"` or `"right"`. Default: `"right"`                        |
-| `showGrid`      | Draw grid lines. Default: `true`                                                         |
-| `ref`           | The element of the paper                                                                 |
+| Prop              | Description                                                                              |
+| ----------------- | ---------------------------------------------------------------------------------------- |
+| `composed`        | The whole typeset manuscript. The page number and the margins follow from the page in it |
+| `typography`      | The fonts used to typeset it                                                             |
+| `index`           | The page to draw, from 0. Nothing is drawn if there is no such page                      |
+| `startPageSide`   | Side of the first page, `"left"` or `"right"`. Default: `"right"`                        |
+| `showPageNumber`  | Draw the page number. Default: `true`                                                    |
+| `startPageNumber` | Number of the first page of the manuscript. Default: `1`                                 |
+| `showGrid`        | Draw grid lines. Default: `true`                                                         |
+| `ref`             | The element of the paper                                                                 |
 
 ### `exportPageImages`
 
-Turns pages into black-and-white PNG files at 600 dpi, ready for printing. Imported from
+Turns pages into PNG or BMP files at 600 dpi, ready for printing. Imported from
 `@sushichan044/kg-viewer/export`, so an app that does not export images does not load it.
 The images are encoded in a worker that it creates itself.
 
@@ -453,24 +457,29 @@ import { exportPageImages } from "@sushichan044/kg-viewer/export";
 
 const { composed, typography } = output; // from useManuscript
 
-for await (const { index, png } of exportPageImages({ composed, typography })) {
-  files.push(new File([png], `${index + 1}.png`, { type: "image/png" }));
+for await (const { index, bytes } of exportPageImages({ composed, typography })) {
+  files.push(new File([bytes], `${index + 1}.png`, { type: "image/png" }));
   showProgress(files.length, composed.layout.pages.length);
 }
 ```
 
 It draws a page only when the loop asks for it, outside the visible area of the document.
-Leaving the loop stops the export. Naming the files and putting them in a ZIP is up to you.
+Leaving the loop stops the export. A BMP is not compressed, so an A5 page takes about 2 MB in
+monochrome and 17 MB in grayscale. Naming the files and putting them in a ZIP is up to you.
 An error has a message in Japanese that you can show to the user.
 
-| Option          | Description                                                                                                                   |
-| --------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| `composed`      | The whole typeset manuscript. Required                                                                                        |
-| `typography`    | The fonts used to typeset it. Required                                                                                        |
-| `pages`         | The pages to export, from 0. Default: every page                                                                              |
-| `startPageSide` | Side of the first page, `"left"` or `"right"`. Default: `"right"`                                                             |
-| `decoratePage`  | Called with the element of the paper and the page's index just before it becomes an image. Use it to add a title, for example |
-| `signal`        | An `AbortSignal` that stops the export                                                                                        |
+| Option            | Description                                                                                                                   |
+| ----------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `composed`        | The whole typeset manuscript. Required                                                                                        |
+| `typography`      | The fonts used to typeset it. Required                                                                                        |
+| `pages`           | The pages to export, from 0. Default: every page                                                                              |
+| `startPageSide`   | Side of the first page, `"left"` or `"right"`. Default: `"right"`                                                             |
+| `showPageNumber`  | Draw page numbers. Default: `true`                                                                                            |
+| `startPageNumber` | Number of the first page of the manuscript. It does not change with `pages`. Default: `1`                                     |
+| `format`          | `"png"` or `"bmp"`. Default: `"png"`                                                                                          |
+| `color`           | `"monochrome"` for 1-bit black and white, or `"grayscale"` for 8-bit gray. Default: `"monochrome"`                            |
+| `decoratePage`    | Called with the element of the paper and the page's index just before it becomes an image. Use it to add a title, for example |
+| `signal`          | An `AbortSignal` that stops the export                                                                                        |
 
 ### `DiagnosticList`
 

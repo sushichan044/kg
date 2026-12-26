@@ -193,6 +193,9 @@ export function ManuscriptView({
       composed,
       typography,
       startPageSide: manuscript.preferences.startPageSide,
+      showPageNumber: manuscript.preferences.showPageNumber,
+      startPageNumber: manuscript.preferences.startPageNumber,
+      format: manuscript.preferences.imageFormat,
       filename: file.path.split("/").at(-1) ?? "pages",
     });
   };
@@ -253,6 +256,7 @@ export function ManuscriptView({
         onFilesOpen={onFilesOpen}
         onRename={onRename}
         onExport={startExport}
+        imageFormat={manuscript.preferences.imageFormat}
         exporting={exportBlocked}
         documentLabel={file.path}
         draft={draft}
@@ -290,7 +294,11 @@ export function ManuscriptView({
         <IconButton label={editorOpen ? "プレビューを表示" : "本文を編集"} onClick={toggleEditor}>
           {editorOpen ? <PreviewIcon aria-hidden="true" /> : <EditIcon aria-hidden="true" />}
         </IconButton>
-        <IconButton label="PNGをZIPで出力" disabled={exportBlocked} onClick={startExport}>
+        <IconButton
+          label={`${manuscript.preferences.imageFormat.toUpperCase()}をZIPで出力`}
+          disabled={exportBlocked}
+          onClick={startExport}
+        >
           <DownloadIcon aria-hidden="true" />
         </IconButton>
         <IconButton
@@ -348,6 +356,8 @@ export function ManuscriptView({
               fit={manuscript.preferences.fit}
               spread={manuscript.preferences.spread}
               startPageSide={manuscript.preferences.startPageSide}
+              showPageNumber={manuscript.preferences.showPageNumber}
+              startPageNumber={manuscript.preferences.startPageNumber}
               showGrid={manuscript.preferences.showGrid}
               onViewEvent={onViewEvent}
               onDiagnosticSelect={selectInEditor}
