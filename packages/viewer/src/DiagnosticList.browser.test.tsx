@@ -75,3 +75,28 @@ test("offers the fix of a diagnostic that has one", async () => {
 
   expect(fixed).toEqual([item.id]);
 });
+
+test("moves from anywhere in an item, except its fix button and while text is selected", async () => {
+  const [item] = diagnostics();
+  expect.assert(item?.suggestion !== undefined);
+  const selected: string[] = [];
+  const screen = await render(
+    <DiagnosticList
+      diagnostics={[item]}
+      onSelect={({ id }) => selected.push(id)}
+      onFix={() => {}}
+    />,
+  );
+  const message = screen.getByText(item.message);
+
+  await message.click();
+  await screen.getByRole("button", { name: "全角スペースを入れる" }).click();
+
+  expect(selected).toEqual([item.id]);
+
+  window.getSelection()?.selectAllChildren(message.element());
+  message.element().dispatchEvent(new MouseEvent("click", { bubbles: true }));
+
+  expect(selected).toEqual([item.id]);
+  window.getSelection()?.removeAllRanges();
+});

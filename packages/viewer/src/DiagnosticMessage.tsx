@@ -30,11 +30,38 @@ export function DiagnosticFixButton({
   );
 }
 
-export function DiagnosticMessage({ diagnostic }: Readonly<{ diagnostic: ManuscriptDiagnostic }>) {
+export function DiagnosticMessage({
+  diagnostic,
+  active = false,
+  onSelect,
+}: Readonly<{
+  diagnostic: ManuscriptDiagnostic;
+  active?: boolean;
+  /**
+   * 渡すと、位置の表示を、本文へ移動するボタンにする
+   */
+  onSelect?: (diagnostic: ManuscriptDiagnostic) => void;
+}>) {
+  const { line, column } = diagnostic.location.start;
+  const location = `${line}行 ${column}列`;
   return (
     <div className="kgv-diagnostic-message">
       <p className="kgv-diagnostic-location">
-        {diagnostic.location.start.line}行 {diagnostic.location.start.column}列
+        {onSelect === undefined ? (
+          location
+        ) : (
+          <button
+            type="button"
+            className="kgv-diagnostic-jump"
+            aria-label={`${line}行${column}列の本文へ移動`}
+            aria-current={active ? "true" : undefined}
+            onClick={() => {
+              onSelect(diagnostic);
+            }}
+          >
+            {location}
+          </button>
+        )}
       </p>
       <p className="kgv-diagnostic-description">{diagnostic.message}</p>
     </div>

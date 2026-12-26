@@ -222,11 +222,10 @@ export function App() {
         >
           {workspace.document === null ? (
             <div className="workspace-empty">
-              <p>まだ原稿がありません</p>
-              <button type="button" onClick={startCreate}>
-                新しい原稿を書く
+              <p>このフォルダーには .txt の原稿がありません</p>
+              <button type="button" className="primary-button" onClick={startCreate}>
+                原稿を作成
               </button>
-              <p>フォルダーに .txt ファイルを入れても、ここに表示されます。</p>
             </div>
           ) : workspace.document.kind === "failed" ? (
             <div className="preview__failure preview__failure--content" role="alert">
@@ -278,14 +277,13 @@ export function App() {
           open={fileSwitcherOpen}
           onOpenChange={setFileSwitcherOpen}
           files={workspace.files}
-          selectedPath={highlightedPath}
           onSelect={selectFile}
           onCreate={startCreate}
         />
         <FileNameDialog
           open={nameDialog !== null}
-          title={nameDialog?.kind === "rename" ? "名前を変える" : "新しい原稿"}
-          submitLabel={nameDialog?.kind === "rename" ? "変える" : "書き始める"}
+          title={nameDialog?.kind === "rename" ? "名前を変更" : "新しい原稿"}
+          submitLabel={nameDialog?.kind === "rename" ? "名前を変更" : "原稿を作成"}
           initialName={nameDialog?.initialName ?? ""}
           error={
             nameDialog !== null && refusal !== undefined && refusal !== nameDialog.previousRefusal

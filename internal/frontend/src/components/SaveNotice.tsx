@@ -11,9 +11,7 @@ export function SaveNotice({ draft }: Readonly<{ draft: Draft }>) {
     case "conflict": {
       return (
         <div className="preview__notice" role="alert">
-          <span>
-            ほかのアプリがこのファイルを変更しました。画面の編集はまだ保存していません。どちらを残しますか？
-          </span>
+          <span>ほかのアプリがこのファイルを変更しました。どちらを残しますか？</span>
           <button
             type="button"
             onClick={() => {
@@ -39,8 +37,8 @@ export function SaveNotice({ draft }: Readonly<{ draft: Draft }>) {
         <div className="preview__notice" role="alert">
           <span>
             {save === "in-use"
-              ? "ほかのアプリがこのファイルを開いているので、保存できませんでした。そのアプリで閉じてから、もう一度保存してください。編集は画面に残っています。"
-              : "ファイルに保存できませんでした。編集は画面に残っています。"}
+              ? "保存できませんでした。このファイルを開いているアプリで閉じてください。"
+              : "ファイルに保存できませんでした。"}
           </span>
           <button
             type="button"
@@ -56,10 +54,7 @@ export function SaveNotice({ draft }: Readonly<{ draft: Draft }>) {
     case "read-only": {
       return (
         <div className="preview__notice" role="status">
-          <span>
-            UTF-8 ではないファイルなので、読むだけです。編集するには、ほかのアプリで UTF-8
-            に保存し直してください。
-          </span>
+          <span>編集するには、ほかのアプリで UTF-8 に保存し直してください。</span>
         </div>
       );
     }

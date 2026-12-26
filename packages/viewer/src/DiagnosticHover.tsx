@@ -25,7 +25,7 @@ export function DiagnosticHover({
           collisionPadding={12}
           collisionAvoidance={{ side: "flip", align: "shift", fallbackAxisSide: "none" }}
         >
-          <Tooltip.Popup className="kgv-diagnostic-popover" role="tooltip" aria-label="診断">
+          <Tooltip.Popup className="kgv-diagnostic-popover" role="tooltip" aria-label="指摘">
             {diagnostics.map((diagnostic) => (
               <DiagnosticMessage key={diagnostic.id} diagnostic={diagnostic} />
             ))}

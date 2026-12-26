@@ -40,6 +40,7 @@ async function renderInHost({ hostStyles = "", tokens = {} }: RenderOptions) {
         diagnostics={proofread.value}
         activeDiagnosticId={first.id}
         onSelect={() => {}}
+        onFix={() => {}}
       />
     </div>,
   );
@@ -81,9 +82,11 @@ test("applies tokens set on an ancestor to the viewer and the diagnostic list", 
   expect(styleOf(".kgv-page").boxShadow).toBe("none");
   expect(styleOf(".kgv-rule-cell").borderTopColor).toBe("rgb(4, 4, 4)");
   expect(styleOf(".kgv-rule-cell").borderTopWidth).toBe("2px");
-  expect(styleOf(".kgv-diagnostic-jump").backgroundColor).toBe("rgb(5, 5, 5)");
-  expect(styleOf(".kgv-diagnostic-jump").color).toBe("rgb(6, 6, 6)");
-  expect(styleOf('.kgv-diagnostic-jump[aria-current="true"]').borderTopColor).toBe("rgb(7, 7, 7)");
+  expect(styleOf(".kgv-diagnostic-fix").backgroundColor).toBe("rgb(5, 5, 5)");
+  expect(styleOf(".kgv-diagnostic-fix").color).toBe("rgb(6, 6, 6)");
+  expect(styleOf('.kgv-diagnostic-jump[aria-current="true"]').textDecorationColor).toBe(
+    "rgb(7, 7, 7)",
+  );
 });
 
 test("lets a single class selector override any default style", async () => {

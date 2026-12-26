@@ -340,7 +340,7 @@ class is enough to override a default color, border, or shadow.
 | `.kgv-diagnostics`                                        | `DiagnosticList`                                                                    |                                                                                                |
 | `.kgv-diagnostic-item`                                    | Item in the list                                                                    | `data-diagnostic-severity`                                                                     |
 | `.kgv-diagnostic-location`, `.kgv-diagnostic-description` | Position and message                                                                |                                                                                                |
-| `.kgv-diagnostic-jump`                                    | Button in a list item                                                               | `aria-current="true"` when selected                                                            |
+| `.kgv-diagnostic-jump`                                    | Position in a list item, when `onSelect` is passed                                  | `aria-current="true"` when selected                                                            |
 | `.kgv-diagnostic-fix`                                     | Button that fixes a diagnostic, in a list item or popover                           |                                                                                                |
 | `.kgv-diagnostics-empty`                                  | `emptyMessage` of the list                                                          |                                                                                                |
 | `.kgv-editor-diagnostic`                                  | Highlighted text in your TipTap editor                                              | `data-diagnostic-severity`                                                                     |
@@ -518,7 +518,7 @@ cannot be embedded, so the export fails and lists those characters with their pa
 | Prop                 | Description                                                                             |
 | -------------------- | --------------------------------------------------------------------------------------- |
 | `diagnostics`        | Diagnostics to list. Required                                                           |
-| `onSelect`           | Adds a button to each item, and is called when it is used                               |
+| `onSelect`           | Makes each item clickable, with its position as a button. Called with the diagnostic    |
 | `onFix`              | Adds a button to each item that offers an edit. See [Fix diagnostics](#fix-diagnostics) |
 | `activeDiagnosticId` | The selected diagnostic                                                                 |
 | `emptyMessage`       | Shown when there are no diagnostics                                                     |

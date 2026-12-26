@@ -487,16 +487,9 @@
   list-style: none;
 }
 
-.kgv-diagnostic-actions {
-  display: flex;
-  gap: 0.5rem;
-}
-
 .kgv-diagnostic-jump,
 .kgv-diagnostic-fix {
   box-sizing: border-box;
-  display: grid;
-  inline-size: 100%;
   /* WCAG 2.5.8 のターゲットサイズ。 */
   min-block-size: 2rem;
   margin: 0;

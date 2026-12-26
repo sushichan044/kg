@@ -44,7 +44,7 @@ export function usePageExport(): PageExport {
         const reason = cause instanceof Error ? cause.message : "ページを書き出せませんでした";
         const { output } = request;
         const name = output.kind === "pdf" ? "PDF" : output.format.toUpperCase();
-        setError(`${name} の出力に失敗しました: ${reason}`);
+        setError(`${name} を書き出せませんでした: ${reason}`);
       })
       .finally(() => {
         setExporting(false);
