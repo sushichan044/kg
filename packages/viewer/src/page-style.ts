@@ -36,8 +36,8 @@ type Geometry = NovelComposedManuscript["layout"]["geometry"];
 /**
  * ノンブルの大きさと、仕上がりの天から測った上端の位置
  *
- * 本文との間を全角 1 字分空ける（JLReq の柱とノンブルの既定）。天の余白にその余裕が無いときは、
- * 余白の中央に置く
+ * 本文との間を全角 1 字分空ける（JLReq の柱とノンブルの既定）。そうすると本文よりも紙の端に
+ * 近くなる狭い余白では、断ち落とされないように余白の中央に置く
  */
 export function folioPlacement({ cellSizeMm, topMm }: Geometry): Readonly<{
   sizeMm: number;

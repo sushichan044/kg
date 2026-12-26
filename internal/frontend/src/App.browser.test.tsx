@@ -751,6 +751,41 @@ test("keeps the characters and lines when the margins change, unless asked to fi
   expect(saved()).toMatchObject({ spacing: null, bleedMm: 3 });
 });
 
+test.for(["a4", "jis-b5"])(
+  "starts custom margins from the standard ones of %s",
+  async (paper, { renderApp }) => {
+    await page.viewport(1280, 900);
+    const screen = await renderApp();
+    await screen.getByText("組版の詳細", { exact: true }).click();
+    const settings = screen.getByRole("complementary");
+    await settings.getByRole("combobox", { name: "用紙" }).selectOptions(paper);
+
+    await settings.getByRole("combobox", { name: "余白" }).selectOptions("指定する");
+
+    await expect.element(settings.getByText("余白ちょうどに組みます。")).toBeVisible();
+    await expect.element(settings.getByRole("alert")).not.toBeInTheDocument();
+  },
+);
+
+test("tells why the margins cannot be filled", async ({ renderApp }) => {
+  await page.viewport(1280, 900);
+  const screen = await renderApp();
+  await screen.getByText("組版の詳細", { exact: true }).click();
+  const settings = screen.getByRole("complementary");
+  await settings.getByRole("spinbutton", { name: "段先頭" }).fill("22");
+  await settings.getByRole("combobox", { name: "余白" }).selectOptions("指定する");
+  await settings.getByRole("spinbutton", { name: "ノド（mm）" }).fill("25");
+  await settings.getByRole("spinbutton", { name: "小口（mm）" }).fill("10");
+
+  await settings.getByRole("button", { name: "字数と行数を余白いっぱいにする" }).click();
+
+  await expect.element(settings.getByRole("alert")).toBeVisible();
+
+  await settings.getByRole("spinbutton", { name: "段先頭" }).fill("0");
+
+  await expect.element(settings.getByRole("alert")).not.toBeInTheDocument();
+});
+
 test("lets a user correct an oversized format without saving invalid settings", async ({
   renderApp,
 }) => {

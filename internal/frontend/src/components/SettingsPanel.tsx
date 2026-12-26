@@ -74,6 +74,8 @@ const GAPS = [
 type Spacing = NonNullable<PageLayout["spacing"]>;
 
 const rounded = (mm: number) => Number(mm.toFixed(2));
+// 広げる向きに丸めると、余白ちょうどに組んだ版面が収まらなくなる
+const roundedDown = (mm: number) => Math.floor(mm * 100 + 1e-6) / 100;
 
 const linePitchQ = ({ appearance, page }: NovelCompositionSettings) =>
   appearance.fontSizeQ + page.lineGapMm * 4;
@@ -83,10 +85,10 @@ const linePitchQ = ({ appearance, page }: NovelCompositionSettings) =>
  */
 function currentSpacing({ topMm, bottomMm, innerMm, outerMm }: ManuscriptPageSettings): Spacing {
   return {
-    topMm: rounded(topMm),
-    bottomMm: rounded(bottomMm),
-    innerMm: rounded(innerMm),
-    outerMm: rounded(outerMm),
+    topMm: roundedDown(topMm),
+    bottomMm: roundedDown(bottomMm),
+    innerMm: roundedDown(innerMm),
+    outerMm: roundedDown(outerMm),
     linePitchQ: null,
     stageGapMm: null,
   };
@@ -130,6 +132,10 @@ export function SettingsPanel({
   const [pending, setPending] = useState<Readonly<{
     base: NovelCompositionSettings;
     value: PageLayout;
+  }> | null>(null);
+  const [fillRefusal, setFillRefusal] = useState<Readonly<{
+    base: NovelCompositionSettings;
+    error: PageFitError;
   }> | null>(null);
   const [detailsOpen, setDetailsOpen] = useState(false);
   const draft = pending?.base === savedComposition ? pending.value : null;
@@ -182,6 +188,7 @@ export function SettingsPanel({
     if (spacing === null) return;
     const result = NovelCompositionSettings.fillMargins(spacing, composition);
     if (result.ok) acceptLayout({ ...layout, composition: result.value });
+    else setFillRefusal({ base: savedComposition, error: result.error });
   };
   const recenter = (candidate: NovelCompositionSettings) => {
     accept({
@@ -452,6 +459,9 @@ export function SettingsPanel({
             <button type="button" onClick={fill}>
               字数と行数を余白いっぱいにする
             </button>
+            {draft === null && fillRefusal?.base === savedComposition ? (
+              <p role="alert">{refusalMessage(fillRefusal.error)}</p>
+            ) : null}
           </fieldset>
         )}
         <label className="select-control">

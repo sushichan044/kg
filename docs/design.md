@@ -150,7 +150,8 @@ progress, file names, and archives are left to the application.
 Margins are measured from the edge of the finished page. A bleed only widens the sheet
 around it, so `folioPlacement` and the page geometry never depend on the bleed. The page
 number keeps one character of space above the text, as JLReq asks, and moves with the top
-margin. When that margin is too small, the page number is centered in it.
+margin. When that would put it closer to the edge of the page than to the text, it is
+centered in the margin instead, so that trimming does not cut it.
 
 It also turns the whole manuscript into one PDF/X-1a:2001 file. The browser's own
 printing cannot choose black ink, the trim size, or the PDF version, so the viewer
