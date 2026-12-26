@@ -147,6 +147,14 @@ The `/export` entry turns pages into PNG or BMP files. It draws one page at a ti
 screen and encodes it in a worker of its own. It hands over one image per page, so
 progress, file names, and archives are left to the application.
 
+It also turns the whole manuscript into one PDF/X-1a:2001 file. The browser's own
+printing cannot choose black ink, the trim size, or the PDF version, so the viewer
+writes the file itself: it places glyph ids with HarfBuzz by the same rules as
+`structural.css`, embeds the glyphs it used, and never substitutes a font. A character
+that the font lacks fails the export instead of printing differently per machine.
+The page is exactly the finished size by default, because convenience-store copiers
+scale the page box to the sheet. A bleed is added only on request.
+
 Viewer CSS is explicitly imported and scoped with the `kgv-` namespace. React
 and React DOM remain peer dependencies.
 
@@ -160,7 +168,7 @@ processing results from the viewer's `useManuscript`. It also owns:
 - server-sent file events;
 - selected document and diagnostic state;
 - composition settings, proofreading rules, grid visibility, and zoom;
-- the ZIP of the image files that the viewer's `exportPageImages` makes;
+- the ZIP of the image files that the viewer's `exportPageImages` makes, and the download of its `exportPdf`;
 - desktop and mobile shells; and
 - local and session persistence.
 

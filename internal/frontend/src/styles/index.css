@@ -409,6 +409,21 @@ select {
   margin-block-end: 1.25rem;
 }
 
+.mobile-export {
+  inline-size: 100%;
+  min-block-size: 2.25rem;
+  margin-block-end: 1.25rem;
+  border: 1px solid rgb(0 0 0 / 14%);
+  border-radius: 3px;
+  background: var(--surface);
+  color: inherit;
+  font: inherit;
+}
+
+.mobile-export:not(:disabled) {
+  cursor: pointer;
+}
+
 .select-control {
   display: grid;
   grid-template-columns: minmax(5rem, 1fr) minmax(7rem, 1.4fr);

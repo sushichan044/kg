@@ -24,7 +24,7 @@ const APP_FILES = {
   "main.js": `
     import { NovelCompositionSettings } from "@sushichan044/kg-core";
     import { NovelViewer, useManuscript } from "@sushichan044/kg-viewer";
-    import { exportPageImages } from "@sushichan044/kg-viewer/export";
+    import { exportPageImages, exportPdf } from "@sushichan044/kg-viewer/export";
     import { createElement, Fragment, useState } from "react";
     import { createRoot } from "react-dom/client";
     import "@sushichan044/kg-viewer/styles.css";
@@ -46,6 +46,8 @@ const APP_FILES = {
         try {
           for await (const { bytes } of exportPageImages({ composed, typography, pages: [0] }))
             setExported(new TextDecoder().decode(bytes.subarray(1, 4)));
+          const pdf = await exportPdf({ composed, typography, title: "sample" });
+          setExported((image) => image + " " + (pdf.ok ? new TextDecoder().decode(pdf.value.subarray(1, 4)) : pdf.error.kind));
         } catch (error) {
           setExported(String(error));
         }
@@ -151,7 +153,7 @@ test("runs on a Vite development server with the documented settings", async ({ 
   await page.locator("#export").click();
   await expect
     .poll(async () => page.locator("output").textContent(), { timeout: 30_000 })
-    .toBe("PNG");
+    .toBe("PNG PDF");
 
   await browser.close();
 }, 60_000);

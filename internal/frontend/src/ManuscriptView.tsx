@@ -187,7 +187,7 @@ export function ManuscriptView({
   const editorRef = useRef<ManuscriptEditorHandle>(null);
   const editorOpen = manuscript.preferences.editor;
 
-  const startExport = () => {
+  const startExport = (kind: "image" | "pdf") => {
     if (exportBlocked) return;
     pageExport.start({
       composed,
@@ -195,8 +195,11 @@ export function ManuscriptView({
       startPageSide: manuscript.preferences.startPageSide,
       showPageNumber: manuscript.preferences.showPageNumber,
       startPageNumber: manuscript.preferences.startPageNumber,
-      format: manuscript.preferences.imageFormat,
       filename: file.path.split("/").at(-1) ?? "pages",
+      output:
+        kind === "pdf"
+          ? { kind, bleedMm: manuscript.preferences.bleedMm }
+          : { kind, format: manuscript.preferences.imageFormat },
     });
   };
 
@@ -297,7 +300,9 @@ export function ManuscriptView({
         <IconButton
           label={`${manuscript.preferences.imageFormat.toUpperCase()}をZIPで出力`}
           disabled={exportBlocked}
-          onClick={startExport}
+          onClick={() => {
+            startExport("image");
+          }}
         >
           <DownloadIcon aria-hidden="true" />
         </IconButton>
@@ -431,6 +436,18 @@ export function ManuscriptView({
           onZoomChange={changeZoom}
           onFitChange={enableFit}
         />
+        {/* 幅が狭いツールバーには入らないので、塗り足しの設定と同じところに置く */}
+        <button
+          type="button"
+          className="mobile-export"
+          disabled={exportBlocked}
+          onClick={() => {
+            setSettingsSheetOpen(false);
+            startExport("pdf");
+          }}
+        >
+          印刷用のPDFを出力
+        </button>
         {settings}
       </Sheet>
     </>

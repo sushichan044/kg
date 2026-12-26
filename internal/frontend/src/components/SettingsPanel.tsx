@@ -20,6 +20,7 @@ type SettingsPanelProps = Readonly<{
   showGrid: boolean;
   spread: boolean;
   startPageSide: "left" | "right";
+  bleedMm: ManuscriptPreferences["bleedMm"];
   showPageNumber: boolean;
   startPageNumber: number;
   imageFormat: ManuscriptPreferences["imageFormat"];
@@ -28,11 +29,18 @@ type SettingsPanelProps = Readonly<{
   onPageNumberChange: (showPageNumber: boolean) => void;
   onStartPageNumberChange: (startPageNumber: number) => void;
   onImageFormatChange: (imageFormat: ManuscriptPreferences["imageFormat"]) => void;
+  onBleedChange: (bleedMm: ManuscriptPreferences["bleedMm"]) => void;
   status: string;
   onNotationChange: (notation: ManuscriptNotation) => void;
   onCompositionChange: (composition: NovelCompositionSettings) => void;
   onGridChange: (showGrid: boolean) => void;
 }>;
+
+const BLEEDS = [
+  { value: 0, label: "なし（原寸）" },
+  { value: 3, label: "3mm" },
+  { value: 5, label: "5mm" },
+] as const;
 
 type FlowKey = keyof NovelCompositionSettings["flow"];
 type OffsetScope = keyof NovelCompositionSettings["offsets"];
@@ -50,6 +58,7 @@ export function SettingsPanel({
   showGrid,
   spread,
   startPageSide,
+  bleedMm,
   showPageNumber,
   startPageNumber,
   imageFormat,
@@ -58,6 +67,7 @@ export function SettingsPanel({
   onPageNumberChange,
   onStartPageNumberChange,
   onImageFormatChange,
+  onBleedChange,
   status,
   onNotationChange,
   onCompositionChange,
@@ -275,6 +285,22 @@ export function SettingsPanel({
           >
             <option value="right">右</option>
             <option value="left">左</option>
+          </select>
+        </label>
+        <label className="select-control">
+          <span>PDF塗り足し</span>
+          <select
+            value={bleedMm}
+            onChange={(event) => {
+              const bleed = BLEEDS.find(({ value }) => String(value) === event.currentTarget.value);
+              if (bleed !== undefined) onBleedChange(bleed.value);
+            }}
+          >
+            {BLEEDS.map(({ value, label }) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
           </select>
         </label>
         {showPageNumber ? (

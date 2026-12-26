@@ -1244,6 +1244,94 @@ test("downloads all pages as 600 dpi monochrome PNG files", async ({ novelSource
   }
 }, 130000);
 
+test("downloads a PDF at the finished size, with a bleed only when it is chosen", async ({
+  renderApp,
+}) => {
+  await page.viewport(1280, 800);
+  const screen = await renderApp();
+  const downloads: Array<Readonly<{ name: string; file: Blob }>> = [];
+  const files = new Map<string, Blob>();
+  const createObjectURL = URL.createObjectURL.bind(URL);
+  const urlSpy = vi.spyOn(URL, "createObjectURL").mockImplementation((value) => {
+    const url = createObjectURL(value);
+    if (value instanceof Blob) files.set(url, value);
+    return url;
+  });
+  const clickSpy = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (
+    this: HTMLAnchorElement,
+  ) {
+    const file = files.get(this.href);
+    if (file !== undefined) downloads.push({ name: this.download, file });
+  });
+  const mediaBox = async (index: number) => {
+    const text = await downloads[index]?.file.text();
+    return /\/MediaBox \[0 0 ([\d.]+) ([\d.]+)\]/
+      .exec(text ?? "")
+      ?.slice(1)
+      .map((edge) => Math.round((Number(edge) * 25.4) / 72));
+  };
+  const button = screen.getByRole("button", { name: "印刷用のPDFを出力" });
+  try {
+    await expect.element(button).toBeEnabled();
+
+    await button.click();
+    await waitFor(() => {
+      expect(downloads).toHaveLength(1);
+    });
+    await screen.getByText("組版の詳細", { exact: true }).click();
+    await screen.getByRole("combobox", { name: "PDF塗り足し" }).selectOptions("3mm");
+    await expect.element(button).toBeEnabled();
+    await button.click();
+    await waitFor(() => {
+      expect(downloads).toHaveLength(2);
+    });
+
+    expect(downloads.map(({ name }) => name)).toEqual(["novel.pdf", "novel.pdf"]);
+    expect(await mediaBox(0)).toEqual([148, 210]);
+    expect(await mediaBox(1)).toEqual([154, 216]);
+  } finally {
+    clickSpy.mockRestore();
+    urlSpy.mockRestore();
+  }
+});
+
+test("names the characters that keep the manuscript from becoming a PDF", async ({
+  novelSource,
+  renderApp,
+}) => {
+  novelSource.current = "猫🐈と犬。";
+  await page.viewport(1280, 800);
+  const screen = await renderApp();
+  const button = screen.getByRole("button", { name: "印刷用のPDFを出力" });
+  await expect.element(button).toBeEnabled();
+
+  await button.click();
+
+  await expect
+    .element(screen.getByRole("alert"))
+    .toHaveTextContent("PDF の出力に失敗しました: 選んだ書体に無い字があります。「🐈」（1ページ）");
+});
+
+test("exports the PDF from the settings sheet of the compact layout", async ({
+  novelSource,
+  renderApp,
+}) => {
+  novelSource.current = "猫🐈と犬。";
+  await page.viewport(390, 800);
+  const screen = await renderApp();
+  await screen.getByRole("button", { name: "設定" }).click();
+  const sheet = page.getByRole("dialog", { name: "表示設定" });
+  const button = sheet.getByRole("button", { name: "印刷用のPDFを出力" });
+  await expect.element(button).toBeEnabled();
+
+  await button.click();
+
+  await expect.element(sheet).not.toBeInTheDocument();
+  await expect
+    .element(screen.getByRole("alert"))
+    .toHaveTextContent("PDF の出力に失敗しました: 選んだ書体に無い字があります。「🐈」（1ページ）");
+});
+
 test("restores the export action and reports an image generation failure", async ({
   renderApp,
 }) => {

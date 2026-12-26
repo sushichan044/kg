@@ -155,6 +155,9 @@ export function App() {
         onStartPageSideChange={(startPageSide) => {
           commitPreferenceAction({ kind: "start-page-side.replace", startPageSide });
         }}
+        onBleedChange={(bleedMm) => {
+          commitPreferenceAction({ kind: "bleed.replace", bleedMm });
+        }}
         onPageNumberChange={(showPageNumber) => {
           commitPreferenceAction({ kind: "page-number-visibility.replace", showPageNumber });
         }}
@@ -168,6 +171,7 @@ export function App() {
         composition={manuscript.preferences.composition}
         spread={manuscript.preferences.spread}
         startPageSide={manuscript.preferences.startPageSide}
+        bleedMm={manuscript.preferences.bleedMm}
         showPageNumber={manuscript.preferences.showPageNumber}
         startPageNumber={manuscript.preferences.startPageNumber}
         imageFormat={manuscript.preferences.imageFormat}
