@@ -143,7 +143,7 @@ combined units directly, maps diagnostic bands through exact/shared source
 placements, and consumes core's decoration coordinates without deciding
 typography.
 
-The `/export` entry turns pages into PNG files. It draws one page at a time off
+The `/export` entry turns pages into PNG or BMP files. It draws one page at a time off
 screen and encodes it in a worker of its own. It hands over one image per page, so
 progress, file names, and archives are left to the application.
 
@@ -168,7 +168,7 @@ processing results from the viewer's `useManuscript`. It also owns:
 - server-sent file events;
 - selected document and diagnostic state;
 - composition settings, proofreading rules, grid visibility, and zoom;
-- the ZIP of the PNG files that the viewer's `exportPageImages` makes, and the download of its `exportPdf`;
+- the ZIP of the image files that the viewer's `exportPageImages` makes, and the download of its `exportPdf`;
 - desktop and mobile shells; and
 - local and session persistence.
 
@@ -213,6 +213,11 @@ listed with the numbers in their names in order. A saved file keeps its line end
 not UTF-8 are sent as they are on disk and cannot be saved; the frontend shows
 them as Shift_JIS, read-only. Release builds embed the frontend in the Go
 binary; development uses the same HTTP boundary through the frontend proxy.
+
+On Windows a watched folder stays open, and Windows refuses to rename a folder
+that contains an open one. kg therefore opens only the topmost folder there and
+has Windows report the changes below it. For the same reason the background
+server works in its state directory, not in the writer's folder.
 
 The frontend parses HTTP responses and server-sent event payloads with Valibot
 schemas rather than asserting their declared shape, since both arrive as text

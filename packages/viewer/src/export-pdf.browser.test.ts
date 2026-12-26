@@ -122,12 +122,12 @@ async function drawPdfPage(pdf: PDFDocumentProxy, index: number): Promise<Ink> {
 async function drawScreenPage(
   composed: ExportPdfOptions["composed"],
   typography: ReadyTypography,
-  index: number,
+  page: Readonly<{ index: number; showPageNumber?: boolean; startPageNumber?: number }>,
   { width, height }: Ink,
 ): Promise<Ink> {
   const paper = createRef<HTMLDivElement>();
   await render(
-    createElement(ManuscriptPage, { composed, typography, index, showGrid: false, ref: paper }),
+    createElement(ManuscriptPage, { composed, typography, ...page, showGrid: false, ref: paper }),
   );
   expect.assert(paper.current !== null);
   const enlarged = pageStyle(composed, typography.fontFamily, SCREEN_ZOOM);
@@ -164,21 +164,22 @@ function strayRatio(from: Ink, to: Ink, reach: number): number {
 }
 
 test.for([
-  { fontPreset: "mincho", index: 0 },
-  { fontPreset: "mincho", index: 1 },
-  { fontPreset: "genei-koburi", index: 0 },
+  { fontPreset: "mincho", index: 0, folio: {} },
+  { fontPreset: "mincho", index: 1, folio: { startPageNumber: 108 } },
+  { fontPreset: "mincho", index: 1, folio: { showPageNumber: false } },
+  { fontPreset: "genei-koburi", index: 0, folio: {} },
 ] as const)(
-  "draws page $index in $fontPreset as the screen does",
+  "draws page $index in $fontPreset with $folio as the screen does",
   { timeout: 60_000 },
-  async ({ fontPreset, index }, { load }) => {
+  async ({ fontPreset, index, folio }, { load }) => {
     const typography = await load(fontPreset);
     const composed = compose({ typography });
     expect.assert(composed.layout.pages.length > 1);
 
-    const { pdf } = await exported({ composed, typography, title: "見本" });
+    const { pdf } = await exported({ composed, typography, title: "見本", ...folio });
 
     const printed = await drawPdfPage(pdf, index);
-    const screen = await drawScreenPage(composed, typography, index, printed);
+    const screen = await drawScreenPage(composed, typography, { index, ...folio }, printed);
     expect(strayRatio(printed, screen, REACH)).toBeLessThan(0.001);
     expect(strayRatio(screen, printed, REACH)).toBeLessThan(0.001);
   },

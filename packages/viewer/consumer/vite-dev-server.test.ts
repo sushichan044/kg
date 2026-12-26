@@ -44,10 +44,10 @@ const APP_FILES = {
       const { composed, typography, diagnostics } = output;
       const exportFirstPage = async () => {
         try {
-          for await (const { png } of exportPageImages({ composed, typography, pages: [0] }))
-            setExported(new TextDecoder().decode(png.subarray(1, 4)));
+          for await (const { bytes } of exportPageImages({ composed, typography, pages: [0] }))
+            setExported(new TextDecoder().decode(bytes.subarray(1, 4)));
           const pdf = await exportPdf({ composed, typography, title: "sample" });
-          setExported((png) => png + " " + (pdf.ok ? new TextDecoder().decode(pdf.value.subarray(1, 4)) : pdf.error.kind));
+          setExported((image) => image + " " + (pdf.ok ? new TextDecoder().decode(pdf.value.subarray(1, 4)) : pdf.error.kind));
         } catch (error) {
           setExported(String(error));
         }

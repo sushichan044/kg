@@ -33,7 +33,7 @@ const maxRescanDelay = time.Second
 // (not individual files), so atomic saves that replace a file are handled by the
 // persistent directory watch.
 type Watcher struct {
-	fsw     *fsnotify.Watcher
+	fsw     *dirWatcher
 	srv     *Server
 	roots   []string
 	baseDir string
@@ -47,7 +47,7 @@ type Watcher struct {
 // NewWatcher creates a Watcher, performs the initial scan, and begins watching
 // the discovered directories. Call Run to process events.
 func NewWatcher(srv *Server, roots []string, baseDir string, logger *slog.Logger) (*Watcher, error) {
-	fsw, err := fsnotify.NewWatcher()
+	fsw, err := newDirWatcher()
 	if err != nil {
 		return nil, fmt.Errorf("create watcher: %w", err)
 	}

@@ -81,7 +81,7 @@ export function createPagePlacer({
   font: FontPreset;
   shaper: HarfBuzzShaper;
   weights: ReadonlySet<400 | 700>;
-}>): (index: number, side: "left" | "right") => PageGlyphs {
+}>): (index: number, side: "left" | "right", pageNumber: number | null) => PageGlyphs {
   const {
     settings: { flow },
     layout: { geometry, pages },
@@ -108,7 +108,7 @@ export function createPagePlacer({
     return shaped;
   };
 
-  return (index, side) => {
+  return (index, side, pageNumber) => {
     const page = pages[index];
     if (page === undefined) throw new RangeError(`There is no page ${index}`);
     const placed: PlacedGlyph[] = [];
@@ -251,8 +251,9 @@ export function createPagePlacer({
       stageTopMm += flow.lineLengthEm * cell + geometry.stageGapMm;
     }
 
+    if (pageNumber === null) return { glyphs: placed, missing };
     const folioSizeMm = Math.min(cell * FOLIO.sizeEm, geometry.topMm);
-    const folio = { text: String(index + 1), sizeMm: folioSizeMm, style: PLAIN };
+    const folio = { text: String(pageNumber), sizeMm: folioSizeMm, style: PLAIN };
     const digits = shape(folio.text, "horizontal", { kern: 1 }, PLAIN);
     drawHorizontal(
       folio,

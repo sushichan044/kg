@@ -13,7 +13,8 @@ import { createRoot } from "react-dom/client";
 
 import type { PageEncoderApi } from "./export.worker";
 import { ManuscriptPage } from "./ManuscriptPage";
-import { PAGE_IMAGE_DPI } from "./monochrome-png";
+import { PAGE_IMAGE_DPI } from "./page-image";
+import type { PageImageColor, PageImageFormat } from "./page-image";
 import type { RenderTypography } from "./typography";
 
 export type ExportPageImagesOptions = Readonly<{
@@ -34,6 +35,22 @@ export type ExportPageImagesOptions = Readonly<{
    */
   startPageSide?: "left" | "right";
   /**
+   * ノンブルを描く 既定は `true`
+   */
+  showPageNumber?: boolean;
+  /**
+   * 1 ページ目のノンブル 既定は `1`
+   */
+  startPageNumber?: number;
+  /**
+   * 画像の形式 既定は `"png"`
+   */
+  format?: PageImageFormat;
+  /**
+   * 画像の色 既定は白黒 2 値の `"monochrome"`
+   */
+  color?: PageImageColor;
+  /**
    * 画像にする直前に、紙の要素とページの番号を受け取る 題名などを描き足すのに使う
    */
   decoratePage?: (paper: HTMLElement, index: number) => void;
@@ -49,9 +66,9 @@ export type PageImage = Readonly<{
    */
   index: number;
   /**
-   * 600 dpi の白黒 2 値の PNG
+   * 600 dpi の画像ファイルの中身
    */
-  png: Uint8Array<ArrayBuffer>;
+  bytes: Uint8Array<ArrayBuffer>;
 }>;
 
 type PageSize = Readonly<{ width: number; height: number }>;
@@ -63,6 +80,8 @@ function createStage({
   composed,
   typography,
   startPageSide,
+  showPageNumber,
+  startPageNumber,
   decoratePage,
 }: ExportPageImagesOptions) {
   const host = document.createElement("div");
@@ -84,6 +103,8 @@ function createStage({
             showGrid: false,
             ref: paper,
             ...(startPageSide === undefined ? {} : { startPageSide }),
+            ...(showPageNumber === undefined ? {} : { showPageNumber }),
+            ...(startPageNumber === undefined ? {} : { startPageNumber }),
           }),
         );
       });
@@ -124,14 +145,20 @@ async function rasterize(
 }
 
 /**
- * ページを 1 枚ずつ PNG にして、できた順に渡す
+ * ページを 1 枚ずつ画像にして、できた順に渡す
  *
  * 受け取る側が次を求めるまで次のページは描かない。途中でループを抜けても、後片付けは済む
  */
 export async function* exportPageImages(
   options: ExportPageImagesOptions,
 ): AsyncGenerator<PageImage, void, undefined> {
-  const { composed, typography, signal = new AbortController().signal } = options;
+  const {
+    composed,
+    typography,
+    format = "png",
+    color = "monochrome",
+    signal = new AbortController().signal,
+  } = options;
   const { pages, geometry } = composed.layout;
   const size: PageSize = {
     width: Math.round((geometry.paperWidthMm * PAGE_IMAGE_DPI) / 25.4),
@@ -153,10 +180,10 @@ export async function* exportPageImages(
       // eslint-disable-next-line no-await-in-loop
       const pixels = await rasterize(paper, typography, size);
       // eslint-disable-next-line no-await-in-loop
-      const png = await callWithAbort(client, signal, async (remote) =>
-        remote.encode(transfer(pixels, [pixels]), size.width, size.height),
+      const bytes = await callWithAbort(client, signal, async (remote) =>
+        remote.encode(transfer(pixels, [pixels]), size, { format, color }),
       );
-      yield { index, png };
+      yield { index, bytes };
       signal.throwIfAborted();
     }
   } catch (error) {
@@ -172,3 +199,4 @@ export async function* exportPageImages(
 
 export { exportPdf } from "./export-pdf";
 export type { ExportPdfOptions, MissingGlyph, PdfExportError } from "./export-pdf";
+export type { PageImageColor, PageImageFormat } from "./page-image";

@@ -7,6 +7,7 @@ import EditIcon from "~icons/lucide/pencil";
 import SearchIcon from "~icons/lucide/search";
 
 import type { Draft } from "../draft";
+import type { ManuscriptPreferences } from "../lib/storage";
 import { classNames } from "./class-names";
 import { FileNameButton } from "./FileNameButton";
 import { IconButton } from "./IconButton";
@@ -27,7 +28,8 @@ type ViewerToolbarProps = ZoomControlsProps &
     onSidebarToggle: () => void;
     onFilesOpen: () => void;
     onRename: () => void;
-    onExport: (output: "png" | "pdf") => void;
+    onExport: (output: "image" | "pdf") => void;
+    imageFormat: ManuscriptPreferences["imageFormat"];
     exporting: boolean;
   }>;
 
@@ -44,6 +46,7 @@ export function ViewerToolbar({
   onFilesOpen,
   onRename,
   onExport,
+  imageFormat,
   exporting,
   ...zoomProps
 }: ViewerToolbarProps) {
@@ -84,10 +87,10 @@ export function ViewerToolbar({
           </IconButton>
           <ZoomControls {...zoomProps} className={undefined} />
           <IconButton
-            label="PNGをZIPで出力"
+            label={`${imageFormat.toUpperCase()}をZIPで出力`}
             disabled={composed === null || exporting}
             onClick={() => {
-              onExport("png");
+              onExport("image");
             }}
           >
             <DownloadIcon aria-hidden="true" />

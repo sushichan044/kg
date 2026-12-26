@@ -158,11 +158,23 @@ export function App() {
         onBleedChange={(bleedMm) => {
           commitPreferenceAction({ kind: "bleed.replace", bleedMm });
         }}
+        onPageNumberChange={(showPageNumber) => {
+          commitPreferenceAction({ kind: "page-number-visibility.replace", showPageNumber });
+        }}
+        onStartPageNumberChange={(startPageNumber) => {
+          commitPreferenceAction({ kind: "start-page-number.replace", startPageNumber });
+        }}
+        onImageFormatChange={(imageFormat) => {
+          commitPreferenceAction({ kind: "image-format.replace", imageFormat });
+        }}
         notation={manuscript.preferences.notation}
         composition={manuscript.preferences.composition}
         spread={manuscript.preferences.spread}
         startPageSide={manuscript.preferences.startPageSide}
         bleedMm={manuscript.preferences.bleedMm}
+        showPageNumber={manuscript.preferences.showPageNumber}
+        startPageNumber={manuscript.preferences.startPageNumber}
+        imageFormat={manuscript.preferences.imageFormat}
         showGrid={manuscript.preferences.showGrid}
         status={status}
         onNotationChange={(notation) => {

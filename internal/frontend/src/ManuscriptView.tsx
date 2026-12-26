@@ -187,14 +187,19 @@ export function ManuscriptView({
   const editorRef = useRef<ManuscriptEditorHandle>(null);
   const editorOpen = manuscript.preferences.editor;
 
-  const startExport = (kind: "png" | "pdf") => {
+  const startExport = (kind: "image" | "pdf") => {
     if (exportBlocked) return;
     pageExport.start({
       composed,
       typography,
       startPageSide: manuscript.preferences.startPageSide,
+      showPageNumber: manuscript.preferences.showPageNumber,
+      startPageNumber: manuscript.preferences.startPageNumber,
       filename: file.path.split("/").at(-1) ?? "pages",
-      output: kind === "pdf" ? { kind, bleedMm: manuscript.preferences.bleedMm } : { kind },
+      output:
+        kind === "pdf"
+          ? { kind, bleedMm: manuscript.preferences.bleedMm }
+          : { kind, format: manuscript.preferences.imageFormat },
     });
   };
 
@@ -254,6 +259,7 @@ export function ManuscriptView({
         onFilesOpen={onFilesOpen}
         onRename={onRename}
         onExport={startExport}
+        imageFormat={manuscript.preferences.imageFormat}
         exporting={exportBlocked}
         documentLabel={file.path}
         draft={draft}
@@ -292,10 +298,10 @@ export function ManuscriptView({
           {editorOpen ? <PreviewIcon aria-hidden="true" /> : <EditIcon aria-hidden="true" />}
         </IconButton>
         <IconButton
-          label="PNGをZIPで出力"
+          label={`${manuscript.preferences.imageFormat.toUpperCase()}をZIPで出力`}
           disabled={exportBlocked}
           onClick={() => {
-            startExport("png");
+            startExport("image");
           }}
         >
           <DownloadIcon aria-hidden="true" />
@@ -355,6 +361,8 @@ export function ManuscriptView({
               fit={manuscript.preferences.fit}
               spread={manuscript.preferences.spread}
               startPageSide={manuscript.preferences.startPageSide}
+              showPageNumber={manuscript.preferences.showPageNumber}
+              startPageNumber={manuscript.preferences.startPageNumber}
               showGrid={manuscript.preferences.showGrid}
               onViewEvent={onViewEvent}
               onDiagnosticSelect={selectInEditor}

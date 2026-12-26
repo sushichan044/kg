@@ -11,6 +11,7 @@ import {
 import { useState } from "react";
 import * as v from "valibot";
 
+import { StartPageNumberSchema } from "../lib/storage";
 import type { ManuscriptNotation, ManuscriptPreferences } from "../lib/storage";
 
 type SettingsPanelProps = Readonly<{
@@ -20,8 +21,14 @@ type SettingsPanelProps = Readonly<{
   spread: boolean;
   startPageSide: "left" | "right";
   bleedMm: ManuscriptPreferences["bleedMm"];
+  showPageNumber: boolean;
+  startPageNumber: number;
+  imageFormat: ManuscriptPreferences["imageFormat"];
   onSpreadChange: (spread: boolean) => void;
   onStartPageSideChange: (side: "left" | "right") => void;
+  onPageNumberChange: (showPageNumber: boolean) => void;
+  onStartPageNumberChange: (startPageNumber: number) => void;
+  onImageFormatChange: (imageFormat: ManuscriptPreferences["imageFormat"]) => void;
   onBleedChange: (bleedMm: ManuscriptPreferences["bleedMm"]) => void;
   status: string;
   onNotationChange: (notation: ManuscriptNotation) => void;
@@ -52,8 +59,14 @@ export function SettingsPanel({
   spread,
   startPageSide,
   bleedMm,
+  showPageNumber,
+  startPageNumber,
+  imageFormat,
   onSpreadChange,
   onStartPageSideChange,
+  onPageNumberChange,
+  onStartPageNumberChange,
+  onImageFormatChange,
   onBleedChange,
   status,
   onNotationChange,
@@ -176,6 +189,16 @@ export function SettingsPanel({
             />
             見開き表示
           </label>
+          <label>
+            <input
+              type="checkbox"
+              checked={showPageNumber}
+              onChange={(event) => {
+                onPageNumberChange(event.currentTarget.checked);
+              }}
+            />
+            ノンブル
+          </label>
         </div>
       </fieldset>
       {draft !== null ? (
@@ -278,6 +301,40 @@ export function SettingsPanel({
                 {label}
               </option>
             ))}
+          </select>
+        </label>
+        {showPageNumber ? (
+          <label className="control">
+            <span>ノンブルの開始番号</span>
+            <input
+              type="number"
+              min={1}
+              max={9999}
+              defaultValue={startPageNumber}
+              onChange={(event) => {
+                const parsed = v.safeParse(
+                  StartPageNumberSchema,
+                  event.currentTarget.valueAsNumber,
+                );
+                if (parsed.success) onStartPageNumberChange(parsed.output);
+              }}
+              // 入力の途中の空欄や範囲外の値は保存せず、欄を離れたら保存した値に戻す
+              onBlur={(event) => {
+                event.currentTarget.value = String(startPageNumber);
+              }}
+            />
+          </label>
+        ) : null}
+        <label className="select-control">
+          <span>画像の形式</span>
+          <select
+            value={imageFormat}
+            onChange={(event) => {
+              onImageFormatChange(event.currentTarget.value === "bmp" ? "bmp" : "png");
+            }}
+          >
+            <option value="png">PNG</option>
+            <option value="bmp">BMP</option>
           </select>
         </label>
         <fieldset className="settings-group">

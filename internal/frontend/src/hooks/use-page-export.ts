@@ -42,9 +42,9 @@ export function usePageExport(): PageExport {
       .catch((cause: unknown) => {
         if (controller.signal.aborted) return;
         const reason = cause instanceof Error ? cause.message : "ページを書き出せませんでした";
-        setError(
-          `${request.output.kind === "pdf" ? "PDF" : "PNG"} の出力に失敗しました: ${reason}`,
-        );
+        const { output } = request;
+        const name = output.kind === "pdf" ? "PDF" : output.format.toUpperCase();
+        setError(`${name} の出力に失敗しました: ${reason}`);
       })
       .finally(() => {
         setExporting(false);

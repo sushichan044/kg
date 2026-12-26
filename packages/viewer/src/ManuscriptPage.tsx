@@ -23,6 +23,14 @@ export type ManuscriptPageProps = Readonly<{
    */
   startPageSide?: "left" | "right";
   /**
+   * ノンブルを描く 既定は `true`
+   */
+  showPageNumber?: boolean;
+  /**
+   * 1 ページ目のノンブル 既定は `1`
+   */
+  startPageNumber?: number;
+  /**
    * 原稿用紙のような罫線を描く 既定は `true`
    */
   showGrid?: boolean;
@@ -49,6 +57,8 @@ export function ManuscriptPage({
   typography,
   index,
   startPageSide = "right",
+  showPageNumber = true,
+  startPageNumber = 1,
   showGrid = true,
   ref,
 }: ManuscriptPageProps) {
@@ -70,6 +80,7 @@ export function ManuscriptPage({
         content={{ page, diagnostics: [] }}
         pageIndex={index}
         pageCount={pages.length}
+        pageNumber={showPageNumber ? startPageNumber + index : null}
         pageSide={pageSideAt(index, startPageSide)}
         gridRow={undefined}
         showGrid={showGrid}

@@ -27,6 +27,13 @@ const RulesSchema = v.pipe(
   ),
 );
 
+export const StartPageNumberSchema = v.pipe(
+  v.number(),
+  v.integer(),
+  v.minValue(1),
+  v.maxValue(9999),
+);
+
 const ManuscriptPreferencesSchema = v.pipe(
   v.object({
     version: v.literal(7),
@@ -38,6 +45,9 @@ const ManuscriptPreferencesSchema = v.pipe(
     startPageSide: v.optional(v.picklist(["left", "right"]), "right"),
     // PDF の仕上がりの外に足す幅 印刷所が求めるときだけ付ける
     bleedMm: v.optional(v.picklist([0, 3, 5]), 0),
+    showPageNumber: v.optional(v.boolean(), true),
+    startPageNumber: v.optional(StartPageNumberSchema, 1),
+    imageFormat: v.optional(v.picklist(["png", "bmp"]), "png"),
     // 勧める設定から変えたルールだけを持つ
     rules: v.optional(RulesSchema, {}),
     zoom: v.pipe(v.number(), v.finite(), v.minValue(1)),
@@ -80,6 +90,9 @@ export const DEFAULT_MANUSCRIPT_PREFERENCES: ManuscriptPreferences = {
   spread: false,
   startPageSide: "right",
   bleedMm: 0,
+  showPageNumber: true,
+  startPageNumber: 1,
+  imageFormat: "png",
   rules: {},
   zoom: 100,
   fit: true,

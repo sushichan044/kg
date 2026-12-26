@@ -1,13 +1,21 @@
 import { exportPageImages, exportPdf } from "@sushichan044/kg-viewer/export";
-import type { ExportPageImagesOptions, MissingGlyph } from "@sushichan044/kg-viewer/export";
+import type {
+  ExportPageImagesOptions,
+  MissingGlyph,
+  PageImageFormat,
+} from "@sushichan044/kg-viewer/export";
 import { zipSync } from "fflate";
 
 export type ExportRequest = Readonly<{
   composed: ExportPageImagesOptions["composed"];
   typography: ExportPageImagesOptions["typography"];
   startPageSide: "left" | "right";
+  showPageNumber: boolean;
+  startPageNumber: number;
   filename: string;
-  output: Readonly<{ kind: "png" }> | Readonly<{ kind: "pdf"; bleedMm: number }>;
+  output:
+    | Readonly<{ kind: "image"; format: PageImageFormat }>
+    | Readonly<{ kind: "pdf"; bleedMm: number }>;
 }>;
 
 const REPORTED_GLYPHS = 5;
@@ -21,13 +29,17 @@ function describeMissingGlyphs(glyphs: readonly MissingGlyph[]): string {
   return `選んだ書体に無い字があります。${reported}${rest > 0 ? `ほか${rest}字` : ""}`;
 }
 
-async function zipOfImages(options: ExportPageImagesOptions): Promise<Blob> {
+async function zipOfImages(
+  options: ExportPageImagesOptions & Readonly<{ format: PageImageFormat }>,
+): Promise<Blob> {
   const digits = Math.max(3, String(options.composed.layout.pages.length).length);
   const entries: Record<string, Uint8Array> = {};
-  for await (const { index, png } of exportPageImages(options))
-    entries[`${String(index + 1).padStart(digits, "0")}.png`] = png;
+  for await (const { index, bytes } of exportPageImages(options))
+    entries[`${String(index + 1).padStart(digits, "0")}.${options.format}`] = bytes;
   // PNG は圧縮済みなので、まとめるだけにする
-  return new Blob([zipSync(entries, { level: 0 })], { type: "application/zip" });
+  return new Blob([zipSync(entries, { level: options.format === "png" ? 0 : 6 })], {
+    type: "application/zip",
+  });
 }
 
 function download(file: Blob, name: string): void {
@@ -42,22 +54,20 @@ function download(file: Blob, name: string): void {
 }
 
 /**
- * すべてのページを、PNG の ZIP か 1 つの PDF にしてダウンロードする
+ * すべてのページを、画像の ZIP か 1 つの PDF にしてダウンロードする
  */
 export async function exportPages(request: ExportRequest, signal: AbortSignal): Promise<void> {
-  const { composed, typography, startPageSide, output } = request;
-  const title = request.filename.replace(/\.[^.]+$/, "");
-  if (output.kind === "png") {
-    const archive = await zipOfImages({ composed, typography, startPageSide, signal });
+  const { filename, output, ...pages } = request;
+  const title = filename.replace(/\.[^.]+$/, "");
+  if (output.kind === "image") {
+    const archive = await zipOfImages({ ...pages, format: output.format, signal });
     signal.throwIfAborted();
     download(archive, `${title}.zip`);
     return;
   }
   const pdf = await exportPdf({
-    composed,
-    typography,
+    ...pages,
     title,
-    startPageSide,
     bleedMm: output.bleedMm,
     signal,
   });

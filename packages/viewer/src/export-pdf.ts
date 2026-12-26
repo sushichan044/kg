@@ -28,6 +28,14 @@ export type ExportPdfOptions = Readonly<{
    */
   startPageSide?: "left" | "right";
   /**
+   * ノンブルを描く 既定は `true`
+   */
+  showPageNumber?: boolean;
+  /**
+   * 1 ページ目のノンブル 既定は `1`
+   */
+  startPageNumber?: number;
+  /**
    * 仕上がりの外に四方へ足す塗り足しの幅 既定は 0 で、ページは仕上がりの大きさになる
    */
   bleedMm?: number;
@@ -149,6 +157,8 @@ export async function exportPdf({
   typography,
   title,
   startPageSide = "right",
+  showPageNumber = true,
+  startPageNumber = 1,
   bleedMm = 0,
   signal = new AbortController().signal,
 }: ExportPdfOptions): Promise<ManuscriptResult<Uint8Array<ArrayBuffer>, PdfExportError>> {
@@ -177,7 +187,11 @@ export async function exportPdf({
     });
     for (const index of pages.keys()) {
       signal.throwIfAborted();
-      const page = place(index, pageSideAt(index, startPageSide));
+      const page = place(
+        index,
+        pageSideAt(index, startPageSide),
+        showPageNumber ? startPageNumber + index : null,
+      );
       drawn.push(page.glyphs);
       for (const text of page.missing)
         missing.set(text, (missing.get(text) ?? new Set()).add(index));

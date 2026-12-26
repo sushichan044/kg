@@ -133,8 +133,13 @@ test("restores existing preferences with defaults for missing spread settings", 
   });
 });
 
-for (const invalid of [{ spread: "true" }, { startPageSide: "center" }]) {
-  test(`rejects invalid spread preferences ${JSON.stringify(invalid)}`, () => {
+for (const invalid of [
+  { spread: "true" },
+  { startPageSide: "center" },
+  { startPageNumber: 0 },
+  { imageFormat: "jpeg" },
+]) {
+  test(`rejects invalid display preferences ${JSON.stringify(invalid)}`, () => {
     localStorage.setItem(
       "kg.manuscript.preferences.v7",
       JSON.stringify({
