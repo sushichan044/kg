@@ -1,10 +1,13 @@
+import { prepareTextForFont } from "../appearance/font-preparation";
 import { NamespacedId } from "../namespaced-id";
 import type { ManuscriptAnnotation } from "../parser/annotation/manuscript-annotation";
+import { parseManuscript } from "../parser/parse-manuscript";
 import type { ParsedManuscript } from "../parser/parsed-manuscript";
 import type { ManuscriptRange } from "../range/manuscript-range";
 import { ManuscriptResult } from "../result/manuscript-result";
 import type { Rejection } from "../result/rejection";
 import type { ComposedManuscript } from "./composed-manuscript";
+import { ComposedTextFrame } from "./composed-text-frame";
 import { NovelCompositionSettings } from "./composition-settings";
 import { assembleLayout } from "./internal/assemble-layout";
 import type { AssembledLayout } from "./internal/assemble-layout";
@@ -21,6 +24,7 @@ import type { NovelLayout } from "./novel-layout";
 import { NovelLayout as NovelLayoutContract } from "./novel-layout";
 import type { RunMeasurer } from "./run-measurer";
 import { logicalRunMeasurer } from "./run-measurer";
+import type { TextFrame } from "./text-frame";
 
 const COMPOSER_ID = NamespacedId.of("kg/novel");
 
@@ -120,25 +124,45 @@ function createCompose(provider: RunMeasurer) {
     settings: NovelCompositionSettings,
   ): ManuscriptResult<NovelLayout, Rejection> => {
     const measurements = measurementsFor(provider, previous?.measurements);
-    const sources = ParagraphSource.collect(manuscript, LineSettings.of(settings));
     const paragraphs = new Map<string, ComposedParagraph>();
-    const placed: PlacedParagraph[] = [];
-    let characters = 0;
-    for (const source of sources) {
-      let paragraph = paragraphs.get(source.key) ?? previous?.paragraphs.get(source.key);
-      if (paragraph === undefined) {
-        const composed = composeIsolated(
-          source,
-          manuscript.displayText,
-          measurements.of(source.lineSettings),
-        );
-        if (!composed.ok) return composed;
-        paragraph = composed.value;
+    const place = (
+      sources: readonly ParagraphSource[],
+      displayText: string,
+    ): ManuscriptResult<PlacedParagraph[], Rejection> => {
+      const placed: PlacedParagraph[] = [];
+      for (const source of sources) {
+        let paragraph = paragraphs.get(source.key) ?? previous?.paragraphs.get(source.key);
+        if (paragraph === undefined) {
+          const composed = composeIsolated(
+            source,
+            displayText,
+            measurements.of(source.lineSettings),
+          );
+          if (!composed.ok) return composed;
+          paragraph = composed.value;
+        }
+        paragraphs.set(source.key, paragraph);
+        placed.push({ paragraph, origin: source.origin });
       }
-      paragraphs.set(source.key, paragraph);
-      placed.push({ paragraph, origin: source.origin });
-      characters += source.graphemes.length;
-    }
+      return ManuscriptResult.succeed(placed);
+    };
+    const composeFrame = (frame: TextFrame): ManuscriptResult<ComposedTextFrame, Rejection> => {
+      const parsed = parseManuscript(
+        prepareTextForFont(frame.text, settings.appearance.fontPreset),
+      );
+      if (!parsed.ok) return ManuscriptResult.fail({ reason: "a text frame could not be parsed" });
+      const sources = ParagraphSource.collect(parsed.value, LineSettings.forFrame(frame, settings));
+      const placed = place(sources, parsed.value.displayText);
+      if (!placed.ok) return placed;
+      return ManuscriptResult.succeed(
+        ComposedTextFrame.of(frame, placed.value.flatMap(PlacedParagraph.lines)),
+      );
+    };
+
+    const sources = ParagraphSource.collect(manuscript, LineSettings.of(settings));
+    const body = place(sources, manuscript.displayText);
+    if (!body.ok) return body;
+    const placed = body.value;
     const split = splitRubies(manuscript, sources);
     if (
       split.length > 0 &&
@@ -146,7 +170,15 @@ function createCompose(provider: RunMeasurer) {
     )
       return ManuscriptResult.fail(SOURCE_LOST);
 
-    const assembled = assembleLayout(placed, characters, settings, previous?.assembled);
+    const frames: ComposedTextFrame[] = [];
+    for (const frame of settings.frames ?? []) {
+      const composed = composeFrame(frame);
+      if (!composed.ok) return composed;
+      frames.push(composed.value);
+    }
+
+    const characters = sources.reduce((sum, { graphemes }) => sum + graphemes.length, 0);
+    const assembled = assembleLayout(placed, frames, characters, settings, previous?.assembled);
     previous = { measurements: measurements.used, paragraphs, assembled };
     return ManuscriptResult.succeed(assembled.layout);
   };

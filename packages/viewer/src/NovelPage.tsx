@@ -2,7 +2,7 @@ import type { DiagnosticSeverity, ManuscriptDiagnostic } from "@sushichan044/kg-
 import { memo, useState } from "react";
 import type { CSSProperties, RefObject } from "react";
 
-import { annotationsForRange, decorationStyle, renderRuby, wrapAnnotations } from "./annotations";
+import { annotationsForRange, renderDecorations, wrapAnnotations } from "./annotations";
 import type { PositionedStyle } from "./annotations";
 import { DiagnosticHover } from "./DiagnosticHover";
 import { DiagnosticMarker } from "./DiagnosticMarker";
@@ -11,6 +11,7 @@ import { drawsSame } from "./page-content";
 import type { PageContent } from "./page-content";
 import { renderPage } from "./rendered-page";
 import type { DiagnosticBand, RenderedPage } from "./rendered-page";
+import { renderTextFrame } from "./text-frame";
 
 type BandStyle = CSSProperties & {
   "--kgv-band-lane": number;
@@ -230,26 +231,7 @@ const PageBody = memo(function PageBody({
                       );
                     })}
                   </span>
-                  <span className="kgv-line-ruby" aria-hidden="true">
-                    {line.annotations
-                      .filter((annotation) => annotation.kind === "ruby")
-                      .map(renderRuby)}
-                  </span>
-                  {marks.length > 0 ? (
-                    <span className="kgv-line-emphasis" aria-hidden="true">
-                      <span className="kgv-emphasis">
-                        {marks.map(({ key, mark, placement }) => (
-                          <span
-                            key={key}
-                            className="kgv-emphasis-mark"
-                            data-side={placement.side}
-                            style={decorationStyle(placement)}
-                            data-text={mark}
-                          />
-                        ))}
-                      </span>
-                    </span>
-                  ) : null}
+                  {renderDecorations(line, marks)}
                   {bands.length > 0 ? (
                     <span className="kgv-line-diagnostics">{bands.map(renderBand)}</span>
                   ) : null}
@@ -258,6 +240,7 @@ const PageBody = memo(function PageBody({
             })}
           </div>
         ))}
+        {rendered?.frames.map(renderTextFrame)}
       </div>
     </section>
   );

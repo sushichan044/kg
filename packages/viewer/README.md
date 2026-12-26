@@ -469,19 +469,19 @@ Leaving the loop stops the export. A BMP is not compressed, so an A5 page takes 
 monochrome and 17 MB in grayscale. Naming the files and putting them in a ZIP is up to you.
 An error has a message in Japanese that you can show to the user.
 
-| Option            | Description                                                                                                                                           |
-| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `composed`        | The whole typeset manuscript. Required                                                                                                                |
-| `typography`      | The fonts used to typeset it. Required                                                                                                                |
-| `pages`           | The pages to export, from 0. Default: every page                                                                                                      |
-| `startPageSide`   | Side of the first page, `"left"` or `"right"`. Default: `"right"`                                                                                     |
-| `showPageNumber`  | Draw page numbers. Default: `true`                                                                                                                    |
-| `startPageNumber` | Number of the first page of the manuscript. It does not change with `pages`. Default: `1`                                                             |
-| `bleedMm`         | Bleed added outside the finished size on all sides. The text and the page number keep their distance from the edge of the finished page. Default: `0` |
-| `format`          | `"png"` or `"bmp"`. Default: `"png"`                                                                                                                  |
-| `color`           | `"monochrome"` for 1-bit black and white, or `"grayscale"` for 8-bit gray. Default: `"monochrome"`                                                    |
-| `decoratePage`    | Called with the element of the paper and the page's index just before it becomes an image. Use it to add a title, for example                         |
-| `signal`          | An `AbortSignal` that stops the export                                                                                                                |
+| Option            | Description                                                                                                                                                                    |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `composed`        | The whole typeset manuscript. Required                                                                                                                                         |
+| `typography`      | The fonts used to typeset it. Required                                                                                                                                         |
+| `pages`           | The pages to export, from 0. Default: every page                                                                                                                               |
+| `startPageSide`   | Side of the first page, `"left"` or `"right"`. Default: `"right"`                                                                                                              |
+| `showPageNumber`  | Draw page numbers. Default: `true`                                                                                                                                             |
+| `startPageNumber` | Number of the first page of the manuscript. It does not change with `pages`. Default: `1`                                                                                      |
+| `bleedMm`         | Bleed added outside the finished size on all sides. The text and the page number keep their distance from the edge of the finished page. Default: `0`                          |
+| `format`          | `"png"` or `"bmp"`. Default: `"png"`                                                                                                                                           |
+| `color`           | `"monochrome"` for 1-bit black and white, or `"grayscale"` for 8-bit gray. Default: `"monochrome"`                                                                             |
+| `decoratePage`    | Called with the element of the paper and the page's index just before it becomes an image. Text that also belongs in the preview and the PDF goes in `settings.frames` instead |
+| `signal`          | An `AbortSignal` that stops the export                                                                                                                                         |
 
 ### `exportPdf`
 

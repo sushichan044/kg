@@ -1,6 +1,7 @@
 import type { ParsedGrapheme } from "../parser/parsed-grapheme";
 import { ParsedManuscript } from "../parser/parsed-manuscript";
 import { ManuscriptRange } from "../range/manuscript-range";
+import type { ComposedTextFrame } from "./composed-text-frame";
 import { assembledOf, assembleLayout } from "./internal/assemble-layout";
 import type { AssembledLayout } from "./internal/assemble-layout";
 import type { ComposedParagraph, PlacedParagraph } from "./internal/composed-paragraph";
@@ -32,6 +33,7 @@ type ParagraphMessage = Readonly<{
    */
   placements: Uint32Array<ArrayBuffer>;
   characters: number;
+  frames: readonly ComposedTextFrame[];
   fresh: readonly EncodedParagraph[];
 }>;
 
@@ -161,6 +163,7 @@ export function createManuscriptSender(): ManuscriptSender {
         graphemes: encodeGraphemes(graphemes),
         placements,
         characters: composed.layout.stats.chars,
+        frames: composed.layout.frames,
         fresh,
       };
     },
@@ -185,7 +188,7 @@ export function createManuscriptReceiver(): ManuscriptReceiver {
       if ((base?.id ?? null) !== message.base)
         throw new Error("The manuscript message does not follow the last received one");
       const available = [...(base?.paragraphs ?? []), ...message.fresh.map(decodeParagraph)];
-      const { placements, settings, characters } = message;
+      const { placements, settings, characters, frames } = message;
       const placed: PlacedParagraph[] = [];
       for (let at = 0; at < placements.length; at += PLACEMENT_FIELDS) {
         const paragraph = available[placements[at] ?? -1];
@@ -199,7 +202,7 @@ export function createManuscriptReceiver(): ManuscriptReceiver {
           },
         });
       }
-      const assembled = assembleLayout(placed, characters, settings, base?.assembled);
+      const assembled = assembleLayout(placed, frames, characters, settings, base?.assembled);
       received = {
         id: message.id,
         paragraphs: [...new Set(placed.map(({ paragraph }) => paragraph))],

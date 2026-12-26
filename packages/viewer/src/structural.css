@@ -137,6 +137,7 @@
 }
 
 .kgv-page-grid {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: var(--kgv-stage-gap);
@@ -147,6 +148,21 @@
   flex-direction: row-reverse;
   justify-content: flex-end;
   gap: var(--kgv-line-gap);
+}
+
+/* 本文の外に置く文字の枠。版面の右上から測り、本文の行の位置には影響しない。
+   字の大きさは、枠の中だけで --kgv-cell-size を置き換えて決める。 */
+.kgv-text-frame,
+.kgv-text-frame-line {
+  position: absolute;
+  inline-size: var(--kgv-cell-size);
+  user-select: none;
+  pointer-events: none;
+}
+
+.kgv-text-frame .kgv-cell {
+  user-select: none;
+  pointer-events: none;
 }
 
 /* 後続の 2 つの装飾レイヤーの基準位置になる。 */

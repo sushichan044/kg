@@ -4,7 +4,7 @@ import { ManuscriptAppearanceSettings } from "../appearance/appearance-settings"
 import { FixedPageFormat } from "../appearance/fixed-page-format";
 import type { PaperSizeId } from "../appearance/paper-size-id";
 import { validAdditionalSentenceEndingMarks } from "../internal/japanese-punctuation";
-import { readonlyObject } from "../internal/schema";
+import { readonlyArray, readonlyObject } from "../internal/schema";
 import { ManuscriptResult } from "../result/manuscript-result";
 import { LineOffset } from "./line-offset";
 import { ManuscriptGeometry } from "./manuscript-geometry";
@@ -12,6 +12,7 @@ import { ManuscriptOffsets } from "./manuscript-offsets";
 import { NovelFlowSettings } from "./novel-flow-settings";
 import { ManuscriptPageSettings } from "./page-settings";
 import type { PageOverflow, PageSpacing } from "./page-settings";
+import { TextFrame } from "./text-frame";
 
 const NovelCompositionSettingsSchema = v.pipe(
   readonlyObject({
@@ -22,6 +23,7 @@ const NovelCompositionSettingsSchema = v.pipe(
     offsets: ManuscriptOffsets.schema,
     appearance: ManuscriptAppearanceSettings.schema,
     page: ManuscriptPageSettings.schema,
+    frames: v.optional(readonlyArray(TextFrame.schema)),
   }),
   v.check(
     ({ flow, offsets }) =>

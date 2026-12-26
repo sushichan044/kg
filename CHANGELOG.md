@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.14.2](https://github.com/sushichan044/kg/compare/v0.14.1...v0.14.2) (2026-12-26)
+
+
+### Features
+
+* **viewer:** PDF の先頭ページに題名や著者名を描けるようにする ([c32adc2](https://github.com/sushichan044/kg/commit/c32adc2f4f50c7574fc32f7fa4e43a4afac9dcba))
+* 先頭ページに文字の枠を置けるようにする ([dbfaf18](https://github.com/sushichan044/kg/commit/dbfaf1800bdcdcef6a70fb3e0310c93d78a90363))
+* 先頭ページに置く文字の枠を、組版結果に持たせる ([12b3710](https://github.com/sushichan044/kg/commit/12b3710b64813599f3fa79b4cb45cb7778aee204))
+
 ## [0.14.1](https://github.com/sushichan044/kg/compare/v0.14.0...v0.14.1) (2026-12-26)
 
 

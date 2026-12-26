@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.16.2](https://github.com/sushichan044/kg/compare/kg-core-v0.16.1...kg-core-v0.16.2) (2026-12-26)
+
+
+### Features
+
+* 先頭ページに文字の枠を置けるようにする ([dbfaf18](https://github.com/sushichan044/kg/commit/dbfaf1800bdcdcef6a70fb3e0310c93d78a90363))
+* 先頭ページに置く文字の枠を、組版結果に持たせる ([12b3710](https://github.com/sushichan044/kg/commit/12b3710b64813599f3fa79b4cb45cb7778aee204))
+
 ## [0.16.1](https://github.com/sushichan044/kg/compare/kg-core-v0.16.0...kg-core-v0.16.1) (2026-12-26)
 
 
