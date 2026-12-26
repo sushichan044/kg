@@ -1,3 +1,4 @@
+import { prepareTextForFont } from "@sushichan044/kg-core";
 import type { FontPreset, NovelComposedManuscript } from "@sushichan044/kg-core";
 import type { ShapeRequest } from "@sushichan044/kg-core/plugin";
 
@@ -46,6 +47,25 @@ export type PageGlyphs = Readonly<{
   missing: readonly string[];
 }>;
 
+/**
+ * 原稿の前に空けた行（`offsets.document.leading`）に描く字 題名や著者名に使う
+ */
+export type LeadingText = Readonly<{
+  /**
+   * 先頭のページの何行目に描くか 0 から数える
+   */
+  line: number;
+  text: string;
+  /**
+   * 本文の字を 1 とした大きさ 既定は `1`
+   */
+  sizeEm?: number;
+  /**
+   * 行の始まりと終わりの、どちらにそろえるか 既定は `"start"`
+   */
+  align?: "start" | "end";
+}>;
+
 type Style = Readonly<{ bold: boolean; slant: boolean }>;
 
 type Run = Readonly<{
@@ -55,7 +75,20 @@ type Run = Readonly<{
 }>;
 
 // 縦に積む字の部品 半角形だけは横組みの全角の箱に入れて積む
-type StackPart = Readonly<{ glyphs: readonly ShapedGlyph[]; upright: boolean; advanceEm: number }>;
+type StackPart = Readonly<{
+  text: string;
+  glyphs: readonly ShapedGlyph[];
+  upright: boolean;
+  advanceEm: number;
+}>;
+
+// 縦に進む字の並び 長さを測ってから、置く位置を決めて描く
+type VerticalRun = Readonly<{
+  lengthMm: number;
+  draw: (centerMm: number, topMm: number) => void;
+}>;
+
+const graphemes = new Intl.Segmenter("ja", { granularity: "grapheme" });
 
 const PLAIN: Style = { bold: false, slant: false };
 
@@ -72,11 +105,13 @@ export function createPagePlacer({
   font,
   shaper,
   weights,
+  leadingText = [],
 }: Readonly<{
   composed: NovelComposedManuscript;
   font: FontPreset;
   shaper: HarfBuzzShaper;
   weights: ReadonlySet<400 | 700>;
+  leadingText?: readonly LeadingText[];
 }>): (index: number, side: "left" | "right", pageNumber: number | null) => PageGlyphs {
   const {
     settings: { flow },
@@ -116,7 +151,7 @@ export function createPagePlacer({
       position: Readonly<{ xMm: number; yMm: number; sideways?: boolean; scaleX?: number }>,
     ) => {
       if (glyph.id === 0) {
-        missing.push(text);
+        missing.push(graphemes.segment(text).containing(glyph.cluster)?.segment ?? text);
         return;
       }
       placed.push({
@@ -150,50 +185,70 @@ export function createPagePlacer({
       }
     };
 
-    // 立てた字を、箱の中央に縦に積む
-    const drawUpright = (run: Run, centerMm: number, topMm: number, heightMm: number) => {
+    // 立てた字を縦に積む
+    const uprightRun = (run: Run): VerticalRun => {
       const parts = splitUprightHalfwidth(run.text).map(({ text, combined }): StackPart => {
         const glyphs = combined
           ? shape(text, "horizontal", uprightHalfwidth, run.style)
           : shape(text, "vertical", features, run.style);
-        return { glyphs, upright: !combined, advanceEm: combined ? 1 : advanceOf(glyphs) };
+        return { text, glyphs, upright: !combined, advanceEm: combined ? 1 : advanceOf(glyphs) };
       });
       const length = parts.reduce((sum, { advanceEm }) => sum + advanceEm, 0);
-      let pen = (heightMm / run.sizeMm - length) / 2;
-      for (const { glyphs, upright, advanceEm } of parts) {
-        if (upright) {
-          let glyphPen = pen;
-          for (const glyph of glyphs) {
-            put(glyph, run, {
-              xMm: centerMm + glyph.xEm * run.sizeMm,
-              yMm: topMm + (glyphPen - glyph.yEm) * run.sizeMm,
-            });
-            glyphPen += glyph.advanceEm;
+      return {
+        lengthMm: length * run.sizeMm,
+        draw: (centerMm, topMm) => {
+          let pen = 0;
+          for (const { text, glyphs, upright, advanceEm } of parts) {
+            const part = { ...run, text };
+            if (upright) {
+              let glyphPen = pen;
+              for (const glyph of glyphs) {
+                put(glyph, part, {
+                  xMm: centerMm + glyph.xEm * run.sizeMm,
+                  yMm: topMm + (glyphPen - glyph.yEm) * run.sizeMm,
+                });
+                glyphPen += glyph.advanceEm;
+              }
+            } else {
+              drawHorizontal(
+                part,
+                glyphs,
+                centerMm - (advanceOf(glyphs) / 2) * run.sizeMm,
+                topMm + pen * run.sizeMm,
+              );
+            }
+            pen += advanceEm;
           }
-        } else {
-          drawHorizontal(
-            run,
-            glyphs,
-            centerMm - (advanceOf(glyphs) / 2) * run.sizeMm,
-            topMm + pen * run.sizeMm,
-          );
-        }
-        pen += advanceEm;
-      }
+        },
+      };
     };
 
-    const drawSideways = (run: Run, centerMm: number, topMm: number, heightMm: number) => {
+    const sidewaysRun = (run: Run): VerticalRun => {
       const glyphs = shape(run.text, "horizontal", western, run.style);
-      let pen = (heightMm / run.sizeMm - advanceOf(glyphs)) / 2;
-      for (const glyph of glyphs) {
-        put(glyph, run, {
-          // 箱の右端が、倒す前の上端になる
-          xMm: centerMm + (0.5 - baselineEm + glyph.yEm) * run.sizeMm,
-          yMm: topMm + (pen + glyph.xEm) * run.sizeMm,
-          sideways: true,
-        });
-        pen += glyph.advanceEm;
-      }
+      return {
+        lengthMm: advanceOf(glyphs) * run.sizeMm,
+        draw: (centerMm, topMm) => {
+          let pen = 0;
+          for (const glyph of glyphs) {
+            put(glyph, run, {
+              // 箱の右端が、倒す前の上端になる
+              xMm: centerMm + (0.5 - baselineEm + glyph.yEm) * run.sizeMm,
+              yMm: topMm + (pen + glyph.xEm) * run.sizeMm,
+              sideways: true,
+            });
+            pen += glyph.advanceEm;
+          }
+        },
+      };
+    };
+
+    const drawCentered = (
+      { lengthMm, draw }: VerticalRun,
+      centerMm: number,
+      topMm: number,
+      heightMm: number,
+    ) => {
+      draw(centerMm, topMm + (heightMm - lengthMm) / 2);
     };
 
     const drawCell = (item: RenderedCell, style: Style, centerMm: number, lineTopMm: number) => {
@@ -208,16 +263,43 @@ export function createPagePlacer({
         return;
       }
       const run = { text: item.drawnText, sizeMm: cell, style };
-      if (glyphOrientation(item.drawnText, item.presentation) === "sideways")
-        drawSideways(run, centerMm, topMm, heightMm);
-      else drawUpright(run, centerMm, topMm, heightMm);
+      const sideways = glyphOrientation(item.drawnText, item.presentation) === "sideways";
+      drawCentered(sideways ? sidewaysRun(run) : uprightRun(run), centerMm, topMm, heightMm);
+    };
+
+    const drawLeadingText = (
+      { text, sizeEm = 1, align = "start" }: LeadingText,
+      centerMm: number,
+      lineTopMm: number,
+    ) => {
+      const runs: Array<{ text: string; sideways: boolean }> = [];
+      for (const { segment } of graphemes.segment(prepareTextForFont(text, font.id))) {
+        const sideways = glyphOrientation(segment, "mixed") === "sideways";
+        const last = runs.at(-1);
+        if (last?.sideways === sideways) last.text += segment;
+        else runs.push({ text: segment, sideways });
+      }
+      const measured = runs.map(({ text: part, sideways }) => {
+        const run = { text: part, sizeMm: sizeEm * cell, style: PLAIN };
+        return sideways ? sidewaysRun(run) : uprightRun(run);
+      });
+      const lengthMm = measured.reduce((sum, run) => sum + run.lengthMm, 0);
+      let topMm = lineTopMm + (align === "end" ? flow.lineLengthEm * cell - lengthMm : 0);
+      for (const run of measured) {
+        run.draw(centerMm, topMm);
+        topMm += run.lengthMm;
+      }
     };
 
     const leftMm = side === "right" ? geometry.innerMm : geometry.outerMm;
     let stageTopMm = geometry.topMm;
-    for (const { lines } of renderPage({ page, diagnostics: [] }).stages) {
+    for (const [stageIndex, { lines }] of renderPage({ page, diagnostics: [] }).stages.entries()) {
       for (const [lineIndex, { line, cells, marks }] of lines.entries()) {
         const lineLeftMm = leftMm + (lines.length - 1 - lineIndex) * (cell + geometry.lineGapMm);
+        if (index === 0 && stageIndex === 0) {
+          for (const entry of leadingText)
+            if (entry.line === lineIndex) drawLeadingText(entry, lineLeftMm + cell / 2, stageTopMm);
+        }
         for (const item of cells) {
           if (item.kind === "space") continue;
           const annotations = annotationsForRange(line, item.range);
@@ -235,8 +317,8 @@ export function createPagePlacer({
         const emphasis = marks.map(({ mark, placement }) => ({ text: mark, placement }));
         for (const { text, placement } of [...readings, ...emphasis]) {
           const sizeMm = placement.blockSizeEm * cell;
-          drawUpright(
-            { text, sizeMm, style: PLAIN },
+          drawCentered(
+            uprightRun({ text, sizeMm, style: PLAIN }),
             // ルビと圏点の行送りの向きの位置は、行の右端から左へ測る
             lineLeftMm + cell - (placement.blockOffsetEm + placement.blockSizeEm / 2) * cell,
             stageTopMm + placement.inlineSpan.offsetEm * cell,

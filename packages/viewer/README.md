@@ -502,6 +502,17 @@ The file is written as PDF/X-1a:2001. Text is black ink only (K 100%), and the f
 embedded. Grid lines and diagnostics are left out. A character that the font does not have
 cannot be embedded, so the export fails and lists those characters with their pages.
 
+`leadingText` writes a title and an author on the lines that `settings.offsets.document.leading`
+leaves blank. `line` counts from 0, and `sizeEm` is relative to the text of the manuscript.
+
+```ts
+// composed with settings.offsets.document.leading = 4
+leadingText: [
+  { line: 0, text: "吾輩は猫である", sizeEm: 1.3 },
+  { line: 2, text: "夏目漱石", align: "end" },
+];
+```
+
 | Option            | Description                                                                                         |
 | ----------------- | --------------------------------------------------------------------------------------------------- |
 | `composed`        | The whole typeset manuscript. Required                                                              |
@@ -511,6 +522,7 @@ cannot be embedded, so the export fails and lists those characters with their pa
 | `showPageNumber`  | Draw page numbers. Default: `true`                                                                  |
 | `startPageNumber` | Number of the first page. Default: `1`                                                              |
 | `bleedMm`         | Bleed added outside the finished size on all sides. Default: `0`, which keeps the page at that size |
+| `leadingText`     | Text on the blank lines before the manuscript, such as the title. Default: none                     |
 | `signal`          | An `AbortSignal` that stops the export                                                              |
 
 ### `DiagnosticList`

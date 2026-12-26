@@ -44,7 +44,12 @@ const SOURCE = `　[[rb:吾輩 > わがはい]]は[b:太い猫word]で[i:斜め�
 　2026年12月、OKとEnglish wordsを100回。ｶﾞｷﾞとあ゙ッ。
 　（括弧）と〝引用〟、ゃゅょっァィゥ、${"長い段落を続ける。".repeat(160)}`;
 
-type Subject = Readonly<{ typography: ReadyTypography; source?: string; spacing?: PageSpacing }>;
+type Subject = Readonly<{
+  typography: ReadyTypography;
+  source?: string;
+  spacing?: PageSpacing;
+  leading?: number;
+}>;
 
 const test = base.extend<{
   load: (fontPreset: FontPresetId) => Promise<ReadyTypography>;
@@ -61,7 +66,7 @@ const test = base.extend<{
   },
 });
 
-function compose({ typography, source = SOURCE, spacing }: Subject) {
+function compose({ typography, source = SOURCE, spacing, leading = 0 }: Subject) {
   const standard = NovelCompositionSettings.forPaper("a5", NovelCompositionSettings.defaults);
   const placed =
     spacing === undefined
@@ -76,6 +81,7 @@ function compose({ typography, source = SOURCE, spacing }: Subject) {
     settings: {
       ...base,
       appearance: { ...base.appearance, fontPreset: typography.fontPreset },
+      offsets: { ...base.offsets, document: { leading, trailing: 0 } },
     },
   });
   expect.assert(composed.ok);
@@ -345,6 +351,69 @@ test("rejects a negative bleed", async ({ load }) => {
     typography,
     title: "見本",
     bleedMm: -1,
+  });
+
+  await expect(result).rejects.toThrow(RangeError);
+});
+
+// 本文と同じ描き方で組んだ紙面と重ねる
+test.for(["mincho", "genei-koburi"] as const)(
+  "draws leading text in %s as the manuscript's own text",
+  { timeout: 60_000 },
+  async (fontPreset, { load }) => {
+    const typography = await load(fontPreset);
+    const lineLength = NovelCompositionSettings.forPaper("a5", NovelCompositionSettings.defaults)
+      .flow.lineLengthEm;
+    const written = compose({
+      typography,
+      source: `English\n\n${"　".repeat(lineLength - 5)}題名（猫）\n\n本文です。`,
+    });
+    const reserved = compose({ typography, source: "本文です。", leading: 4 });
+
+    const { pdf } = await exported({
+      composed: reserved,
+      typography,
+      title: "見本",
+      leadingText: [
+        { line: 0, text: "English" },
+        { line: 2, text: "題名（猫）", align: "end" },
+      ],
+    });
+
+    const actual = await drawPdfPage(pdf, 0);
+    const expected = await drawPdfPage(
+      (await exported({ composed: written, typography, title: "見本" })).pdf,
+      0,
+    );
+    expect(strayRatio(actual, expected, REACH)).toBeLessThan(0.001);
+    expect(strayRatio(expected, actual, REACH)).toBeLessThan(0.001);
+  },
+);
+
+test("reports the characters of the leading text that the font cannot embed", async ({ load }) => {
+  const typography = await load("mincho");
+
+  const result = await exportPdf({
+    composed: compose({ typography, source: "本文です。", leading: 2 }),
+    typography,
+    title: "見本",
+    leadingText: [{ line: 0, text: "猫🐈" }],
+  });
+
+  expect(result).toEqual({
+    ok: false,
+    error: { kind: "missing-glyphs", glyphs: [{ text: "🐈", pages: [0] }] },
+  });
+});
+
+test("rejects leading text outside the reserved lines", async ({ load }) => {
+  const typography = await load("mincho");
+
+  const result = exportPdf({
+    composed: compose({ typography, leading: 2 }),
+    typography,
+    title: "見本",
+    leadingText: [{ line: 2, text: "題名" }],
   });
 
   await expect(result).rejects.toThrow(RangeError);
