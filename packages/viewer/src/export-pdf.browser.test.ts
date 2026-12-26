@@ -34,8 +34,10 @@ const SCREEN_ZOOM = 400;
 const POINTS_PER_MM = 72 / 25.4;
 
 // 同じ位置とみなすずれ（画素） Linux の WebKit は、最小の HTML でも縦組みの正立の字だけを
-// 字の大きさの 0.12 倍（約 3 画素）右下に描く。書体の値に合うのは Chromium と PDF のほう
-const REACH = server.browser === "webkit" ? 4 : 2;
+// 字の大きさの 0.12 倍右下に描く。書体の値に合うのは Chromium と PDF のほう
+const reachFor = (fontSizeQ: number) =>
+  server.browser === "webkit" ? Math.ceil(((0.12 * fontSizeQ) / 4 / 25.4) * DPI) + 1 : 2;
+const REACH = reachFor(NovelCompositionSettings.defaults.appearance.fontSizeQ);
 
 // 描き方の分かれる字を、ひととおり入れる
 const SOURCE = `　[[rb:吾輩 > わがはい]]は[b:太い猫word]で[i:斜めの犬slant]ある。名前は、まだ無い。
@@ -389,8 +391,8 @@ test.for([
 
     const printed = await drawPdfPage(pdf, 0);
     const screen = await drawScreenPage(composed, typography, { index: 0, startPageSide }, printed);
-    expect(strayRatio(printed, screen, REACH)).toBeLessThan(0.001);
-    expect(strayRatio(screen, printed, REACH)).toBeLessThan(0.001);
+    expect(strayRatio(printed, screen, reachFor(18))).toBeLessThan(0.001);
+    expect(strayRatio(screen, printed, reachFor(18))).toBeLessThan(0.001);
   },
 );
 
