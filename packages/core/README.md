@@ -75,23 +75,31 @@ On A5 and A6, `forPaper` uses a set `flow`, `page`, and `fontSizeQ`. On other si
 centers the text on the page. `composeManuscript` returns an error if the text area
 and the margins do not add up to the paper size.
 
-To choose the margins yourself, use `forMargins`. It keeps the font size and the number of
-column blocks, and picks the characters per line and the lines that fit:
+To choose the margins yourself, use `forMargins`. The characters per line, the lines, the
+column blocks, and the font size stay as they are in the settings:
 
 ```ts
-const custom = NovelCompositionSettings.forMargins(
-  { topMm: 10, bottomMm: 10, innerMm: 15, outerMm: 10 },
-  defaults,
-);
+const margins = { topMm: 10, bottomMm: 10, innerMm: 15, outerMm: 10 };
 
-custom.flow; // { lineLengthEm: 28, linesPerStage: 24, stagesPerPage: 2 }
+const placed = NovelCompositionSettings.forMargins(margins, defaults);
+
+if (placed.ok) {
+  placed.value.flow; // { lineLengthEm: 27, linesPerStage: 23, stagesPerPage: 2 }
+} else if (placed.error.kind === "PageOverflow") {
+  placed.error.widthMm; // how much room is missing across the page, or 0
+}
 ```
 
-The margins are measured from the edge of the finished page. A bleed is added outside it on
-export and does not change them. The remaining space goes into the gaps between lines and
-column blocks. With one column block, the bottom margin takes the remaining height, which is
-less than one character. Ruby and hanging punctuation can extend into the margins. If the
-margins leave too little room, `NovelCompositionSettings.is` returns `false` for the result.
+- The margins are measured from the edge of the finished page. A bleed is added outside it on
+  export and does not change them. Ruby and hanging punctuation can extend into the margins.
+- The gaps between lines and column blocks stretch or shrink to fill the area inside the
+  margins. To set them, pass `lineGapMm` and `stageGapMm`. What is left then widens the bottom
+  and outer margins. With one column block, the bottom margin takes the remaining height.
+- `value.page` holds the margins and gaps actually used.
+- If the text does not fit, you get an error, and nothing is shrunk to make it fit.
+
+`fillMargins` takes the same arguments, but picks the characters per line and the lines that
+fill the area. Here it gives 28 characters and 24 lines.
 
 ## Proofreading
 

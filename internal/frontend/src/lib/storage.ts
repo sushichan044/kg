@@ -35,12 +35,14 @@ export const StartPageNumberSchema = v.pipe(
 );
 
 const marginLength = () => v.pipe(v.number(), v.finite(), v.minValue(0));
-// 仕上がりの端から測った余白
-const MarginsSchema = readonlyObject({
+// 仕上がりの端から測った余白と、行間と段間 null の間は余白の内側を満たすように決める
+const SpacingSchema = readonlyObject({
   topMm: marginLength(),
   bottomMm: marginLength(),
   innerMm: marginLength(),
   outerMm: marginLength(),
+  lineGapMm: v.nullable(marginLength()),
+  stageGapMm: v.nullable(marginLength()),
 });
 
 const ManuscriptPreferencesSchema = v.pipe(
@@ -48,8 +50,8 @@ const ManuscriptPreferencesSchema = v.pipe(
     version: v.literal(7),
     notation: v.union([v.literal("pixiv"), v.literal("kakuyomu")]),
     composition: NovelCompositionSettings.schema,
-    // 指定しているあいだは、composition の字数、行数、余白をここから決める
-    margins: v.optional(v.nullable(MarginsSchema), null),
+    // 指定しているあいだは、composition の余白、行間、段間をここから決める
+    spacing: v.optional(v.nullable(SpacingSchema), null),
     bleedMm: v.optional(v.picklist([0, 3, 5]), 0),
     showGrid: v.boolean(),
     editor: v.optional(v.boolean(), true),
@@ -69,7 +71,7 @@ const ManuscriptPreferencesSchema = v.pipe(
 const PageSchema = v.pipe(v.number(), v.integer(), v.minValue(0));
 const PreviousA5Schema = v.looseObject({
   // 余白を指定できる版が保存した設定は、同じ値でも利用者が選んだもの
-  margins: v.optional(v.undefined()),
+  spacing: v.optional(v.undefined()),
   composition: v.looseObject({
     appearance: v.looseObject({ paperSize: v.literal("a5") }),
     page: v.looseObject({ topMm: v.literal(12), bottomMm: v.literal(16.55) }),
@@ -87,7 +89,7 @@ export type ManuscriptPreferences = v.InferOutput<typeof ManuscriptPreferencesSc
 /**
  * 組版の設定と、それを決める余白の指定 互いに関係するので、まとめて置き換える
  */
-export type PageLayout = Pick<ManuscriptPreferences, "composition" | "margins">;
+export type PageLayout = Pick<ManuscriptPreferences, "composition" | "spacing">;
 export type ManuscriptNotation = ManuscriptPreferences["notation"];
 
 /**
@@ -101,7 +103,7 @@ export const DEFAULT_MANUSCRIPT_PREFERENCES: ManuscriptPreferences = {
   version: 7,
   notation: "pixiv",
   composition: NovelCompositionSettings.defaults,
-  margins: null,
+  spacing: null,
   bleedMm: 0,
   showGrid: true,
   editor: true,

@@ -96,11 +96,12 @@ test.for([
       { topMm: 14, bottomMm: 10, innerMm: 15, outerMm: 11 },
       settings,
     );
+    expect.assert(fitted.ok);
     const paper = createRef<HTMLDivElement>();
 
     await render(
       <ManuscriptPage
-        composed={compose(fitted)}
+        composed={compose(fitted.value)}
         typography={typography}
         index={index}
         startPageSide={startPageSide}

@@ -5,12 +5,13 @@ import { FixedPageFormat } from "../appearance/fixed-page-format";
 import type { PaperSizeId } from "../appearance/paper-size-id";
 import { validAdditionalSentenceEndingMarks } from "../internal/japanese-punctuation";
 import { readonlyObject } from "../internal/schema";
+import { ManuscriptResult } from "../result/manuscript-result";
 import { LineOffset } from "./line-offset";
 import { ManuscriptGeometry } from "./manuscript-geometry";
 import { ManuscriptOffsets } from "./manuscript-offsets";
 import { NovelFlowSettings } from "./novel-flow-settings";
 import { ManuscriptPageSettings } from "./page-settings";
-import type { PageMargins } from "./page-settings";
+import type { PageOverflow, PageSpacing } from "./page-settings";
 
 const NovelCompositionSettingsSchema = v.pipe(
   readonlyObject({
@@ -47,6 +48,30 @@ const NovelCompositionSettingsSchema = v.pipe(
  * 配置や物理的なサイズを変えるすべての値。拡大率や UI 上の選択はアプリ側で持つ。
  */
 export type NovelCompositionSettings = v.InferOutput<typeof NovelCompositionSettingsSchema>;
+
+/**
+ * 余白の内側に組めない理由。
+ */
+export type PageFitError =
+  | (Readonly<{ kind: "PageOverflow" }> & PageOverflow)
+  | Readonly<{ kind: "InvalidSettings" }>;
+
+function forMargins(
+  spacing: PageSpacing,
+  settings: NovelCompositionSettings,
+): ManuscriptResult<NovelCompositionSettings, PageFitError> {
+  const { page, overflow } = ManuscriptPageSettings.withinMargins(
+    spacing,
+    settings.flow,
+    settings.appearance,
+  );
+  if (overflow.widthMm > 0 || overflow.heightMm > 0)
+    return ManuscriptResult.fail({ kind: "PageOverflow", ...overflow });
+  const placed = v.safeParse(NovelCompositionSettingsSchema, { ...settings, page });
+  return placed.success
+    ? ManuscriptResult.succeed(placed.output)
+    : ManuscriptResult.fail({ kind: "InvalidSettings" });
+}
 
 export const NovelCompositionSettings = {
   schema: NovelCompositionSettingsSchema,
@@ -87,20 +112,25 @@ export const NovelCompositionSettings = {
   },
 
   /**
-   * 余白を決めて、文字サイズと段数を変えずに、入るだけの字数と行数を選ぶ。
-   * 余白が広すぎて本文が入らないときは、`is` を満たさない設定になる。
+   * 余白を決める。字数、行数、段数、文字サイズは変えない。
    */
-  forMargins: (
-    margins: PageMargins,
+  forMargins,
+
+  /**
+   * 余白を決めて、文字サイズと段数を変えずに、入るだけの字数と行数を選ぶ。
+   */
+  fillMargins: (
+    spacing: PageSpacing,
     settings: NovelCompositionSettings,
-  ): NovelCompositionSettings => ({
-    ...settings,
-    ...ManuscriptPageSettings.withinMargins(
-      margins,
-      settings.flow.stagesPerPage,
-      settings.appearance,
-    ),
-  }),
+  ): ManuscriptResult<NovelCompositionSettings, PageFitError> =>
+    forMargins(spacing, {
+      ...settings,
+      flow: ManuscriptPageSettings.flowWithinMargins(
+        spacing,
+        settings.flow.stagesPerPage,
+        settings.appearance,
+      ),
+    }),
 
   is: (value: unknown): value is NovelCompositionSettings =>
     v.is(NovelCompositionSettingsSchema, value),

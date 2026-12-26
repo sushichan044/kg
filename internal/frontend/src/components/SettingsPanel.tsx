@@ -8,6 +8,7 @@ import {
   PaperSize,
   PaperSizeId,
 } from "@sushichan044/kg-core";
+import type { PageFitError } from "@sushichan044/kg-core";
 import { useState } from "react";
 import * as v from "valibot";
 
@@ -65,24 +66,46 @@ function numericValue(value: string): number | null {
   return Number.isFinite(parsed) ? parsed : null;
 }
 
+const GAPS = [
+  ["lineGapMm", "行間"],
+  ["stageGapMm", "段間"],
+] as const;
+
+type Spacing = NonNullable<PageLayout["spacing"]>;
+
+const rounded = (mm: number) => Number(mm.toFixed(2));
+
 /**
- * いまの紙面の余白を、入力欄で扱いやすい桁数にする
+ * いまの紙面の余白を、入力欄で扱いやすい桁数にする 行間と段間は自動で決める
  */
-function currentMargins({ topMm, bottomMm, innerMm, outerMm }: ManuscriptPageSettings) {
-  // 切り上げると、行や字が 1 つ入らなくなることがある
-  const rounded = (mm: number) => Math.floor(mm * 100 + 1e-6) / 100;
+function currentSpacing({ topMm, bottomMm, innerMm, outerMm }: ManuscriptPageSettings): Spacing {
   return {
     topMm: rounded(topMm),
     bottomMm: rounded(bottomMm),
     innerMm: rounded(innerMm),
     outerMm: rounded(outerMm),
+    lineGapMm: null,
+    stageGapMm: null,
   };
+}
+
+function refusalMessage(error: PageFitError): string {
+  if (error.kind === "InvalidSettings")
+    return "この設定では組めません。「組版の詳細」で、字数・行数・段数・行間（文字の半分以上）・空き行を調整してください。";
+  const short = [
+    { label: "横", mm: error.widthMm },
+    { label: "縦", mm: error.heightMm },
+  ]
+    .filter(({ mm }) => mm > 0)
+    .map(({ label, mm }) => `${label}に${Math.ceil(mm * 10) / 10}mm`)
+    .join("、");
+  return `本文が余白の内側に収まりません。${short}足りません。「組版の詳細」で、字数・行数・文字サイズ・行間・段間・余白を調整してください。`;
 }
 
 export function SettingsPanel({
   notation,
   composition: savedComposition,
-  margins: savedMargins,
+  spacing: savedSpacing,
   bleedMm,
   showGrid,
   spread,
@@ -109,38 +132,53 @@ export function SettingsPanel({
   const draft = pending?.base === savedComposition ? pending.value : null;
   const layout = draft ?? {
     composition: savedComposition,
-    margins: savedMargins,
+    spacing: savedSpacing,
   };
-  const { composition, margins } = layout;
+  const { composition, spacing } = layout;
   const fixed =
-    margins === null && NovelCompositionSettings.isFixedPaper(composition.appearance.paperSize);
+    spacing === null && NovelCompositionSettings.isFixedPaper(composition.appearance.paperSize);
 
+  const placed =
+    spacing === null ? null : NovelCompositionSettings.forMargins(spacing, composition);
   const acceptLayout = (next: PageLayout) => {
-    // 余白を指定しているあいだは、紙や文字サイズなどを変えても余白を保ち、字数と行数を決め直す
-    const candidate =
-      next.margins === null
-        ? next
-        : {
-            ...next,
-            composition: NovelCompositionSettings.forMargins(next.margins, next.composition),
-          };
-    const result = v.safeParse(NovelCompositionSettings.schema, candidate.composition);
-    if (result.success) {
-      setPending(null);
-      onLayoutChange({ ...candidate, composition: result.output });
+    if (next.spacing !== null) {
+      // 紙や文字サイズなどを変えても、指定した余白、行間、段間を保つ
+      const result = NovelCompositionSettings.forMargins(next.spacing, next.composition);
+      if (result.ok) {
+        setPending(null);
+        onLayoutChange({ ...next, composition: result.value });
+        return;
+      }
     } else {
-      setPending({ base: savedComposition, value: candidate });
-      // 直すための入力欄は折りたたみの中にある
-      setDetailsOpen(true);
+      const result = v.safeParse(NovelCompositionSettings.schema, next.composition);
+      if (result.success) {
+        setPending(null);
+        onLayoutChange({ ...next, composition: result.output });
+        return;
+      }
     }
+    setPending({ base: savedComposition, value: next });
+    // 直すための入力欄は折りたたみの中にある
+    setDetailsOpen(true);
   };
   const accept = (candidate: NovelCompositionSettings) => {
     acceptLayout({ ...layout, composition: candidate });
   };
   const changeMargin = (key: (typeof MARGINS)[number][0], value: string) => {
     const parsed = numericValue(value);
-    if (parsed === null || parsed < 0 || margins === null) return;
-    acceptLayout({ ...layout, margins: { ...margins, [key]: parsed } });
+    if (parsed === null || parsed < 0 || spacing === null) return;
+    acceptLayout({ ...layout, spacing: { ...spacing, [key]: parsed } });
+  };
+  const changeGap = (key: (typeof GAPS)[number][0], value: string) => {
+    if (spacing === null) return;
+    const parsed = numericValue(value);
+    if (parsed !== null && parsed < 0) return;
+    acceptLayout({ ...layout, spacing: { ...spacing, [key]: parsed } });
+  };
+  const fill = () => {
+    if (spacing === null) return;
+    const result = NovelCompositionSettings.fillMargins(spacing, composition);
+    if (result.ok) acceptLayout({ ...layout, composition: result.value });
   };
   const recenter = (candidate: NovelCompositionSettings) => {
     accept({
@@ -252,9 +290,9 @@ export function SettingsPanel({
       </fieldset>
       {draft !== null ? (
         <p className="paper-warning" role="alert">
-          {margins === null
-            ? "用紙に収まりません。「組版の詳細」で、字数・行数・段数・文字サイズ・空き行を調整してください。"
-            : "この余白では本文を組めません。本文が10字×10行以上入るように、余白・段数・文字サイズ・空き行を調整してください。"}
+          {placed?.ok === false
+            ? refusalMessage(placed.error)
+            : "用紙に収まりません。「組版の詳細」で、字数・行数・段数・文字サイズ・空き行を調整してください。"}
         </p>
       ) : null}
 
@@ -286,28 +324,20 @@ export function SettingsPanel({
         ) : (
           <fieldset className="settings-group">
             <legend>字数と行数</legend>
-            {margins === null ? null : (
-              <p>
-                余白に合わせて、{composition.flow.lineLengthEm}字×{composition.flow.linesPerStage}
-                行で組みます。
-              </p>
-            )}
-            {(margins === null ? FLOWS : FLOWS.filter(([key]) => key === "stagesPerPage")).map(
-              ([key, label]) => (
-                <label key={key} className="control">
-                  <span>{label}</span>
-                  <input
-                    type="number"
-                    min={NovelFlowSettings.ranges[key].min}
-                    max={NovelFlowSettings.ranges[key].max}
-                    value={composition.flow[key]}
-                    onChange={(event) => {
-                      changeFlow(key, event.currentTarget.value);
-                    }}
-                  />
-                </label>
-              ),
-            )}
+            {FLOWS.map(([key, label]) => (
+              <label key={key} className="control">
+                <span>{label}</span>
+                <input
+                  type="number"
+                  min={NovelFlowSettings.ranges[key].min}
+                  max={NovelFlowSettings.ranges[key].max}
+                  value={composition.flow[key]}
+                  onChange={(event) => {
+                    changeFlow(key, event.currentTarget.value);
+                  }}
+                />
+              </label>
+            ))}
             <label className="control">
               <span>文字サイズ（Q）</span>
               <input
@@ -347,14 +377,14 @@ export function SettingsPanel({
         <label className="select-control">
           <span>余白</span>
           <select
-            value={margins === null ? "standard" : "custom"}
+            value={spacing === null ? "standard" : "custom"}
             onChange={(event) => {
               if (event.currentTarget.value === "custom")
-                acceptLayout({ ...layout, margins: currentMargins(composition.page) });
+                acceptLayout({ ...layout, spacing: currentSpacing(composition.page) });
               else
                 acceptLayout({
                   ...layout,
-                  margins: null,
+                  spacing: null,
                   composition: NovelCompositionSettings.forPaper(
                     composition.appearance.paperSize,
                     composition,
@@ -366,9 +396,9 @@ export function SettingsPanel({
             <option value="custom">指定する</option>
           </select>
         </label>
-        {margins === null ? null : (
+        {spacing === null ? null : (
           <fieldset className="settings-group">
-            <legend>仕上がりの端からの余白</legend>
+            <legend>余白（仕上がりの端から）と行間</legend>
             {MARGINS.map(([key, label]) => (
               <label key={key} className="control">
                 <span>{label}（mm）</span>
@@ -376,13 +406,48 @@ export function SettingsPanel({
                   type="number"
                   min={0}
                   step="any"
-                  value={margins[key]}
+                  value={spacing[key]}
                   onChange={(event) => {
                     changeMargin(key, event.currentTarget.value);
                   }}
                 />
               </label>
             ))}
+            {GAPS.filter(([key]) => key === "lineGapMm" || composition.flow.stagesPerPage > 1).map(
+              ([key, label]) => (
+                <label key={key} className="control">
+                  <span>{label}（mm）</span>
+                  <input
+                    type="number"
+                    min={0}
+                    step="any"
+                    placeholder={
+                      placed?.ok === true ? `自動 ${rounded(placed.value.page[key])}` : "自動"
+                    }
+                    defaultValue={spacing[key] ?? ""}
+                    onChange={(event) => {
+                      // 「1.」のような入力の途中を、空欄（自動）と取り違えない
+                      if (!event.currentTarget.validity.badInput)
+                        changeGap(key, event.currentTarget.value);
+                    }}
+                    onBlur={(event) => {
+                      event.currentTarget.value = String(spacing[key] ?? "");
+                    }}
+                  />
+                </label>
+              ),
+            )}
+            {placed?.ok === true ? (
+              <p>
+                {rounded(placed.value.page.bottomMm) > spacing.bottomMm ||
+                rounded(placed.value.page.outerMm) > spacing.outerMm
+                  ? `余りを広げて、地${rounded(placed.value.page.bottomMm)}mm、小口${rounded(placed.value.page.outerMm)}mmになります。`
+                  : "余白ちょうどに組みます。"}
+              </p>
+            ) : null}
+            <button type="button" onClick={fill}>
+              字数と行数を余白いっぱいにする
+            </button>
           </fieldset>
         )}
         <label className="select-control">

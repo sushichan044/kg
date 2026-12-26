@@ -166,7 +166,7 @@ export function App() {
         }}
         notation={manuscript.preferences.notation}
         composition={manuscript.preferences.composition}
-        margins={manuscript.preferences.margins}
+        spacing={manuscript.preferences.spacing}
         bleedMm={manuscript.preferences.bleedMm}
         spread={manuscript.preferences.spread}
         startPageSide={manuscript.preferences.startPageSide}
