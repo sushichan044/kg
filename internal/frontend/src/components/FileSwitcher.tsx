@@ -1,25 +1,19 @@
 import { Dialog } from "@base-ui/react/dialog";
 import { Command } from "cmdk";
 import { useEffect, useEffectEvent } from "react";
+import AddIcon from "~icons/lucide/plus";
 
 import { Modal } from "./Modal";
 import type { FilePanelProps } from "./Sidebar";
 
-type FileSwitcherProps = FilePanelProps &
+type FileSwitcherProps = Omit<FilePanelProps, "selectedPath"> &
   Readonly<{
     open: boolean;
     onOpenChange: (open: boolean) => void;
     onCreate: () => void;
   }>;
 
-export function FileSwitcher({
-  files,
-  selectedPath,
-  onSelect,
-  open,
-  onOpenChange,
-  onCreate,
-}: FileSwitcherProps) {
+export function FileSwitcher({ files, onSelect, open, onOpenChange, onCreate }: FileSwitcherProps) {
   const toggle = useEffectEvent(() => {
     onOpenChange(!open);
   });
@@ -59,18 +53,15 @@ export function FileSwitcher({
                   onOpenChange(false);
                 }}
               >
-                <span>{file.path}</span>
-                {file.path === selectedPath ? <span className="file-current">表示中</span> : null}
+                {file.path}
               </Command.Item>
             ))}
           </Command.List>
           <div className="command-footer">
-            <span>↑ ↓ 選択</span>
-            <span>Enter 開く</span>
-            <button type="button" onClick={onCreate}>
-              新しい原稿
+            <button type="button" className="file-create" onClick={onCreate}>
+              <AddIcon aria-hidden="true" /> 新しい原稿
             </button>
-            <Dialog.Close>閉じる Esc</Dialog.Close>
+            <Dialog.Close className="visually-hidden">閉じる</Dialog.Close>
           </div>
         </Command>
       ) : null}

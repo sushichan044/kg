@@ -61,7 +61,7 @@ export function DiagnosticPopover({
               className="kgv-diagnostic-popover"
               // ボタンのあるものは tooltip にできない
               role={onFix === undefined ? "tooltip" : "dialog"}
-              aria-label="診断"
+              aria-label="指摘"
               onPointerEnter={() => onHold?.(true)}
               onPointerLeave={() => onHold?.(false)}
             >

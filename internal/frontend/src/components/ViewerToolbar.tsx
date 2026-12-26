@@ -1,7 +1,6 @@
 import type { NovelComposedManuscript } from "@sushichan044/kg-core";
 import DownloadIcon from "~icons/lucide/download";
 import PdfIcon from "~icons/lucide/file-text";
-import DiagnosticsIcon from "~icons/lucide/message-square-warning";
 import PanelLeftIcon from "~icons/lucide/panel-left";
 import EditIcon from "~icons/lucide/pencil";
 import SearchIcon from "~icons/lucide/search";
@@ -9,11 +8,15 @@ import SearchIcon from "~icons/lucide/search";
 import type { Draft } from "../draft";
 import type { ManuscriptPreferences } from "../lib/storage";
 import { classNames } from "./class-names";
+import { DiagnosticsButton } from "./DiagnosticsButton";
 import { FileNameButton } from "./FileNameButton";
 import { IconButton } from "./IconButton";
+import { ManuscriptStats } from "./ManuscriptStats";
 import { SaveStatus } from "./SaveStatus";
 import { ZoomControls } from "./ZoomControls";
 import type { ZoomControlsProps } from "./ZoomControls";
+
+const SEARCH_SHORTCUT = /Mac|iPhone|iPad/u.test(navigator.userAgent) ? "⌘K" : "Ctrl+K";
 
 type ViewerToolbarProps = ZoomControlsProps &
   Readonly<{
@@ -63,7 +66,7 @@ export function ViewerToolbar({
         </IconButton>
         <IconButton
           label="ファイルを検索"
-          shortcut="⌘K / Ctrl K"
+          shortcut={SEARCH_SHORTCUT}
           aria-keyshortcuts="Meta+K Control+K"
           className="file-search-trigger"
           onClick={onFilesOpen}
@@ -74,11 +77,7 @@ export function ViewerToolbar({
           <FileNameButton className="toolbar-label" path={documentLabel} onClick={onRename}>
             {documentLabel}
           </FileNameButton>
-          {composed !== null ? (
-            <span className="toolbar-summary">
-              {composed.layout.stats.chars}字・{composed.layout.stats.pages}ページ
-            </span>
-          ) : null}
+          {composed !== null ? <ManuscriptStats {...composed.layout.stats} /> : null}
           <SaveStatus draft={draft} />
         </div>
         <div className="toolbar-actions">
@@ -87,7 +86,7 @@ export function ViewerToolbar({
           </IconButton>
           <ZoomControls {...zoomProps} className={undefined} />
           <IconButton
-            label={`${imageFormat.toUpperCase()}をZIPで出力`}
+            label={`${imageFormat.toUpperCase()}をZIPで書き出す`}
             disabled={composed === null || exporting}
             onClick={() => {
               onExport("image");
@@ -96,7 +95,7 @@ export function ViewerToolbar({
             <DownloadIcon aria-hidden="true" />
           </IconButton>
           <IconButton
-            label="印刷用のPDFを出力"
+            label="印刷用のPDFを書き出す"
             disabled={composed === null || exporting}
             onClick={() => {
               onExport("pdf");
@@ -104,13 +103,7 @@ export function ViewerToolbar({
           >
             <PdfIcon aria-hidden="true" />
           </IconButton>
-          <IconButton
-            label={`診断 ${diagnosticCount}件`}
-            className="diagnostics-trigger"
-            onClick={onDiagnosticsOpen}
-          >
-            <DiagnosticsIcon aria-hidden="true" /> <span>{diagnosticCount}</span>
-          </IconButton>
+          <DiagnosticsButton count={diagnosticCount} onClick={onDiagnosticsOpen} />
         </div>
       </div>
     </div>

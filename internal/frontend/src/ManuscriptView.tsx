@@ -14,15 +14,16 @@ import type { ReactNode } from "react";
 import DownloadIcon from "~icons/lucide/download";
 import PreviewIcon from "~icons/lucide/eye";
 import FilesIcon from "~icons/lucide/files";
-import DiagnosticsIcon from "~icons/lucide/message-square-warning";
 import EditIcon from "~icons/lucide/pencil";
 import SettingsIcon from "~icons/lucide/settings-2";
 import CloseIcon from "~icons/lucide/x";
 
+import { DiagnosticsButton } from "./components/DiagnosticsButton";
 import { FileNameButton } from "./components/FileNameButton";
 import { IconButton } from "./components/IconButton";
 import { ManuscriptEditor } from "./components/ManuscriptEditor";
 import type { ManuscriptEditorHandle } from "./components/ManuscriptEditor";
+import { ManuscriptStats } from "./components/ManuscriptStats";
 import { Modal } from "./components/Modal";
 import { SaveNotice } from "./components/SaveNotice";
 import { SaveStatus } from "./components/SaveStatus";
@@ -56,7 +57,9 @@ function Sheet({ open, title, children, onClose }: SheetProps) {
     >
       <header className="mobile-sheet__header">
         <Dialog.Title>{title}</Dialog.Title>
-        <Dialog.Close aria-label={`${title}を閉じる`}>閉じる</Dialog.Close>
+        <Dialog.Close className="icon-button" aria-label={`${title}を閉じる`}>
+          <CloseIcon aria-hidden="true" />
+        </Dialog.Close>
       </header>
       <div className="mobile-sheet__body">{open ? children : null}</div>
     </Modal>
@@ -288,7 +291,7 @@ export function ManuscriptView({
             {editorOpen ? (
               <SaveStatus draft={draft} />
             ) : composed === null ? null : (
-              `${composed.layout.stats.chars}字・${composed.layout.stats.pages}ページ`
+              <ManuscriptStats {...composed.layout.stats} />
             )}
           </small>
         </div>
@@ -296,7 +299,7 @@ export function ManuscriptView({
           {editorOpen ? <PreviewIcon aria-hidden="true" /> : <EditIcon aria-hidden="true" />}
         </IconButton>
         <IconButton
-          label={`${manuscript.preferences.imageFormat.toUpperCase()}をZIPで出力`}
+          label={`${manuscript.preferences.imageFormat.toUpperCase()}をZIPで書き出す`}
           disabled={exportBlocked}
           onClick={() => {
             startExport("image");
@@ -304,15 +307,12 @@ export function ManuscriptView({
         >
           <DownloadIcon aria-hidden="true" />
         </IconButton>
-        <IconButton
-          label={`診断 ${diagnostics.length}件`}
-          className="diagnostics-trigger"
+        <DiagnosticsButton
+          count={diagnostics.length}
           onClick={() => {
             setDiagnosticPanelOpen((open) => !open);
           }}
-        >
-          <DiagnosticsIcon aria-hidden="true" /> <span>{diagnostics.length}</span>
-        </IconButton>
+        />
         <IconButton
           label="設定"
           onClick={() => {
@@ -372,11 +372,11 @@ export function ManuscriptView({
           )}
         </section>
         {diagnosticPanelOpen ? (
-          <aside className="diagnostic-panel" aria-label="診断">
+          <aside className="diagnostic-panel" aria-label="指摘">
             <header>
-              <h2>診断</h2>
+              <h2>指摘</h2>
               <IconButton
-                label="診断を閉じる"
+                label="指摘を閉じる"
                 onClick={() => {
                   setDiagnosticPanelOpen(false);
                 }}
@@ -390,7 +390,11 @@ export function ManuscriptView({
               </p>
             ) : null}
             {editable && fixableCount > 0 ? (
-              <button type="button" className="diagnostic-panel__fix-all" onClick={fixAll}>
+              <button
+                type="button"
+                className="primary-button diagnostic-panel__fix-all"
+                onClick={fixAll}
+              >
                 {fixableCount}件をまとめて直す
               </button>
             ) : null}
@@ -417,16 +421,11 @@ export function ManuscriptView({
 
       <Sheet
         open={settingsSheetOpen}
-        title="表示設定"
+        title="設定"
         onClose={() => {
           setSettingsSheetOpen(false);
         }}
       >
-        {composed === null ? null : (
-          <p className="mobile-summary">
-            {composed.layout.stats.chars}字・{composed.layout.stats.pages}ページ
-          </p>
-        )}
         <ZoomControls
           className="mobile-zoom"
           zoom={zoom}
@@ -444,7 +443,7 @@ export function ManuscriptView({
             startExport("pdf");
           }}
         >
-          印刷用のPDFを出力
+          印刷用のPDFを書き出す
         </button>
         {settings}
       </Sheet>

@@ -214,9 +214,9 @@ test.for([
     await page.viewport(width, 800);
     const screen = await renderApp();
 
-    await screen.getByRole("button", { name: "診断 4件" }).click();
+    await screen.getByRole("button", { name: "指摘 4件" }).click();
 
-    const panel = screen.getByRole("complementary", { name: "診断" });
+    const panel = screen.getByRole("complementary", { name: "指摘" });
     await expect.element(panel).toBeVisible();
     const { left, top, right, bottom } = panel.element().getBoundingClientRect();
     expect(right).toBeLessThanOrEqual(width);
@@ -232,8 +232,8 @@ test.for([
 test("moves to the manuscript from a diagnostic", async ({ renderApp }) => {
   await page.viewport(1280, 800);
   const screen = await renderApp();
-  await screen.getByRole("button", { name: "診断 4件" }).click();
-  const panel = screen.getByRole("complementary", { name: "診断" });
+  await screen.getByRole("button", { name: "指摘 4件" }).click();
+  const panel = screen.getByRole("complementary", { name: "指摘" });
 
   await panel
     .getByRole("button", { name: /行.*列の本文へ移動/ })
@@ -266,7 +266,7 @@ test("opens compact file, settings, and diagnostics sheets", async ({ renderApp 
 
   await waitFor(() => {
     expect(
-      screen.container.querySelector('.mobile-toolbar [aria-label="診断 4件"]'),
+      screen.container.querySelector('.mobile-toolbar [aria-label="指摘 4件"]'),
     ).not.toBeNull();
   });
   const buttons = Array.from(
@@ -276,18 +276,18 @@ test("opens compact file, settings, and diagnostics sheets", async ({ renderApp 
     "ファイル",
     "novel.txt",
     "プレビューを表示",
-    "PNGをZIPで出力",
-    "診断 4件",
+    "PNGをZIPで書き出す",
+    "指摘 4件",
     "設定",
   ]);
 
   await screen.getByRole("button", { name: "設定" }).click();
-  const settingsDialog = page.getByRole("dialog", { name: "表示設定" });
+  const settingsDialog = page.getByRole("dialog", { name: "設定" });
   await expect.element(settingsDialog).toBeVisible();
-  await settingsDialog.getByRole("button", { name: "表示設定を閉じる" }).click();
+  await settingsDialog.getByRole("button", { name: "設定を閉じる" }).click();
 
-  await screen.getByRole("button", { name: "診断 4件" }).click();
-  const diagnosticsPanel = page.getByRole("complementary", { name: "診断" });
+  await screen.getByRole("button", { name: "指摘 4件" }).click();
+  const diagnosticsPanel = page.getByRole("complementary", { name: "指摘" });
   await expect.element(diagnosticsPanel).toBeVisible();
   expect(screen.container.querySelector('[role="dialog"]')).toBeNull();
 });
@@ -330,7 +330,7 @@ test("moves the sidebar highlight on click and keeps the current preview until t
   const novelLink = sidebar.getByRole("link", { name: "testdata/novel.txt", exact: true });
   const sharedLink = sidebar.getByRole("link", { name: "共有 原稿.txt", exact: true });
   const preview = screen.getByRole("main");
-  const exportButton = screen.getByRole("button", { name: "PNGをZIPで出力" }).first();
+  const exportButton = screen.getByRole("button", { name: "PNGをZIPで書き出す" }).first();
   await expect.element(exportButton).toBeEnabled();
 
   await sharedLink.click();
@@ -457,7 +457,7 @@ test("shows a content failure instead of an empty manuscript and opens another f
         .getByText("本文を取得できませんでした", { exact: true }),
     )
     .toBeVisible();
-  expect(screen.getByRole("button", { name: "PNGをZIPで出力" }).elements()).toHaveLength(0);
+  expect(screen.getByRole("button", { name: "PNGをZIPで書き出す" }).elements()).toHaveLength(0);
   expect(screen.container.querySelector(".kgv-viewer")).toBeNull();
   const sidebar = screen.getByRole("complementary", { name: "ワークスペース" });
   await expect
@@ -660,11 +660,11 @@ test("shows fixed A5 dimensions and restores them after editing another paper fo
     .element(settings.getByText("27字×23行×2段、文字サイズ12.7Q", { exact: true }))
     .toBeVisible();
   await expect
-    .element(settings.getByRole("spinbutton", { name: "一行の字数" }))
+    .element(settings.getByRole("spinbutton", { name: "1行の字数" }))
     .not.toBeInTheDocument();
 
   await settings.getByRole("combobox", { name: "用紙" }).selectOptions("a4");
-  await settings.getByRole("spinbutton", { name: "一行の字数" }).fill("30");
+  await settings.getByRole("spinbutton", { name: "1行の字数" }).fill("30");
   await settings.getByRole("spinbutton", { name: "文字サイズ（Q）" }).fill("13");
 
   await settings.getByRole("combobox", { name: "用紙" }).selectOptions("a5");
@@ -706,7 +706,8 @@ test("keeps the characters and lines when the margins change, unless asked to fi
   await settings.getByRole("spinbutton", { name: "ノド（mm）" }).fill("15");
   await settings.getByRole("spinbutton", { name: "小口（mm）" }).fill("10");
 
-  await expect.element(settings.getByText("余白ちょうどに組みます。")).toBeVisible();
+  await expect.element(settings.getByRole("spinbutton", { name: "小口（mm）" })).toHaveValue(10);
+  await expect.element(settings.getByText(/^実際/)).not.toBeInTheDocument();
   expect(saved()).toMatchObject({
     bleedMm: 3,
     composition: {
@@ -717,9 +718,7 @@ test("keeps the characters and lines when the margins change, unless asked to fi
 
   await settings.getByRole("spinbutton", { name: "段間（mm）" }).fill("10");
 
-  await expect
-    .element(settings.getByText("余りを広げて、地18.55mm、小口10mmになります。"))
-    .toBeVisible();
+  await expect.element(settings.getByText("実際 18.55")).toBeVisible();
 
   await settings.getByRole("spinbutton", { name: "行送り（Q）" }).fill("21");
   await settings.getByRole("spinbutton", { name: "文字サイズ（Q）" }).fill("12");
@@ -738,9 +737,9 @@ test("keeps the characters and lines when the margins change, unless asked to fi
   expect(saved()).toMatchObject({ spacing: { innerMm: 15, stageGapMm: 10 } });
 
   await settings.getByRole("spinbutton", { name: "ノド（mm）" }).fill("15");
-  await settings.getByRole("button", { name: "字数と行数を余白いっぱいにする" }).click();
+  await settings.getByRole("button", { name: "字数と行数を余白に合わせる" }).click();
 
-  await expect.element(settings.getByRole("spinbutton", { name: "一段の行数" })).toHaveValue(24);
+  await expect.element(settings.getByRole("spinbutton", { name: "1段の行数" })).toHaveValue(24);
   expect(saved()).toMatchObject({ composition: { flow: { lineLengthEm: 28, linesPerStage: 24 } } });
 
   await settings.getByRole("combobox", { name: "余白" }).selectOptions("標準");
@@ -762,7 +761,7 @@ test.for(["a4", "jis-b5"])(
 
     await settings.getByRole("combobox", { name: "余白" }).selectOptions("指定する");
 
-    await expect.element(settings.getByText("余白ちょうどに組みます。")).toBeVisible();
+    await expect.element(settings.getByRole("spinbutton", { name: "天（mm）" })).toBeVisible();
     await expect.element(settings.getByRole("alert")).not.toBeInTheDocument();
   },
 );
@@ -777,7 +776,7 @@ test("tells why the margins cannot be filled", async ({ renderApp }) => {
   await settings.getByRole("spinbutton", { name: "ノド（mm）" }).fill("25");
   await settings.getByRole("spinbutton", { name: "小口（mm）" }).fill("10");
 
-  await settings.getByRole("button", { name: "字数と行数を余白いっぱいにする" }).click();
+  await settings.getByRole("button", { name: "字数と行数を余白に合わせる" }).click();
 
   await expect.element(settings.getByRole("alert")).toBeVisible();
 
@@ -796,8 +795,8 @@ test("lets a user correct an oversized format without saving invalid settings", 
   await screen.getByRole("combobox", { name: "用紙" }).selectOptions("shinsho");
 
   await expect.element(screen.getByRole("alert")).toBeVisible();
-  await screen.getByRole("spinbutton", { name: "一行の字数" }).fill("20");
-  await screen.getByRole("spinbutton", { name: "一段の行数" }).fill("20");
+  await screen.getByRole("spinbutton", { name: "1行の字数" }).fill("20");
+  await screen.getByRole("spinbutton", { name: "1段の行数" }).fill("20");
 
   await expect.poll(() => screen.container.querySelector('[role="alert"]')).toBeNull();
   expect(JSON.parse(localStorage.getItem("kg.manuscript.preferences.v7") ?? "null")).toMatchObject({
@@ -821,7 +820,7 @@ test("selects the fixed A6 composition from the paper control", async ({ renderA
     .toBeVisible();
   await expect.element(settings.getByText("行送り19Q、段間0mm", { exact: true })).toBeVisible();
   await expect
-    .element(settings.getByRole("spinbutton", { name: "一行の字数" }))
+    .element(settings.getByRole("spinbutton", { name: "1行の字数" }))
     .not.toBeInTheDocument();
   expect(JSON.parse(localStorage.getItem("kg.manuscript.preferences.v7") ?? "null")).toMatchObject({
     composition: {
@@ -952,7 +951,7 @@ test("keeps the previous preview while another font loads", async ({
   await page.viewport(1280, 800);
   const screen = await renderApp();
   const preview = screen.getByRole("main");
-  const exportButton = screen.getByRole("button", { name: "PNGをZIPで出力" }).first();
+  const exportButton = screen.getByRole("button", { name: "PNGをZIPで書き出す" }).first();
   await waitFor(() => {
     expect(screen.container.querySelector('[data-typography="mincho"]')).not.toBeNull();
   });
@@ -1026,7 +1025,7 @@ test("switches spread layout and chooses the starting page side", async ({
   const screen = await renderApp();
   await screen.getByText("組版の詳細", { exact: true }).click();
   const toggle = screen.getByRole("checkbox", { name: "見開き表示" });
-  const side = screen.getByRole("combobox", { name: "開始ページの位置" });
+  const side = screen.getByRole("combobox", { name: "開始ページ" });
   await expect.element(toggle).not.toBeChecked();
   await expect.element(side).toHaveValue("right");
   await vi.waitFor(() => {
@@ -1049,9 +1048,7 @@ test("switches spread layout and chooses the starting page side", async ({
   await restored.getByText("組版の詳細", { exact: true }).click();
 
   await expect.element(restored.getByRole("checkbox", { name: "見開き表示" })).toBeChecked();
-  await expect
-    .element(restored.getByRole("combobox", { name: "開始ページの位置" }))
-    .toHaveValue("left");
+  await expect.element(restored.getByRole("combobox", { name: "開始ページ" })).toHaveValue("left");
   await vi.waitFor(() => {
     expect(restored.container.querySelector(".kgv-stack")).toHaveAttribute("data-spread");
     expect(restored.container.querySelector(".kgv-page")).toHaveAttribute("data-page-side", "left");
@@ -1093,7 +1090,7 @@ test("switches files with Command K and Ctrl K and restores focus on Escape", as
   const screen = await renderApp();
   const search = screen.getByRole("button", { name: "ファイルを検索", exact: true });
   await search.hover();
-  await expect.element(page.getByRole("tooltip")).toHaveTextContent("ファイルを検索⌘K / Ctrl K");
+  await expect.element(page.getByRole("tooltip").getByText(/^(⌘|Ctrl\+)K$/u)).toBeVisible();
   await search.click();
   const input = page.getByRole("combobox", { name: "ファイル名を検索" });
   await input.fill("共有");
@@ -1213,9 +1210,9 @@ test("closes only the file palette when Escape is pressed over the settings dial
   const screen = await renderApp();
   const settingsButton = screen.getByRole("button", { name: "設定", exact: true });
   await settingsButton.click();
-  const settingsDialog = page.getByRole("dialog", { name: "表示設定" });
+  const settingsDialog = page.getByRole("dialog", { name: "設定" });
   await expect.element(settingsDialog).toBeVisible();
-  const closeSettings = settingsDialog.getByRole("button", { name: "表示設定を閉じる" });
+  const closeSettings = settingsDialog.getByRole("button", { name: "設定を閉じる" });
   await expect.element(closeSettings).toHaveFocus();
 
   await userEvent.keyboard("{Control>}k{/Control}");
@@ -1275,7 +1272,7 @@ test("downloads BMP files when the format is chosen", async ({ renderApp }) => {
     await screen.getByText("組版の詳細", { exact: true }).click();
     await screen.getByRole("combobox", { name: "画像の形式" }).selectOptions("bmp");
 
-    await screen.getByRole("button", { name: "BMPをZIPで出力" }).first().click();
+    await screen.getByRole("button", { name: "BMPをZIPで書き出す" }).first().click();
 
     await vi.waitFor(
       () => {
@@ -1310,7 +1307,7 @@ test("downloads all pages as 600 dpi monochrome PNG files", async ({ novelSource
   });
   const clickSpy = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
   try {
-    await screen.getByRole("button", { name: "PNGをZIPで出力" }).first().click();
+    await screen.getByRole("button", { name: "PNGをZIPで書き出す" }).first().click();
     await vi.waitFor(
       () => {
         expect(archive).toBeDefined();
@@ -1365,7 +1362,7 @@ test("downloads a PDF at the finished size, with a bleed only when it is chosen"
       ?.slice(1)
       .map((edge) => Math.round((Number(edge) * 25.4) / 72));
   };
-  const button = screen.getByRole("button", { name: "印刷用のPDFを出力" });
+  const button = screen.getByRole("button", { name: "印刷用のPDFを書き出す" });
   try {
     await expect.element(button).toBeEnabled();
 
@@ -1397,14 +1394,16 @@ test("names the characters that keep the manuscript from becoming a PDF", async 
   novelSource.current = "猫🐈と犬。";
   await page.viewport(1280, 800);
   const screen = await renderApp();
-  const button = screen.getByRole("button", { name: "印刷用のPDFを出力" });
+  const button = screen.getByRole("button", { name: "印刷用のPDFを書き出す" });
   await expect.element(button).toBeEnabled();
 
   await button.click();
 
   await expect
     .element(screen.getByRole("alert"))
-    .toHaveTextContent("PDF の出力に失敗しました: 選んだ書体に無い字があります。「🐈」（1ページ）");
+    .toHaveTextContent(
+      "PDF を書き出せませんでした: 選んだ書体に無い字があります。「🐈」（1ページ）",
+    );
 });
 
 test("exports the PDF from the settings sheet of the compact layout", async ({
@@ -1415,8 +1414,8 @@ test("exports the PDF from the settings sheet of the compact layout", async ({
   await page.viewport(390, 800);
   const screen = await renderApp();
   await screen.getByRole("button", { name: "設定" }).click();
-  const sheet = page.getByRole("dialog", { name: "表示設定" });
-  const button = sheet.getByRole("button", { name: "印刷用のPDFを出力" });
+  const sheet = page.getByRole("dialog", { name: "設定" });
+  const button = sheet.getByRole("button", { name: "印刷用のPDFを書き出す" });
   await expect.element(button).toBeEnabled();
 
   await button.click();
@@ -1424,7 +1423,9 @@ test("exports the PDF from the settings sheet of the compact layout", async ({
   await expect.element(sheet).not.toBeInTheDocument();
   await expect
     .element(screen.getByRole("alert"))
-    .toHaveTextContent("PDF の出力に失敗しました: 選んだ書体に無い字があります。「🐈」（1ページ）");
+    .toHaveTextContent(
+      "PDF を書き出せませんでした: 選んだ書体に無い字があります。「🐈」（1ページ）",
+    );
 });
 
 test("restores the export action and reports an image generation failure", async ({
@@ -1432,7 +1433,7 @@ test("restores the export action and reports an image generation failure", async
 }) => {
   await page.viewport(1280, 800);
   const screen = await renderApp();
-  const exportButton = screen.getByRole("button", { name: "PNGをZIPで出力" }).first();
+  const exportButton = screen.getByRole("button", { name: "PNGをZIPで書き出す" }).first();
   await expect.element(exportButton).toBeEnabled();
   let fail: () => void = () => {};
   const failing = new Promise<void>((resolve) => {
@@ -1451,14 +1452,14 @@ test("restores the export action and reports an image generation failure", async
 
   await expect
     .element(screen.getByRole("alert"))
-    .toHaveTextContent("PNG の出力に失敗しました: 画像の生成に失敗しました");
+    .toHaveTextContent("PNG を書き出せませんでした: 画像の生成に失敗しました");
   await expect.element(exportButton).toBeEnabled();
 });
 
 test("does not download an export after the app unmounts", async ({ renderApp }) => {
   await page.viewport(1280, 800);
   const screen = await renderApp();
-  const exportButton = screen.getByRole("button", { name: "PNGをZIPで出力" }).first();
+  const exportButton = screen.getByRole("button", { name: "PNGをZIPで書き出す" }).first();
   await expect.element(exportButton).toBeEnabled();
   let resolve: (image: PageImage) => void = () => {};
   const image = new Promise<PageImage>((done) => {
@@ -1569,7 +1570,7 @@ test("disables the export while the viewer keeps another file's result after a w
 
   try {
     const screen = await renderApp();
-    const exportButton = screen.getByRole("button", { name: "PNGをZIPで出力" }).first();
+    const exportButton = screen.getByRole("button", { name: "PNGをZIPで書き出す" }).first();
     await expect.element(exportButton).toBeEnabled();
     workers[0]?.dispatchEvent(new ErrorEvent("error", { message: "boom" }));
 
@@ -1608,7 +1609,7 @@ test("disables the export while the viewer keeps a result made with other settin
 
   try {
     const screen = await renderApp();
-    const exportButton = screen.getByRole("button", { name: "PNGをZIPで出力" }).first();
+    const exportButton = screen.getByRole("button", { name: "PNGをZIPで書き出す" }).first();
     await expect.element(exportButton).toBeEnabled();
     workers[0]?.dispatchEvent(new ErrorEvent("error", { message: "boom" }));
 
@@ -1691,10 +1692,10 @@ test("asks which text to keep when the file changed under an unsaved edit", asyn
 test("selects the text of a diagnostic in the editor", async ({ renderApp }) => {
   await page.viewport(1280, 800);
   const screen = await renderApp();
-  await screen.getByRole("button", { name: "診断 4件" }).click();
+  await screen.getByRole("button", { name: "指摘 4件" }).click();
 
   await screen
-    .getByRole("complementary", { name: "診断" })
+    .getByRole("complementary", { name: "指摘" })
     .getByRole("button", { name: /行.*列の本文へ移動/ })
     .nth(3)
     .click();
@@ -1738,7 +1739,7 @@ test("starts the first manuscript from an empty folder", async ({ api, renderApp
   await page.viewport(1280, 800);
   const screen = await renderApp();
 
-  await screen.getByRole("button", { name: "新しい原稿を書く" }).click();
+  await screen.getByRole("button", { name: "原稿を作成" }).click();
   const name = screen.getByRole("textbox", { name: "名前" });
   await expect.element(name).toHaveValue("第1話");
   await userEvent.keyboard("{Enter}");
@@ -1756,7 +1757,7 @@ test("opens the editor for a new manuscript even while it is hidden", async ({ r
 
   await screen.getByRole("button", { name: "新しい原稿", exact: true }).click();
   await screen.getByRole("textbox", { name: "名前" }).fill("続き");
-  await screen.getByRole("button", { name: "書き始める" }).click();
+  await screen.getByRole("button", { name: "原稿を作成" }).click();
 
   await expect.element(screen.getByRole("textbox", { name: "原稿本文" })).toHaveFocus();
 });
@@ -1772,7 +1773,7 @@ test("keeps the name dialog open and explains why a name is refused", async ({ r
 
   await expect.element(screen.getByText("同じ名前のファイルがあります。")).toBeVisible();
   await expect.element(name).toHaveValue("novel");
-  await screen.getByRole("button", { name: "やめる" }).click();
+  await screen.getByRole("button", { name: "キャンセル" }).click();
   await screen.getByRole("button", { name: "新しい原稿", exact: true }).click();
   await expect.element(name).toBeVisible();
   await expect.element(screen.getByText("同じ名前のファイルがあります。")).not.toBeInTheDocument();
@@ -1811,14 +1812,14 @@ test("fixes every fixable diagnostic at once, saves the text, and undoes it in o
   const original = "　そう...ですか\n「またか。」\n本文は2026年";
   novelSource.current = original;
   const screen = await renderApp();
-  await screen.getByRole("button", { name: "診断 4件" }).first().click();
+  await screen.getByRole("button", { name: "指摘 4件" }).first().click();
 
   await screen.getByRole("button", { name: "2件をまとめて直す" }).click();
 
   await waitFor(() => {
     expect(novelSource.current).toBe("　そう……ですか\n「またか」\n本文は2026年");
   });
-  await expect.element(screen.getByRole("button", { name: "診断 2件" }).first()).toBeVisible();
+  await expect.element(screen.getByRole("button", { name: "指摘 2件" }).first()).toBeVisible();
   await userEvent.keyboard("{Control>}z{/Control}");
   await waitFor(() => {
     expect(novelSource.current).toBe(original);
@@ -1832,13 +1833,13 @@ test("turns a proofreading rule off, sets its option, and remembers both", async
   await page.viewport(1280, 800);
   novelSource.current = "　2026年――そして";
   const screen = await renderApp();
-  await expect.element(screen.getByRole("button", { name: "診断 1件" }).first()).toBeVisible();
+  await expect.element(screen.getByRole("button", { name: "指摘 1件" }).first()).toBeVisible();
   await screen.getByText("校正のルール").click();
 
   await screen.getByLabelText("アラビア数字の桁数を抑える").click();
-  await expect.element(screen.getByRole("button", { name: "診断 0件" }).first()).toBeVisible();
-  await screen.getByRole("combobox", { name: "ダッシュの文字" }).selectOptions("—");
-  await expect.element(screen.getByRole("button", { name: "診断 1件" }).first()).toBeVisible();
+  await expect.element(screen.getByRole("button", { name: "指摘 0件" }).first()).toBeVisible();
+  await screen.getByRole("combobox", { name: "使う文字" }).selectOptions("—");
+  await expect.element(screen.getByRole("button", { name: "指摘 1件" }).first()).toBeVisible();
 
   expect(loadManuscriptPreferences().rules).toEqual({
     "kg/max-arabic-numeral-digits": "off",

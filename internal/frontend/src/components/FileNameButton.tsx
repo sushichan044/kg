@@ -15,7 +15,7 @@ export function FileNameButton({ path, children, className, onClick }: FileNameB
     <button
       type="button"
       className={classNames("file-name-button", className)}
-      title={`${path}（押して名前を変える）`}
+      title={`${path}（押して名前を変更）`}
       onClick={onClick}
     >
       {children}

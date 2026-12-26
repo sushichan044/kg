@@ -68,7 +68,7 @@ async function renderThemedViewerUnderReset() {
     <>
       <style>{commonReset}</style>
       <NovelViewer composed={composed.value} diagnostics={diagnostics} />
-      <DiagnosticList onSelect={() => {}} diagnostics={diagnostics} />
+      <DiagnosticList onFix={() => {}} diagnostics={diagnostics} />
     </>,
   );
   await expect
@@ -103,7 +103,7 @@ test("highlights diagnosed text cells under a common reset", async () => {
 test("keeps the default diagnostic theme under a common reset", async () => {
   const { styleOf } = await renderThemedViewerUnderReset();
 
-  const button = styleOf(".kgv-diagnostics button");
+  const button = styleOf(".kgv-diagnostics .kgv-diagnostic-fix");
   expect(button.paddingTop).not.toBe("0px");
   expect(button.borderTopWidth).toBe("1px");
   expect(button.borderRadius).toBe("3px");

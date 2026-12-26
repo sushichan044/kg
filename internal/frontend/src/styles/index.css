@@ -13,6 +13,15 @@
   box-sizing: border-box;
 }
 
+.sidebar,
+.files,
+.pane-editor,
+.diagnostic-panel,
+.mobile-sheet__body,
+[cmdk-list] {
+  scrollbar-width: thin;
+}
+
 html,
 body,
 #root {
@@ -30,6 +39,33 @@ button,
 input,
 select {
   font: inherit;
+}
+
+/* クラスの無いボタンと入力欄の見た目。クラスを 1 つ付ければ上書きできる。 */
+:where(button, select, input:not([type="checkbox"])) {
+  border: 1px solid rgb(0 0 0 / 30%);
+  border-radius: 3px;
+  background: var(--surface);
+  color: inherit;
+}
+
+:where(button) {
+  min-block-size: 2rem;
+  padding: 0.35rem 0.75rem;
+}
+
+:where(button:not(:disabled)) {
+  cursor: pointer;
+}
+
+.primary-button {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--surface);
+}
+
+:where(button:disabled) {
+  opacity: 0.45;
 }
 
 .visually-hidden:where(:not(:focus-within, :active)) {
@@ -83,17 +119,6 @@ select {
   background: var(--sidebar);
 }
 
-.brand {
-  display: flex;
-  align-items: baseline;
-  gap: 0.5rem;
-}
-
-.brand__name {
-  font-size: 1.25rem;
-  font-weight: 700;
-}
-
 .sidebar .files {
   max-block-size: 30dvb;
   flex-shrink: 0;
@@ -114,7 +139,6 @@ select {
   inline-size: 100%;
   padding: 0.35rem 0.5rem;
   border: 0;
-  border-inline-start: 4px solid transparent;
   border-radius: 2px;
   background: transparent;
   color: inherit;
@@ -128,9 +152,7 @@ select {
 }
 
 .file-list__item[aria-current="page"] {
-  border-inline-start-color: var(--accent);
   background: rgb(0 0 0 / 8%);
-  font-weight: 700;
 }
 
 .preview {
@@ -245,11 +267,6 @@ select {
   white-space: nowrap;
 }
 
-.toolbar-summary {
-  font-family: "Yu Mincho", "Hiragino Mincho ProN", serif;
-  opacity: 0.8;
-}
-
 .toolbar-actions,
 .zoom-controls {
   display: flex;
@@ -311,26 +328,18 @@ select {
   font: inherit;
 }
 
-.toolbar button:disabled {
-  cursor: default;
-  opacity: 0.45;
-}
-
-.toolbar button[aria-pressed="true"] {
+.icon-button[aria-pressed="true"] {
   border-color: #c4cbd4;
   background: #eef1f5;
 }
 
 .toolbar .zoom-controls {
-  margin-inline: 0.35rem;
-  padding-inline: 0.7rem;
-  border-inline: 1px solid rgb(0 0 0 / 14%);
+  margin-inline: 0.75rem;
 }
 
 .zoom-value {
   min-inline-size: 3.5rem;
   text-align: center;
-  font-family: "Yu Mincho", "Hiragino Mincho ProN", serif;
   font-variant-numeric: tabular-nums;
 }
 
@@ -338,9 +347,17 @@ select {
   display: inline-grid;
   place-items: center;
   min-inline-size: 1.5em;
-  border-radius: 3px;
-  background: #eef1f5;
-  color: #4b5563;
+  font-variant-numeric: tabular-nums;
+}
+
+.manuscript-stats {
+  display: inline-flex;
+  gap: 0.75em;
+}
+
+.toolbar-document :is(.manuscript-stats, .save-status) {
+  color: #595959;
+  font-size: 0.8rem;
   font-variant-numeric: tabular-nums;
 }
 
@@ -380,7 +397,7 @@ select {
 
 .control {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 4rem;
+  grid-template-columns: minmax(0, 1fr) 6rem;
   align-items: center;
   gap: 0.25rem 0.5rem;
 }
@@ -391,19 +408,17 @@ select {
   padding: 0.35rem;
 }
 
+.actual-value {
+  display: inline-block;
+  margin-inline-start: 0.5em;
+  color: #595959;
+  font-variant-numeric: tabular-nums;
+}
+
 .settings-group p,
 .fixed-format p {
   margin: 0;
   font-size: 0.85rem;
-}
-
-.fixed-format p + p {
-  margin-block-start: 0.65rem;
-}
-
-.mobile-summary {
-  margin: 0 0 0.75rem;
-  font-variant-numeric: tabular-nums;
 }
 
 .mobile-zoom {
@@ -414,15 +429,6 @@ select {
   inline-size: 100%;
   min-block-size: 2.25rem;
   margin-block-end: 1.25rem;
-  border: 1px solid rgb(0 0 0 / 14%);
-  border-radius: 3px;
-  background: var(--surface);
-  color: inherit;
-  font: inherit;
-}
-
-.mobile-export:not(:disabled) {
-  cursor: pointer;
 }
 
 .select-control {
@@ -509,15 +515,15 @@ select {
   inline-size: 100%;
   min-block-size: 2.25rem;
   margin-block-end: 0.5rem;
-  border: 0;
-  border-radius: 3px;
-  background: var(--text);
-  color: var(--sidebar);
-  font: inherit;
-  cursor: pointer;
 }
 
-.rule-list label {
+/* ルールの設定は、そのルールの下に字下げして置く */
+.rule-list .select-control,
+.rule-list .control {
+  margin-inline-start: 1.5rem;
+}
+
+.rule-list label:not([class]) {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   align-items: start;
@@ -679,27 +685,13 @@ select {
   font-weight: 600;
 }
 
-.sidebar-files > summary span {
-  margin-inline-start: 0.5rem;
-  color: #595959;
-  font-variant-numeric: tabular-nums;
-}
-
-.sidebar .settings-panel {
-  padding-block-start: 1rem;
-  border-block-start: 1px solid rgb(0 0 0 / 14%);
-}
-
-.settings-section {
-  border-block-start: 1px solid rgb(0 0 0 / 14%);
-}
-
-.settings-section[open] {
-  padding-block-end: 1rem;
-}
-
 .settings-section > :not(summary) + :not(summary) {
-  margin-block-start: 1rem;
+  margin-block-start: 1.75rem;
+}
+
+/* 余白の値は、余白の選び方のすぐ下に続ける */
+.settings-section > .select-control + .settings-group {
+  margin-block-start: 0.65rem;
 }
 
 .file-list__item {
@@ -719,13 +711,6 @@ select {
   min-inline-size: 0;
   max-inline-size: 100%;
   font-size: 0.9rem;
-}
-
-.toolbar-summary,
-.save-status {
-  font-family: inherit;
-  font-size: 0.8rem;
-  font-variant-numeric: tabular-nums;
 }
 
 .modal-portal {
@@ -797,26 +782,9 @@ select {
   padding: 1.5rem 0.75rem;
 }
 
-.file-current,
 .command-footer {
-  color: #595959;
-  font-size: 0.8rem;
-}
-
-.file-current {
-  flex-shrink: 0;
-}
-
-.command-footer {
-  display: flex;
-  align-items: center;
-  gap: 1rem;
-  padding: 0.5rem 1rem;
+  padding: 0.5rem 0.75rem;
   border-block-start: 1px solid rgb(0 0 0 / 14%);
-}
-
-.command-footer button {
-  margin-inline-start: auto;
 }
 
 @media (max-width: 52rem) {
@@ -882,7 +850,7 @@ select {
   gap: 0.4rem;
   inline-size: 100%;
   margin-block-start: 0.25rem;
-  padding: 0.55rem 0.75rem;
+  padding: 0.55rem 0.5rem;
   border: 0;
   background: transparent;
   color: inherit;
@@ -929,11 +897,6 @@ select {
   margin: 0;
 }
 
-.workspace-empty p:last-child {
-  color: #595959;
-  font-size: 0.875rem;
-}
-
 .file-name-dialog {
   position: fixed;
   inset-block-start: min(18dvb, 8rem);
@@ -973,4 +936,18 @@ select {
   display: flex;
   justify-content: flex-end;
   gap: 0.75rem;
+}
+
+/* モバイルのツールバーではボタンに押しやすい余白が付くので、名前の左端を下の行にそろえる */
+.mobile-toolbar .mobile-document .file-name-button {
+  min-block-size: 0;
+  padding: 0;
+}
+
+.mobile-sheet .icon-button {
+  border-color: transparent;
+}
+
+.mobile-sheet__header .icon-button {
+  margin-inline-end: -0.75rem;
 }

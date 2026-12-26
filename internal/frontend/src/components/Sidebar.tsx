@@ -52,13 +52,8 @@ type SidebarProps = FilePanelProps &
 export function Sidebar({ files, selectedPath, onSelect, onCreate, children }: SidebarProps) {
   return (
     <aside className="sidebar" id="workspace-sidebar" aria-label="ワークスペース">
-      <div className="brand">
-        <span className="brand__name">kg</span>
-      </div>
       <details className="sidebar-files" open>
-        <summary>
-          ファイル <span>{files.length}</span>
-        </summary>
+        <summary>ファイル</summary>
         <FilePanel files={files} selectedPath={selectedPath} onSelect={onSelect} />
         <button type="button" className="file-create" onClick={onCreate}>
           <AddIcon aria-hidden="true" /> 新しい原稿

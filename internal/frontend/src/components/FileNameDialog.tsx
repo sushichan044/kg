@@ -57,8 +57,8 @@ export function FileNameDialog({
           </p>
         )}
         <footer>
-          <Dialog.Close disabled={pending}>やめる</Dialog.Close>
-          <button type="submit" disabled={pending}>
+          <Dialog.Close disabled={pending}>キャンセル</Dialog.Close>
+          <button type="submit" className="primary-button" disabled={pending}>
             {submitLabel}
           </button>
         </footer>

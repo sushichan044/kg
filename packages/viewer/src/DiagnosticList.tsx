@@ -10,7 +10,7 @@ export type DiagnosticListProps = Readonly<{
    */
   activeDiagnosticId?: string | null;
   /**
-   * 渡すと、診断ごとに「本文へ移動」ボタンを出す
+   * 渡すと、診断の位置を、本文へ移動するボタンにする
    */
   onSelect?: (diagnostic: ManuscriptDiagnostic) => void;
   /**
@@ -45,24 +45,20 @@ export function DiagnosticList({
           className="kgv-diagnostic-item"
           data-diagnostic-origin={item.origin.kind}
           data-diagnostic-severity={item.severity}
+          data-selectable={onSelect === undefined ? undefined : ""}
+          onClick={(event) => {
+            // ボタンはそれぞれで処理する 文章を選んだだけのときは移動しない
+            if (event.target instanceof Element && event.target.closest("button") !== null) return;
+            if (window.getSelection()?.isCollapsed === false) return;
+            onSelect?.(item);
+          }}
         >
-          <DiagnosticMessage diagnostic={item} />
-          <div className="kgv-diagnostic-actions">
-            {onFix === undefined ? null : <DiagnosticFixButton diagnostic={item} onFix={onFix} />}
-            {onSelect !== undefined ? (
-              <button
-                type="button"
-                className="kgv-diagnostic-jump"
-                aria-label={`${item.location.start.line}行${item.location.start.column}列の本文へ移動`}
-                aria-current={item.id === activeDiagnosticId ? "true" : undefined}
-                onClick={() => {
-                  onSelect(item);
-                }}
-              >
-                本文へ移動
-              </button>
-            ) : null}
-          </div>
+          <DiagnosticMessage
+            diagnostic={item}
+            active={item.id === activeDiagnosticId}
+            {...(onSelect === undefined ? {} : { onSelect })}
+          />
+          {onFix === undefined ? null : <DiagnosticFixButton diagnostic={item} onFix={onFix} />}
         </li>
       ))}
     </ol>

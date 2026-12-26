@@ -1,5 +1,6 @@
 import { builtInRules, recommended } from "@sushichan044/kg-core/lint";
 import type { BuiltInRuleEntries, RuleSeverity } from "@sushichan044/kg-core/lint";
+import { Fragment } from "react";
 
 type RuleId = keyof BuiltInRuleEntries;
 
@@ -60,52 +61,62 @@ export function ProofreadingSettings({ rules, onChange }: ProofreadingSettingsPr
       <fieldset className="settings-group rule-list">
         <legend className="visually-hidden">使うルール</legend>
         {RULES.map(({ id, description }) => (
-          <label key={id}>
-            <input
-              type="checkbox"
-              checked={severityOf(current[id]) !== "off"}
-              onChange={(event) => {
-                toggle(id, event.currentTarget.checked);
-              }}
-            />
-            {description}
-          </label>
+          <Fragment key={id}>
+            <label>
+              <input
+                type="checkbox"
+                checked={severityOf(current[id]) !== "off"}
+                onChange={(event) => {
+                  toggle(id, event.currentTarget.checked);
+                }}
+              />
+              {description}
+            </label>
+            {id === "kg/dash" && dash !== "off" ? (
+              <label className="select-control">
+                <span>使う文字</span>
+                <select
+                  value={optionsOf(current["kg/dash"])?.preferred ?? "―"}
+                  onChange={(event) => {
+                    const preferred = DASHES.find(
+                      ({ value }) => value === event.currentTarget.value,
+                    );
+                    if (preferred !== undefined)
+                      onChange({ ...rules, "kg/dash": [dash, { preferred: preferred.value }] });
+                  }}
+                >
+                  {DASHES.map(({ value, label }) => (
+                    <option key={value} value={value}>
+                      {label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ) : null}
+            {id === "kg/max-arabic-numeral-digits" && digits !== "off" ? (
+              <label className="control">
+                <span>上限の桁数</span>
+                <input
+                  type="number"
+                  min={1}
+                  value={
+                    optionsOf(current["kg/max-arabic-numeral-digits"])?.maxDigits ??
+                    DEFAULT_MAX_DIGITS
+                  }
+                  onChange={(event) => {
+                    const maxDigits = event.currentTarget.valueAsNumber;
+                    if (Number.isInteger(maxDigits) && maxDigits >= 1)
+                      onChange({
+                        ...rules,
+                        "kg/max-arabic-numeral-digits": [digits, { maxDigits }],
+                      });
+                  }}
+                />
+              </label>
+            ) : null}
+          </Fragment>
         ))}
       </fieldset>
-      <label className="select-control">
-        <span>ダッシュの文字</span>
-        <select
-          disabled={dash === "off"}
-          value={optionsOf(current["kg/dash"])?.preferred ?? "―"}
-          onChange={(event) => {
-            const preferred = DASHES.find(({ value }) => value === event.currentTarget.value);
-            if (preferred !== undefined)
-              onChange({ ...rules, "kg/dash": [dash, { preferred: preferred.value }] });
-          }}
-        >
-          {DASHES.map(({ value, label }) => (
-            <option key={value} value={value}>
-              {label}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label className="control">
-        <span>アラビア数字の桁数の上限</span>
-        <input
-          type="number"
-          min={1}
-          disabled={digits === "off"}
-          value={
-            optionsOf(current["kg/max-arabic-numeral-digits"])?.maxDigits ?? DEFAULT_MAX_DIGITS
-          }
-          onChange={(event) => {
-            const maxDigits = event.currentTarget.valueAsNumber;
-            if (Number.isInteger(maxDigits) && maxDigits >= 1)
-              onChange({ ...rules, "kg/max-arabic-numeral-digits": [digits, { maxDigits }] });
-          }}
-        />
-      </label>
     </details>
   );
 }

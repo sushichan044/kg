@@ -38,9 +38,9 @@ type SettingsPanelProps = PageLayout &
   }>;
 
 const FLOWS = [
-  ["lineLengthEm", "一行の字数"],
-  ["linesPerStage", "一段の行数"],
-  ["stagesPerPage", "一頁の段数"],
+  ["lineLengthEm", "1行の字数"],
+  ["linesPerStage", "1段の行数"],
+  ["stagesPerPage", "1ページの段数"],
 ] as const;
 
 const MARGINS = [
@@ -51,7 +51,7 @@ const MARGINS = [
 ] as const;
 
 const BLEEDS = [
-  { value: 0, label: "なし（原寸）" },
+  { value: 0, label: "なし" },
   { value: 3, label: "3mm" },
   { value: 5, label: "5mm" },
 ] as const;
@@ -96,7 +96,7 @@ function currentSpacing({ topMm, bottomMm, innerMm, outerMm }: ManuscriptPageSet
 
 function refusalMessage(error: PageFitError): string {
   if (error.kind === "InvalidSettings")
-    return "この設定では組めません。「組版の詳細」で、字数・行数・段数・行送り（文字サイズの1.5倍以上）・空き行を調整してください。";
+    return "この設定では組めません。字数、行数、段数、行送り（文字サイズの1.5倍以上）、空き行を調整してください。";
   const short = [
     { label: "横", mm: error.widthMm },
     { label: "縦", mm: error.heightMm },
@@ -104,7 +104,7 @@ function refusalMessage(error: PageFitError): string {
     .filter(({ mm }) => mm > 0)
     .map(({ label, mm }) => `${label}に${Math.ceil(mm * 10) / 10}mm`)
     .join("、");
-  return `本文が余白の内側に収まりません。${short}足りません。「組版の詳細」で、字数・行数・文字サイズ・行送り・段間・余白を調整してください。`;
+  return `本文が余白の内側に収まりません。${short}足りません。`;
 }
 
 export function SettingsPanel({
@@ -302,7 +302,7 @@ export function SettingsPanel({
         <p className="paper-warning" role="alert">
           {placed?.ok === false
             ? refusalMessage(placed.error)
-            : "用紙に収まりません。「組版の詳細」で、字数・行数・段数・文字サイズ・空き行を調整してください。"}
+            : "用紙に収まりません。字数、行数、段数、文字サイズ、空き行を調整してください。"}
         </p>
       ) : null}
 
@@ -316,7 +316,6 @@ export function SettingsPanel({
         <summary>組版の詳細</summary>
         {fixed ? (
           <section className="fixed-format" aria-label="固定組版">
-            <p>{composition.appearance.paperSize.toUpperCase()}は決まった組み方で表示します。</p>
             <p>
               {composition.flow.lineLengthEm}字×{composition.flow.linesPerStage}行×
               {composition.flow.stagesPerPage}段、文字サイズ{composition.appearance.fontSizeQ}Q
@@ -368,22 +367,6 @@ export function SettingsPanel({
           </fieldset>
         )}
         <label className="select-control">
-          <span>塗り足し</span>
-          <select
-            value={bleedMm}
-            onChange={(event) => {
-              const bleed = BLEEDS.find(({ value }) => String(value) === event.currentTarget.value);
-              if (bleed !== undefined) onBleedChange(bleed.value);
-            }}
-          >
-            {BLEEDS.map(({ value, label }) => (
-              <option key={value} value={value}>
-                {label}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="select-control">
           <span>余白</span>
           <select
             value={spacing === null ? "standard" : "custom"}
@@ -407,10 +390,16 @@ export function SettingsPanel({
         </label>
         {spacing === null ? null : (
           <fieldset className="settings-group">
-            <legend>余白（仕上がりの端から）と行送り</legend>
+            <legend className="visually-hidden">余白と行送り</legend>
             {MARGINS.map(([key, label]) => (
               <label key={key} className="control">
-                <span>{label}（mm）</span>
+                <span>
+                  {label}（mm）
+                  {/* 余りは余白を広げて吸収するので、入力と違うときだけ実際の値を出す */}
+                  {placed?.ok === true && rounded(placed.value.page[key]) > spacing[key] ? (
+                    <span className="actual-value">実際 {rounded(placed.value.page[key])}</span>
+                  ) : null}
+                </span>
                 <input
                   type="number"
                   min={0}
@@ -448,68 +437,14 @@ export function SettingsPanel({
                 </label>
               ),
             )}
-            {placed?.ok === true ? (
-              <p>
-                {rounded(placed.value.page.bottomMm) > spacing.bottomMm ||
-                rounded(placed.value.page.outerMm) > spacing.outerMm
-                  ? `余りを広げて、地${rounded(placed.value.page.bottomMm)}mm、小口${rounded(placed.value.page.outerMm)}mmになります。`
-                  : "余白ちょうどに組みます。"}
-              </p>
-            ) : null}
             <button type="button" onClick={fill}>
-              字数と行数を余白いっぱいにする
+              字数と行数を余白に合わせる
             </button>
             {draft === null && fillRefusal?.base === savedComposition ? (
               <p role="alert">{refusalMessage(fillRefusal.error)}</p>
             ) : null}
           </fieldset>
         )}
-        <label className="select-control">
-          <span>開始ページの位置</span>
-          <select
-            value={startPageSide}
-            onChange={(event) => {
-              onStartPageSideChange(event.currentTarget.value === "left" ? "left" : "right");
-            }}
-          >
-            <option value="right">右</option>
-            <option value="left">左</option>
-          </select>
-        </label>
-        {showPageNumber ? (
-          <label className="control">
-            <span>ノンブルの開始番号</span>
-            <input
-              type="number"
-              min={1}
-              max={9999}
-              defaultValue={startPageNumber}
-              onChange={(event) => {
-                const parsed = v.safeParse(
-                  StartPageNumberSchema,
-                  event.currentTarget.valueAsNumber,
-                );
-                if (parsed.success) onStartPageNumberChange(parsed.output);
-              }}
-              // 入力の途中の空欄や範囲外の値は保存せず、欄を離れたら保存した値に戻す
-              onBlur={(event) => {
-                event.currentTarget.value = String(startPageNumber);
-              }}
-            />
-          </label>
-        ) : null}
-        <label className="select-control">
-          <span>画像の形式</span>
-          <select
-            value={imageFormat}
-            onChange={(event) => {
-              onImageFormatChange(event.currentTarget.value === "bmp" ? "bmp" : "png");
-            }}
-          >
-            <option value="png">PNG</option>
-            <option value="bmp">BMP</option>
-          </select>
-        </label>
         <fieldset className="settings-group">
           <legend>空き行</legend>
           {(
@@ -536,6 +471,76 @@ export function SettingsPanel({
               </label>
             )),
           )}
+        </fieldset>
+        <fieldset className="settings-group">
+          <legend>ページ</legend>
+          <label className="select-control">
+            <span>開始ページ</span>
+            <select
+              value={startPageSide}
+              onChange={(event) => {
+                onStartPageSideChange(event.currentTarget.value === "left" ? "left" : "right");
+              }}
+            >
+              <option value="right">右</option>
+              <option value="left">左</option>
+            </select>
+          </label>
+          {showPageNumber ? (
+            <label className="control">
+              <span>ノンブルの開始番号</span>
+              <input
+                type="number"
+                min={1}
+                max={9999}
+                defaultValue={startPageNumber}
+                onChange={(event) => {
+                  const parsed = v.safeParse(
+                    StartPageNumberSchema,
+                    event.currentTarget.valueAsNumber,
+                  );
+                  if (parsed.success) onStartPageNumberChange(parsed.output);
+                }}
+                // 入力の途中の空欄や範囲外の値は保存せず、欄を離れたら保存した値に戻す
+                onBlur={(event) => {
+                  event.currentTarget.value = String(startPageNumber);
+                }}
+              />
+            </label>
+          ) : null}
+        </fieldset>
+        <fieldset className="settings-group">
+          <legend>書き出し</legend>
+          <label className="select-control">
+            <span>塗り足し</span>
+            <select
+              value={bleedMm}
+              onChange={(event) => {
+                const bleed = BLEEDS.find(
+                  ({ value }) => String(value) === event.currentTarget.value,
+                );
+                if (bleed !== undefined) onBleedChange(bleed.value);
+              }}
+            >
+              {BLEEDS.map(({ value, label }) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="select-control">
+            <span>画像の形式</span>
+            <select
+              value={imageFormat}
+              onChange={(event) => {
+                onImageFormatChange(event.currentTarget.value === "bmp" ? "bmp" : "png");
+              }}
+            >
+              <option value="png">PNG</option>
+              <option value="bmp">BMP</option>
+            </select>
+          </label>
         </fieldset>
       </details>
       {status ? (
