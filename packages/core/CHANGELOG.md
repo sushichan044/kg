@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.16.3](https://github.com/sushichan044/kg/compare/kg-core-v0.16.2...kg-core-v0.16.3) (2026-12-26)
+
+
+### Miscellaneous Chores
+
+* **kg-core:** Synchronize kg versions
+
 ## [0.16.2](https://github.com/sushichan044/kg/compare/kg-core-v0.16.1...kg-core-v0.16.2) (2026-12-26)
 
 
