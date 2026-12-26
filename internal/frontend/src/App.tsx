@@ -155,6 +155,9 @@ export function App() {
         onStartPageSideChange={(startPageSide) => {
           commitPreferenceAction({ kind: "start-page-side.replace", startPageSide });
         }}
+        onBleedChange={(bleedMm) => {
+          commitPreferenceAction({ kind: "bleed.replace", bleedMm });
+        }}
         onPageNumberChange={(showPageNumber) => {
           commitPreferenceAction({ kind: "page-number-visibility.replace", showPageNumber });
         }}
@@ -177,9 +180,6 @@ export function App() {
         status={status}
         onNotationChange={(notation) => {
           commitPreferenceAction({ kind: "notation.replace", notation });
-        }}
-        onBleedChange={(bleedMm) => {
-          commitPreferenceAction({ kind: "bleed.replace", bleedMm });
         }}
         onLayoutChange={(layout) => {
           commitPreferenceAction({ kind: "layout.replace", layout });

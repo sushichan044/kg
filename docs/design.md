@@ -152,6 +152,14 @@ around it, so `folioPlacement` and the page geometry never depend on the bleed. 
 number keeps one character of space above the text, as JLReq asks, and moves with the top
 margin. When that margin is too small, the page number is centered in it.
 
+It also turns the whole manuscript into one PDF/X-1a:2001 file. The browser's own
+printing cannot choose black ink, the trim size, or the PDF version, so the viewer
+writes the file itself: it places glyph ids with HarfBuzz by the same rules as
+`structural.css`, embeds the glyphs it used, and never substitutes a font. A character
+that the font lacks fails the export instead of printing differently per machine.
+The page is exactly the finished size by default, because convenience-store copiers
+scale the page box to the sheet. A bleed is added only on request.
+
 Viewer CSS is explicitly imported and scoped with the `kgv-` namespace. React
 and React DOM remain peer dependencies.
 
@@ -165,7 +173,7 @@ processing results from the viewer's `useManuscript`. It also owns:
 - server-sent file events;
 - selected document and diagnostic state;
 - composition settings, proofreading rules, grid visibility, and zoom;
-- the ZIP of the image files that the viewer's `exportPageImages` makes;
+- the ZIP of the image files that the viewer's `exportPageImages` makes, and the download of its `exportPdf`;
 - desktop and mobile shells; and
 - local and session persistence.
 

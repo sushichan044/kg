@@ -57,6 +57,7 @@ const ManuscriptPreferencesSchema = v.pipe(
     editor: v.optional(v.boolean(), true),
     spread: v.optional(v.boolean(), false),
     startPageSide: v.optional(v.picklist(["left", "right"]), "right"),
+    // PDF の仕上がりの外に足す幅 印刷所が求めるときだけ付ける
     showPageNumber: v.optional(v.boolean(), true),
     startPageNumber: v.optional(StartPageNumberSchema, 1),
     imageFormat: v.optional(v.picklist(["png", "bmp"]), "png"),

@@ -108,6 +108,7 @@
     "@vitest/browser-playwright": "catalog:dev",
     "kg-worker-rpc": "workspace:*",
     "oxc-transform-react": "catalog:prod",
+    "pdfjs-dist": "catalog:dev",
     "playwright": "catalog:dev",
     "publint": "catalog:dev",
     "react": "catalog:prod",

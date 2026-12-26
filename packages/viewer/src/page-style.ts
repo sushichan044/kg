@@ -39,7 +39,7 @@ type Geometry = NovelComposedManuscript["layout"]["geometry"];
  * 本文との間を全角 1 字分空ける（JLReq の柱とノンブルの既定）。天の余白にその余裕が無いときは、
  * 余白の中央に置く
  */
-function folioPlacement({ cellSizeMm, topMm }: Geometry): Readonly<{
+export function folioPlacement({ cellSizeMm, topMm }: Geometry): Readonly<{
   sizeMm: number;
   topMm: number;
 }> {

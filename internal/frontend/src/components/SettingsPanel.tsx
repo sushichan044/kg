@@ -37,12 +37,6 @@ type SettingsPanelProps = PageLayout &
     onGridChange: (showGrid: boolean) => void;
   }>;
 
-const BLEEDS = [
-  { value: 0, label: "なし（原寸）" },
-  { value: 3, label: "3mm" },
-  { value: 5, label: "5mm" },
-] as const;
-
 const FLOWS = [
   ["lineLengthEm", "一行の字数"],
   ["linesPerStage", "一段の行数"],
@@ -54,6 +48,12 @@ const MARGINS = [
   ["bottomMm", "地"],
   ["innerMm", "ノド"],
   ["outerMm", "小口"],
+] as const;
+
+const BLEEDS = [
+  { value: 0, label: "なし（原寸）" },
+  { value: 3, label: "3mm" },
+  { value: 5, label: "5mm" },
 ] as const;
 
 type FlowKey = keyof NovelCompositionSettings["flow"];
@@ -118,9 +118,9 @@ export function SettingsPanel({
   onPageNumberChange,
   onStartPageNumberChange,
   onImageFormatChange,
+  onBleedChange,
   status,
   onNotationChange,
-  onBleedChange,
   onLayoutChange,
   onGridChange,
 }: SettingsPanelProps) {
