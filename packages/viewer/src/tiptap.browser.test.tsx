@@ -347,6 +347,32 @@ test("fixes a diagnostic in the text, and undoes it in one step", ({ createEdito
   expect(getManuscriptSource(editor)).toBe("　そう……ですか\n\n本文");
 });
 
+test("fixes everything at once with the rules in use, and undoes it in one step", async ({
+  createEditor,
+}) => {
+  const source = "　青い!そう...ですか\n　走った--止まった";
+  const { result } = await renderHook(() =>
+    useManuscript({
+      source,
+      notation: "kakuyomu",
+      settings: NovelCompositionSettings.defaults,
+      proofreading: { rules: { ...recommended.rules, "kg/dash": "off" } },
+    }),
+  );
+  const editor = createEditor(source, [
+    PlainText,
+    ManuscriptDiagnostics.configure({ results: result.current.results }),
+  ]);
+
+  const applied = editor.commands.fixAllManuscriptDiagnostics();
+  const again = editor.commands.fixAllManuscriptDiagnostics();
+
+  expect([applied, again]).toEqual([true, false]);
+  expect(getManuscriptSource(editor)).toBe("　青い！　そう……ですか\n　走った--止まった");
+  editor.commands.undo();
+  expect(getManuscriptSource(editor)).toBe(source);
+});
+
 test("does not fix text that changed after it was reported", ({ createEditor }) => {
   const source = "　そう...ですか";
   const editor = createEditor(source, [PlainText, ManuscriptDiagnostics]);

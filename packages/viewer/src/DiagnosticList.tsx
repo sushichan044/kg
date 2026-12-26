@@ -18,6 +18,10 @@ export type DiagnosticListProps = Readonly<{
    */
   onFix?: (diagnostic: ManuscriptDiagnostic) => void;
   /**
+   * 渡すと、自動で直せる診断があるときに、まとめて直すボタンを一覧の前に出す
+   */
+  onFixAll?: () => void;
+  /**
    * 診断が無いときの文言 省略すると何も描画しない
    */
   emptyMessage?: string;
@@ -29,6 +33,7 @@ export function DiagnosticList({
   activeDiagnosticId = null,
   onSelect,
   onFix,
+  onFixAll,
   emptyMessage = "",
   className,
 }: DiagnosticListProps) {
@@ -37,30 +42,40 @@ export function DiagnosticList({
     return <p className={joinClassNames("kgv-diagnostics-empty", className)}>{emptyMessage}</p>;
   }
 
+  const fixableCount = diagnostics.filter(({ fix }) => fix !== undefined).length;
+
   return (
-    <ol className={joinClassNames("kgv-diagnostics", className)}>
-      {diagnostics.map((item) => (
-        <li
-          key={item.id}
-          className="kgv-diagnostic-item"
-          data-diagnostic-origin={item.origin.kind}
-          data-diagnostic-severity={item.severity}
-          data-selectable={onSelect === undefined ? undefined : ""}
-          onClick={(event) => {
-            // ボタンはそれぞれで処理する 文章を選んだだけのときは移動しない
-            if (event.target instanceof Element && event.target.closest("button") !== null) return;
-            if (window.getSelection()?.isCollapsed === false) return;
-            onSelect?.(item);
-          }}
-        >
-          <DiagnosticMessage
-            diagnostic={item}
-            active={item.id === activeDiagnosticId}
-            {...(onSelect === undefined ? {} : { onSelect })}
-          />
-          {onFix === undefined ? null : <DiagnosticFixButton diagnostic={item} onFix={onFix} />}
-        </li>
-      ))}
-    </ol>
+    <>
+      {onFixAll === undefined || fixableCount === 0 ? null : (
+        <button type="button" className="kgv-diagnostic-fix-all" onClick={onFixAll}>
+          {fixableCount}件をまとめて直す
+        </button>
+      )}
+      <ol className={joinClassNames("kgv-diagnostics", className)}>
+        {diagnostics.map((item) => (
+          <li
+            key={item.id}
+            className="kgv-diagnostic-item"
+            data-diagnostic-origin={item.origin.kind}
+            data-diagnostic-severity={item.severity}
+            data-selectable={onSelect === undefined ? undefined : ""}
+            onClick={(event) => {
+              // ボタンはそれぞれで処理する 文章を選んだだけのときは移動しない
+              if (event.target instanceof Element && event.target.closest("button") !== null)
+                return;
+              if (window.getSelection()?.isCollapsed === false) return;
+              onSelect?.(item);
+            }}
+          >
+            <DiagnosticMessage
+              diagnostic={item}
+              active={item.id === activeDiagnosticId}
+              {...(onSelect === undefined ? {} : { onSelect })}
+            />
+            {onFix === undefined ? null : <DiagnosticFixButton diagnostic={item} onFix={onFix} />}
+          </li>
+        ))}
+      </ol>
+    </>
   );
 }

@@ -23,9 +23,9 @@ export type ManuscriptEditorHandle = Readonly<{
    */
   fixDiagnostic: (id: string) => void;
   /**
-   * 本文を書き換える 1 回の取り消しで元に戻せる
+   * 自動で直せる指摘をまとめて直す
    */
-  replaceSource: (source: string) => void;
+  fixAllDiagnostics: () => void;
 }>;
 
 type ManuscriptEditorProps = Readonly<{
@@ -110,8 +110,8 @@ export function ManuscriptEditor({
       fixDiagnostic: (id) => {
         editor.chain().focus().fixManuscriptDiagnostic(id).run();
       },
-      replaceSource: (source) => {
-        editor.chain().focus().setManuscriptSource(source).run();
+      fixAllDiagnostics: () => {
+        editor.chain().focus().fixAllManuscriptDiagnostics().run();
       },
     }),
     [editor],

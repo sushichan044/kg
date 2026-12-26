@@ -36,6 +36,13 @@ Docs are local at `node_modules/vite-plus/docs` or online at <https://viteplus.d
 
 <!--VITE PLUS END-->
 
+## Keep kg and novel-page-maker alike
+
+The kg app (`internal/frontend`) and [novel-page-maker](https://github.com/sushichan044/novel-page-maker) share `kg-viewer`. When a change affects how people write, proofread, or export:
+
+- Put logic, messages, and rules in `kg-core` or `kg-viewer`. Each app only wires them up.
+- State in the pull request whether novel-page-maker needs the same change, and why if it does not.
+
 ## Useful Docs
 
 - <https://github.com/w3c/jlreq>

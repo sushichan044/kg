@@ -3,7 +3,7 @@ export { applyFixes, fixManuscript } from "./proofreading/fix-manuscript";
 export type { FixedManuscript } from "./proofreading/fix-manuscript";
 export { ProofreadError } from "./proofreading/proofread-error";
 
-export { defineConfig, recommended } from "./proofreading/proofreading-config";
+export { defineConfig, recommended, restoreRules } from "./proofreading/proofreading-config";
 export type {
   BuiltInRuleEntries,
   ProofreadingConfig,

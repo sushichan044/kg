@@ -24,6 +24,10 @@ import { loadFontShaper } from "./font-shaper";
 
 export type ManuscriptNotation = "kakuyomu" | "pixiv";
 
+export function parserFor(notation: ManuscriptNotation) {
+  return notation === "pixiv" ? pixivParser : kakuyomuParser;
+}
+
 /**
  * 校正の設定 Worker に渡せるよう、使えるのは組み込みのルールだけにしてある
  */
@@ -127,7 +131,7 @@ export function createManuscriptPipeline(): ManuscriptPipeline {
       if (!runtime.ok) return ManuscriptResult.fail({ stage: "typography", error: runtime.error });
 
       const parsed = parseManuscript(source, {
-        parser: notation === "pixiv" ? pixivParser : kakuyomuParser,
+        parser: parserFor(notation),
       });
       if (!parsed.ok) return ManuscriptResult.fail({ stage: "parse", error: parsed.error });
 

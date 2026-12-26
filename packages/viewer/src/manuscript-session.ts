@@ -1,8 +1,10 @@
 import { ManuscriptResult } from "@sushichan044/kg-core";
 import type { FontPresetId } from "@sushichan044/kg-core";
+import { fixManuscript, recommended } from "@sushichan044/kg-core/lint";
 import type { ProofreadError } from "@sushichan044/kg-core/lint";
 
 import type { ManuscriptEngine } from "./manuscript-engine";
+import { parserFor } from "./manuscript-pipeline";
 import type {
   ManuscriptFailure,
   ManuscriptInput,
@@ -45,6 +47,11 @@ export type ManuscriptResults = Readonly<{
    */
   subscribe: (listener: () => void) => () => void;
   getSnapshot: () => ManuscriptSnapshot;
+  /**
+   * 最新の入力と同じ記法とルールで、自動で直せる指摘をすべて直した原稿を返す
+   * 原稿か設定に誤りがあって校正できなければ null を返す
+   */
+  fixSource: (source: string) => string | null;
 }>;
 
 type RenderFontLoader = (fontPreset: FontPresetId) => ReturnType<typeof loadRenderTypography>;
@@ -90,6 +97,13 @@ export class ManuscriptSession implements ManuscriptResults {
   };
 
   readonly getSnapshot = (): ManuscriptSnapshot => this.#snapshot;
+
+  readonly fixSource = (source: string): string | null => {
+    if (this.#latest === null) return null;
+    const { notation, proofreading = recommended } = this.#latest;
+    const fixed = fixManuscript(source, proofreading, { parser: parserFor(notation) });
+    return fixed.ok ? fixed.value.source : null;
+  };
 
   connect(engine: ManuscriptEngine): () => void {
     this.#connected = true;

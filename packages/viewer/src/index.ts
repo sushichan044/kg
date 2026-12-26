@@ -2,6 +2,8 @@ export { DiagnosticList } from "./DiagnosticList";
 export type { DiagnosticListProps } from "./DiagnosticList";
 export { DiagnosticPopover } from "./DiagnosticPopover";
 export type { DiagnosticPopoverProps } from "./DiagnosticPopover";
+export { ProofreadingRules } from "./ProofreadingRules";
+export type { ProofreadingRulesProps } from "./ProofreadingRules";
 export { ManuscriptPage } from "./ManuscriptPage";
 export type { ManuscriptPageProps } from "./ManuscriptPage";
 export { NovelViewer } from "./NovelViewer";

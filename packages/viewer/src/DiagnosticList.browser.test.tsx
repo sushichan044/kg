@@ -1,6 +1,6 @@
 import { parseManuscript } from "@sushichan044/kg-core";
 import { proofreadManuscript, recommended } from "@sushichan044/kg-core/lint";
-import { expect, test } from "vite-plus/test";
+import { expect, test, vi } from "vite-plus/test";
 import { render } from "vitest-browser-react";
 
 import { DiagnosticList } from "./DiagnosticList";
@@ -99,4 +99,21 @@ test("moves from anywhere in an item, except its fix button and while text is se
 
   expect(selected).toEqual([item.id]);
   window.getSelection()?.removeAllRanges();
+});
+
+test("offers to fix everything only while something is safe to fix", async () => {
+  const items = diagnostics();
+  const onFixAll = vi.fn<() => void>();
+  const suggestionsOnly = items.filter(({ fix }) => fix === undefined);
+  const parsed = parseManuscript("　そう...ですか");
+  expect.assert(parsed.ok);
+  const fixable = proofreadManuscript(parsed.value, recommended);
+  expect.assert(fixable.ok);
+
+  const screen = await render(<DiagnosticList diagnostics={suggestionsOnly} onFixAll={onFixAll} />);
+  await expect.element(screen.getByRole("button")).not.toBeInTheDocument();
+  await screen.rerender(<DiagnosticList diagnostics={fixable.value} onFixAll={onFixAll} />);
+  await screen.getByRole("button", { name: "1件をまとめて直す" }).click();
+
+  expect(onFixAll).toHaveBeenCalledOnce();
 });

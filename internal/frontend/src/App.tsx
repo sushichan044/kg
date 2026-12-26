@@ -1,3 +1,4 @@
+import { ProofreadingRules } from "@sushichan044/kg-viewer";
 import { startTransition, useDeferredValue, useReducer, useState } from "react";
 import {
   useActionData,
@@ -11,7 +12,6 @@ import {
 
 import { FileNameDialog } from "./components/FileNameDialog";
 import { FileSwitcher } from "./components/FileSwitcher";
-import { ProofreadingSettings } from "./components/ProofreadingSettings";
 import { SettingsPanel } from "./components/SettingsPanel";
 import { Sidebar } from "./components/Sidebar";
 import { nextEpisodeName } from "./lib/next-episode";
@@ -188,12 +188,15 @@ export function App() {
           commitPreferenceAction({ kind: "grid-visibility.replace", showGrid });
         }}
       />
-      <ProofreadingSettings
-        rules={manuscript.preferences.rules}
-        onChange={(rules) => {
-          commitPreferenceAction({ kind: "rules.replace", rules });
-        }}
-      />
+      <details className="settings-section">
+        <summary>校正のルール</summary>
+        <ProofreadingRules
+          rules={manuscript.preferences.rules}
+          onChange={(rules) => {
+            commitPreferenceAction({ kind: "rules.replace", rules });
+          }}
+        />
+      </details>
     </>
   );
 

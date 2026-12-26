@@ -7,7 +7,7 @@ import { novelComposer } from "../composer/novel-composer";
 import type { NovelComposedManuscript } from "../composer/novel-composer";
 import { parseManuscript } from "../parser/parse-manuscript";
 import { proofreadManuscript } from "./proofread-manuscript";
-import { defineConfig, recommended } from "./proofreading-config";
+import { defineConfig, recommended, restoreRules } from "./proofreading-config";
 import { defineRule } from "./proofreading-rule";
 import type { ProofreadingRule } from "./proofreading-rule";
 
@@ -234,4 +234,17 @@ describe("proofreadManuscript", () => {
     expect(result.ok).toBe(true);
     expect(seen).toEqual(["parsed", "composed:1"]);
   });
+});
+
+test("restores the saved rules, without the entries that cannot be used", () => {
+  const rules = restoreRules({
+    "kg/dash": ["error", { preferred: "—" }],
+    "kg/even-ellipsis": "off",
+    "kg/removed-rule": "error",
+    "kg/max-arabic-numeral-digits": ["error", { maxDigits: 0 }],
+    "kg/variant-character": 1,
+  });
+
+  expect(rules).toEqual({ "kg/dash": ["error", { preferred: "—" }], "kg/even-ellipsis": "off" });
+  expect([restoreRules(null), restoreRules([]), restoreRules("off")]).toEqual([{}, {}, {}]);
 });
