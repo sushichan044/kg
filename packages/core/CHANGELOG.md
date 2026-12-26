@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.16.0](https://github.com/sushichan044/kg/compare/kg-core-v0.15.2...kg-core-v0.16.0) (2026-12-26)
+
+
+### ⚠ BREAKING CHANGES
+
+* **core:** proofreadManuscript は { rules: { "kg/dash": "error" } } の形の設定を受け取る。createDefaultProofreadingRules() は recommended に、consistentKanjiOpeningRule() などは設定での指定に置き換える。kg/fullwidth-japanese-punctuation の警告は kg/no-halfwidth-near-japanese に分けた。
+
+### Features
+
+* **core:** 校正をリンターの形の設定で行い、指摘を自動で直せるようにする ([75c82bb](https://github.com/sushichan044/kg/commit/75c82bb047f0453af7d9ed60a9ef3eef626e8e2a))
+
 ## [0.15.2](https://github.com/sushichan044/kg/compare/kg-core-v0.15.1...kg-core-v0.15.2) (2026-12-22)
 
 

@@ -1,5 +1,25 @@
 # Changelog
 
+## [0.16.0](https://github.com/sushichan044/kg/compare/kg-viewer-v0.15.2...kg-viewer-v0.16.0) (2026-12-26)
+
+
+### Features
+
+* **viewer:** ノンブルの有無と開始番号、BMP での書き出しを選べるようにする ([4788d63](https://github.com/sushichan044/kg/commit/4788d6382bdc48dd45c2cb02e66fd54a0fe1a22f))
+* **viewer:** ノンブルの有無と開始番号、BMP での書き出しを選べるようにする ([875b6e9](https://github.com/sushichan044/kg/commit/875b6e9a58fcb2b9c288469c79070fc02ab68bb7))
+* **viewer:** ページを PNG にする exportPageImages を追加する ([eb429ce](https://github.com/sushichan044/kg/commit/eb429cef9f30a21d96067c4261a675d52a384855))
+* **viewer:** ページを PNG にする exportPageImages を追加する ([e1c1b25](https://github.com/sushichan044/kg/commit/e1c1b25b8423d5c7c88ae4c07c72f2e4e62c6f78))
+* **viewer:** 原稿を書くための拡張をまとめた ManuscriptKit を追加する ([6098073](https://github.com/sushichan044/kg/commit/609807335a41fe8e396c682d9ff5a903109a7586))
+* **viewer:** 原稿を書くための拡張をまとめた ManuscriptKit を追加する ([d32e40c](https://github.com/sushichan044/kg/commit/d32e40c05bbeebe331a8d31bcc49c01a05358be7))
+* **viewer:** 校正のルールを選べるようにし、指摘をその場で直せるようにする ([464719a](https://github.com/sushichan044/kg/commit/464719af7da42180d572c2a4d80fd18ee692320e))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @sushichan044/kg-core bumped to 0.16.0
+
 ## [0.15.2](https://github.com/sushichan044/kg/compare/kg-viewer-v0.15.1...kg-viewer-v0.15.2) (2026-12-22)
 
 
