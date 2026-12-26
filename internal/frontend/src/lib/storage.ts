@@ -1,6 +1,5 @@
-import { NovelCompositionSettings, parseManuscript } from "@sushichan044/kg-core";
-import { proofreadManuscript } from "@sushichan044/kg-core/lint";
-import type { BuiltInRuleEntries, RuleEntry } from "@sushichan044/kg-core/lint";
+import { NovelCompositionSettings } from "@sushichan044/kg-core";
+import { restoreRules } from "@sushichan044/kg-core/lint";
 import * as v from "valibot";
 
 const APP_STATE_KEY = "kg.app.state.v1";
@@ -14,18 +13,7 @@ const AppStateSchema = readonlyObject({
   selectedPath: v.nullable(v.string()),
 });
 
-// 使えない設定が 1 つでも混ざると校正の全体が失敗するので、今の kg に無いルールなどは読み込むときに捨てる
-function isUsableRule(id: string, entry: unknown): boolean {
-  const empty = parseManuscript("");
-  return empty.ok && proofreadManuscript(empty.value, { rules: { [id]: entry as RuleEntry } }).ok;
-}
-
-const RulesSchema = v.pipe(
-  v.record(v.string(), v.unknown()),
-  v.transform((rules): BuiltInRuleEntries =>
-    Object.fromEntries(Object.entries(rules).filter(([id, entry]) => isUsableRule(id, entry))),
-  ),
-);
+const RulesSchema = v.pipe(v.unknown(), v.transform(restoreRules));
 
 export const StartPageNumberSchema = v.pipe(
   v.number(),

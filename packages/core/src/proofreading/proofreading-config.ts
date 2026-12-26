@@ -34,6 +34,8 @@ export type ProofreadingPlugin = Readonly<{ rules: Readonly<Record<string, Proof
 
 type Plugins = Readonly<Record<string, ProofreadingPlugin>>;
 
+const BUILT_IN_PLUGINS = { kg: { rules: builtInRules } } as const satisfies Plugins;
+
 type EntryOf<TRule> = TRule extends {
   meta: { optionsSchema?: infer TSchema extends RuleOptionsSchema | undefined };
 }
@@ -166,7 +168,7 @@ function resolveRule(
 export function resolveConfig(
   config: ProofreadingConfig,
 ): ManuscriptResult<readonly EnabledRule[], ProofreadError> {
-  const plugins: Plugins = { ...config.plugins, kg: { rules: builtInRules } };
+  const plugins: Plugins = { ...config.plugins, ...BUILT_IN_PLUGINS };
   const enabled: EnabledRule[] = [];
   for (const [ruleId, entry] of Object.entries(config.rules)) {
     const resolved = resolveRule(plugins, ruleId, entry);
@@ -174,4 +176,16 @@ export function resolveConfig(
     if (resolved.value !== null) enabled.push(resolved.value);
   }
   return ManuscriptResult.succeed(enabled);
+}
+
+/**
+ * 保存しておいた組み込みのルールの設定を読み戻す。
+ *
+ * 使えない設定が 1 つでも混ざると校正の全体が失敗するので、今の kg に無いルールや、値の正しくない設定は捨てる。
+ */
+export function restoreRules(value: unknown): BuiltInRuleEntries {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return {};
+  return Object.fromEntries(
+    Object.entries(value).filter(([id, entry]) => resolveRule(BUILT_IN_PLUGINS, id, entry).ok),
+  );
 }

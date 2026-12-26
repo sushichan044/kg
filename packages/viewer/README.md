@@ -262,16 +262,36 @@ const fix = ({ id }: ManuscriptDiagnostic) =>
 <DiagnosticList diagnostics={output.diagnostics} onFix={fix} />
 ```
 
-To fix everything that is safe to fix at once, use `fixManuscript` of kg-core. One undo
-restores the text:
+To fix everything that is safe to fix at once, pass `onFixAll` to the list. The command uses
+the notation and the rules of `useManuscript`, so pass its `results` to
+`ManuscriptDiagnostics`. One undo restores the text:
 
-```ts
-import { kakuyomuParser } from "@sushichan044/kg-core";
-import { fixManuscript, recommended } from "@sushichan044/kg-core/lint";
-
-const fixed = fixManuscript(getManuscriptSource(editor), recommended, { parser: kakuyomuParser });
-if (fixed.ok) editor.commands.setManuscriptSource(fixed.value.source);
+```tsx
+<DiagnosticList
+  diagnostics={output.diagnostics}
+  onFix={fix}
+  onFixAll={() => editor?.chain().focus().fixAllManuscriptDiagnostics().run()}
+/>
 ```
+
+### Choose the proofreading rules
+
+`ProofreadingRules` is a form for the built-in rules. It holds only the changes from
+`recommended`, so spread both into `proofreading`:
+
+```tsx
+import { recommended, restoreRules } from "@sushichan044/kg-core/lint";
+
+const [rules, setRules] = useState(() => restoreRules(JSON.parse(saved)));
+const manuscript = useManuscript({
+  ...input,
+  proofreading: { rules: { ...recommended.rules, ...rules } },
+});
+
+<ProofreadingRules rules={rules} onChange={setRules} />;
+```
+
+`restoreRules` drops saved entries that this version of kg cannot use.
 
 ## Change the look
 
@@ -342,6 +362,8 @@ class is enough to override a default color, border, or shadow.
 | `.kgv-diagnostic-location`, `.kgv-diagnostic-description` | Position and message                                                                |                                                                                                |
 | `.kgv-diagnostic-jump`                                    | Position in a list item, when `onSelect` is passed                                  | `aria-current="true"` when selected                                                            |
 | `.kgv-diagnostic-fix`                                     | Button that fixes a diagnostic, in a list item or popover                           |                                                                                                |
+| `.kgv-diagnostic-fix-all`                                 | Button that fixes everything, above the list                                        |                                                                                                |
+| `.kgv-rules`, `.kgv-rule`, `.kgv-rule-option`             | `ProofreadingRules`, a rule in it, and the option of a rule                         |                                                                                                |
 | `.kgv-diagnostics-empty`                                  | `emptyMessage` of the list                                                          |                                                                                                |
 | `.kgv-editor-diagnostic`                                  | Highlighted text in your TipTap editor                                              | `data-diagnostic-severity`                                                                     |
 | `.kgv-editor-point`                                       | The same highlight where there is no text                                           | `data-diagnostic-severity`                                                                     |
@@ -416,6 +438,7 @@ Only `composed` is required.
 | `settings`           | Layout settings of the blank page. Defaults to `NovelCompositionSettings.defaults`                                                                             |
 | `typography`         | The fonts used to typeset it. See [below](#display-a-manuscript-composed-elsewhere)                                                                            |
 | `diagnostics`        | Diagnostics to highlight                                                                                                                                       |
+| `onFixAll`           | Adds a button above the list while something is safe to fix                                                                                                    |
 | `activeDiagnosticId` | The selected diagnostic. The viewer scrolls to it                                                                                                              |
 | `onDiagnosticSelect` | Called when a highlight's button is pressed                                                                                                                    |
 | `showGrid`           | Draw grid lines. Default: `true`                                                                                                                               |
@@ -524,6 +547,14 @@ cannot be embedded, so the export fails and lists those characters with their pa
 | `emptyMessage`       | Shown when there are no diagnostics                                                     |
 | `className`          | Class added to the list                                                                 |
 
+### `ProofreadingRules`
+
+| Prop        | Description                           |
+| ----------- | ------------------------------------- |
+| `rules`     | Changes from `recommended`. Required  |
+| `onChange`  | Called with the new changes. Required |
+| `className` | Class added to the list               |
+
 ### TipTap extensions
 
 Imported from `@sushichan044/kg-viewer/tiptap`. `DiagnosticPopover` is imported
@@ -536,6 +567,7 @@ from `@sushichan044/kg-viewer`.
 | `clearManuscriptDiagnostics()`                      | Command. Removes the highlights                                                                                    |
 | `selectManuscriptDiagnostic(id)`                    | Command. Selects the text of a diagnostic and scrolls to it                                                        |
 | `fixManuscriptDiagnostic(id)`                       | Command. Applies the `fix` of a diagnostic, or its `suggestion`. Does nothing if that text has changed             |
+| `fixAllManuscriptDiagnostics()`                     | Command. Fixes everything that is safe to fix. Needs `results`                                                     |
 | `setManuscriptSource(source)`                       | Command of `PlainText`. Replaces the text. Only the lines that differ change, so the caret stays in place          |
 | `onHover`                                           | Option of `ManuscriptDiagnostics`. Called with the props of `DiagnosticPopover`, or `null` when the pointer leaves |
 | `onSourceChange`                                    | Option of `ManuscriptUpdate`. Called with the edited text                                                          |

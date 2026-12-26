@@ -4,7 +4,7 @@ import { FontSizeQ } from "../appearance/font-size-q";
 import { PaperSize } from "../appearance/paper-size";
 import { parseManuscript } from "../parser/parse-manuscript";
 import { composeManuscript } from "./compose-manuscript";
-import { NovelCompositionSettings } from "./composition-settings";
+import { NovelCompositionSettings, PageFitError } from "./composition-settings";
 import { ManuscriptGeometry } from "./manuscript-geometry";
 import { novelComposer } from "./novel-composer";
 
@@ -248,4 +248,12 @@ test("accepts positive finite Q sizes and rejects invalid sizes", () => {
   for (const value of [0, -1, Number.NaN, Number.POSITIVE_INFINITY, "12.7"]) {
     expect(FontSizeQ.is(value)).toBe(false);
   }
+});
+
+test("explains why the text does not fit", () => {
+  const overflow = PageFitError.describe({ kind: "PageOverflow", widthMm: 2.91, heightMm: 0 });
+  const invalid = PageFitError.describe({ kind: "InvalidSettings" });
+
+  expect(overflow).toBe("本文が余白の内側に収まりません。横に3mm足りません。");
+  expect(invalid).toContain("字数は10〜60、行数は10〜60、段数は1〜3");
 });

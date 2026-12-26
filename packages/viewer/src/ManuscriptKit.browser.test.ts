@@ -64,6 +64,7 @@ test("subscribes to the results it was given", ({ createEditor }) => {
   const results = {
     subscribe,
     getSnapshot: () => ({ output: null, pending: false, failure: null }),
+    fixSource: () => null,
   };
 
   createEditor("a", { manuscriptDiagnostics: { results } });

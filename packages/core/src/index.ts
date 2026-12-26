@@ -18,8 +18,7 @@ export { ComposeError } from "./composer/compose-error";
 export { novelComposer } from "./composer/novel-composer";
 export type { NovelComposedManuscript } from "./composer/novel-composer";
 
-export { NovelCompositionSettings } from "./composer/composition-settings";
-export type { PageFitError } from "./composer/composition-settings";
+export { NovelCompositionSettings, PageFitError } from "./composer/composition-settings";
 export { NovelFlowSettings } from "./composer/novel-flow-settings";
 export { ManuscriptOffsets } from "./composer/manuscript-offsets";
 export { ManuscriptAppearanceSettings } from "./appearance/appearance-settings";
