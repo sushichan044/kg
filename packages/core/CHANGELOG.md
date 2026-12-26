@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.16.1](https://github.com/sushichan044/kg/compare/kg-core-v0.16.0...kg-core-v0.16.1) (2026-12-26)
+
+
+### Features
+
+* choose the page margins and add a bleed to exported images ([823910d](https://github.com/sushichan044/kg/commit/823910d0a8f9959a2822b3f651d8bf4e1598224b))
+* keep the characters and lines when the margins change ([bd731ae](https://github.com/sushichan044/kg/commit/bd731ae1c129c558d705d13c6967738fccdbbd81))
+* set the line pitch in Q instead of the line gap ([6074bb0](https://github.com/sushichan044/kg/commit/6074bb02e5fcc6db95141742cabbf72d69d93f2b))
+* 余白を指定できるようにし、画像の書き出しに塗り足しを付ける ([77f0581](https://github.com/sushichan044/kg/commit/77f058165d59b206e4d49ac2e2447918630bc16e))
+
 ## [0.16.0](https://github.com/sushichan044/kg/compare/kg-core-v0.15.2...kg-core-v0.16.0) (2026-12-26)
 
 
