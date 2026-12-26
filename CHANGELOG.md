@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.14.1](https://github.com/sushichan044/kg/compare/v0.14.0...v0.14.1) (2026-12-26)
+
+
+### Features
+
+* choose the page margins and add a bleed to exported images ([823910d](https://github.com/sushichan044/kg/commit/823910d0a8f9959a2822b3f651d8bf4e1598224b))
+* keep the characters and lines when the margins change ([bd731ae](https://github.com/sushichan044/kg/commit/bd731ae1c129c558d705d13c6967738fccdbbd81))
+* set the line pitch in Q instead of the line gap ([6074bb0](https://github.com/sushichan044/kg/commit/6074bb02e5fcc6db95141742cabbf72d69d93f2b))
+* 余白を指定できるようにし、画像の書き出しに塗り足しを付ける ([77f0581](https://github.com/sushichan044/kg/commit/77f058165d59b206e4d49ac2e2447918630bc16e))
+
+
+### Bug Fixes
+
+* start custom margins without an overflow, and tell why filling fails ([bf31c34](https://github.com/sushichan044/kg/commit/bf31c349cf9bed90800e446b89952d7fd9eceaf3))
+
 ## [0.14.0](https://github.com/sushichan044/kg/compare/v0.13.2...v0.14.0) (2026-12-26)
 
 
