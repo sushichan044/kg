@@ -1,5 +1,41 @@
 # Changelog
 
+## [0.14.0](https://github.com/sushichan044/kg/compare/v0.13.2...v0.14.0) (2026-12-26)
+
+
+### ⚠ BREAKING CHANGES
+
+* **core:** proofreadManuscript は { rules: { "kg/dash": "error" } } の形の設定を受け取る。createDefaultProofreadingRules() は recommended に、consistentKanjiOpeningRule() などは設定での指定に置き換える。kg/fullwidth-japanese-punctuation の警告は kg/no-halfwidth-near-japanese に分けた。
+
+### Features
+
+* **core:** 校正をリンターの形の設定で行い、指摘を自動で直せるようにする ([75c82bb](https://github.com/sushichan044/kg/commit/75c82bb047f0453af7d9ed60a9ef3eef626e8e2a))
+* **frontend:** Shift_JIS の原稿を読み取り専用で表示する ([df009f8](https://github.com/sushichan044/kg/commit/df009f8c16fbc64adba3a926ccb093e7c96b560b))
+* **frontend:** Shift_JIS の原稿を読み取り専用で表示する ([674e140](https://github.com/sushichan044/kg/commit/674e1404ce4a869926bc4afeca0c7cb9d614179f))
+* **frontend:** 指摘の一覧を、本文とプレビューに重ねずに並べる ([5f68699](https://github.com/sushichan044/kg/commit/5f68699908528c487fd7f51b333b58cf127ed563))
+* **frontend:** 指摘の一覧を、本文とプレビューに重ねずに並べる ([5164f8e](https://github.com/sushichan044/kg/commit/5164f8ec15343e729df03f92a6330e2f77d009dc))
+* **frontend:** 指摘をまとめて直すボタンと、校正のルールの設定を加える ([9b028d5](https://github.com/sushichan044/kg/commit/9b028d5d600d80923be75b3da081846bd6989143))
+* **viewer:** ノンブルの有無と開始番号、BMP での書き出しを選べるようにする ([4788d63](https://github.com/sushichan044/kg/commit/4788d6382bdc48dd45c2cb02e66fd54a0fe1a22f))
+* **viewer:** ノンブルの有無と開始番号、BMP での書き出しを選べるようにする ([875b6e9](https://github.com/sushichan044/kg/commit/875b6e9a58fcb2b9c288469c79070fc02ab68bb7))
+* **viewer:** ページを PNG にする exportPageImages を追加する ([eb429ce](https://github.com/sushichan044/kg/commit/eb429cef9f30a21d96067c4261a675d52a384855))
+* **viewer:** ページを PNG にする exportPageImages を追加する ([e1c1b25](https://github.com/sushichan044/kg/commit/e1c1b25b8423d5c7c88ae4c07c72f2e4e62c6f78))
+* **viewer:** 原稿を書くための拡張をまとめた ManuscriptKit を追加する ([6098073](https://github.com/sushichan044/kg/commit/609807335a41fe8e396c682d9ff5a903109a7586))
+* **viewer:** 原稿を書くための拡張をまとめた ManuscriptKit を追加する ([d32e40c](https://github.com/sushichan044/kg/commit/d32e40c05bbeebe331a8d31bcc49c01a05358be7))
+* **viewer:** 校正のルールを選べるようにし、指摘をその場で直せるようにする ([464719a](https://github.com/sushichan044/kg/commit/464719af7da42180d572c2a4d80fd18ee692320e))
+* 画面から原稿を作り、名前を変えられるようにする ([cd553b3](https://github.com/sushichan044/kg/commit/cd553b3cdd823ecdd128f5fa59af87d6867ecf47))
+* 開いたらすぐ書けるようにする ([09ffe85](https://github.com/sushichan044/kg/commit/09ffe85a54e6c1213d5d7cf673c83450f0f185db))
+
+
+### Bug Fixes
+
+* **frontend:** ノンブルの開始番号を続けて入力できるようにする ([e743bd6](https://github.com/sushichan044/kg/commit/e743bd6b358489a6f3cfacf0f7d05b822db65f08))
+* keep manuscripts safe on Windows, and test there ([381d40d](https://github.com/sushichan044/kg/commit/381d40dadab9c367a6dad92df4be2d422c42a0cb))
+* let folders be renamed on Windows while kg runs ([c9c0333](https://github.com/sushichan044/kg/commit/c9c0333a8b786b17c612a56da9acb3e2d8dcf8dc))
+* restart kg even when its first folder is gone ([63794e6](https://github.com/sushichan044/kg/commit/63794e6a2a32e6abf4712b574b55d348fdb3d7c1))
+* **server:** 話数の順にファイルを並べる ([f26e628](https://github.com/sushichan044/kg/commit/f26e628268ce2a773f8b50ffcdfa065ecbafc8ff))
+* Windows で kg の起動中もフォルダの名前を変えられるようにする ([bc77622](https://github.com/sushichan044/kg/commit/bc776227f7013fb97f27087e75aecbd4e5a0fae4))
+* Windows で原稿を失わないようにし、CI でも確かめる ([966aee2](https://github.com/sushichan044/kg/commit/966aee2a952707c4a4378a5214c4fbbc4631adcb))
+
 ## [0.13.2](https://github.com/sushichan044/kg/compare/v0.13.1...v0.13.2) (2026-12-22)
 
 
