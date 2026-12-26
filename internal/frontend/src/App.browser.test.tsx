@@ -1133,6 +1133,68 @@ test("closes only the file palette when Escape is pressed over the settings dial
   await expect.element(settingsButton).toHaveFocus();
 });
 
+test("numbers the pages from the chosen number, or not at all", async ({
+  novelSource,
+  renderApp,
+}) => {
+  novelSource.current = "あ".repeat(27 * 23 * 2 + 1);
+  await page.viewport(1280, 800);
+  const screen = await renderApp();
+  await screen.getByText("組版の詳細", { exact: true }).click();
+  const numbers = () =>
+    [...screen.container.querySelectorAll<HTMLElement>(".kgv-folio")].map(
+      ({ dataset }) => dataset["text"],
+    );
+  await vi.waitFor(() => {
+    expect(numbers()).toEqual(["1", "2"]);
+  });
+  const start = screen.getByRole("spinbutton", { name: "ノンブルの開始番号" });
+
+  await start.fill("15");
+
+  await vi.waitFor(() => {
+    expect(numbers()).toEqual(["15", "16"]);
+  });
+  await screen.getByRole("checkbox", { name: "ノンブル" }).click();
+  await vi.waitFor(() => {
+    expect(numbers()).toEqual([]);
+  });
+  await expect.element(start).not.toBeInTheDocument();
+});
+
+test("downloads BMP files when the format is chosen", async ({ renderApp }) => {
+  await page.viewport(1280, 800);
+  const screen = await renderApp();
+  let archive: Blob | undefined;
+  const createObjectURL = URL.createObjectURL.bind(URL);
+  const urlSpy = vi.spyOn(URL, "createObjectURL").mockImplementation((value) => {
+    if (value instanceof Blob && value.type === "application/zip") archive = value;
+    return createObjectURL(value);
+  });
+  const clickSpy = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+  try {
+    await screen.getByText("組版の詳細", { exact: true }).click();
+    await screen.getByRole("combobox", { name: "画像の形式" }).selectOptions("bmp");
+
+    await screen.getByRole("button", { name: "BMPをZIPで出力" }).first().click();
+
+    await vi.waitFor(
+      () => {
+        expect(archive).toBeDefined();
+      },
+      { timeout: 60000, interval: 200 },
+    );
+    expect.assert(archive !== undefined);
+    const { unzipSync } = await import("fflate");
+    const first = unzipSync(new Uint8Array(await archive.arrayBuffer()))["001.bmp"];
+    expect.assert(first !== undefined);
+    expect(new TextDecoder().decode(first.subarray(0, 2))).toBe("BM");
+  } finally {
+    clickSpy.mockRestore();
+    urlSpy.mockRestore();
+  }
+}, 70000);
+
 test("downloads all pages as 600 dpi monochrome PNG files", async ({ novelSource, renderApp }) => {
   novelSource.current = "漢字《かんじ》12".repeat(400);
   await page.viewport(1280, 800);
@@ -1227,7 +1289,7 @@ test("does not download an export after the app unmounts", async ({ renderApp })
     });
 
     await screen.unmount();
-    resolve({ index: 0, png: new Uint8Array() });
+    resolve({ index: 0, bytes: new Uint8Array() });
     await new Promise((done) => {
       setTimeout(done, 0);
     });

@@ -76,6 +76,14 @@ export type NovelViewerProps = Readonly<{
    * 1 ページ目を置く側 既定は `"right"`
    */
   startPageSide?: "left" | "right";
+  /**
+   * ノンブルを描く 既定は `true`
+   */
+  showPageNumber?: boolean;
+  /**
+   * 1 ページ目のノンブル 既定は `1`
+   */
+  startPageNumber?: number;
   ariaLabel?: string;
   /**
    * ルート要素 `.kgv-viewer` に足すクラス
@@ -170,6 +178,8 @@ function NovelViewerRenderer({
   showGrid = true,
   spread = false,
   startPageSide = "right",
+  showPageNumber = true,
+  startPageNumber = 1,
   ariaLabel = "小説プレビュー",
   className,
   onViewEvent,
@@ -415,6 +425,7 @@ function NovelViewerRenderer({
                 content={content}
                 pageIndex={pageIndex}
                 pageCount={pages.length}
+                pageNumber={showPageNumber ? startPageNumber + pageIndex : null}
                 pageSide={pageSideAt(pageIndex, startPageSide)}
                 gridRow={
                   spread

@@ -38,6 +38,10 @@ type NovelPageProps = Readonly<{
   content: PageContent | null;
   pageIndex: number;
   pageCount: number;
+  /**
+   * ノンブル 描かないときは `null`
+   */
+  pageNumber: number | null;
   pageSide: "left" | "right";
   gridRow: number | undefined;
   showGrid: boolean;
@@ -78,6 +82,7 @@ const PageBody = memo(function PageBody({
   rendered,
   pageIndex,
   pageCount,
+  pageNumber,
   pageSide,
   gridRow,
   showGrid,
@@ -147,7 +152,9 @@ const PageBody = memo(function PageBody({
       data-offscreen={pageIndex > 0 ? "" : undefined}
     >
       <p className="kgv-visually-hidden kgv-page-text" data-text={rendered?.text ?? ""} />
-      <span className="kgv-folio" aria-hidden="true" data-text={pageIndex + 1} />
+      {pageNumber === null ? null : (
+        <span className="kgv-folio" aria-hidden="true" data-text={pageNumber} />
+      )}
       <div className="kgv-page-grid">
         {rendered?.stages.map(({ id: stageId, lines }) => (
           <div key={stageId} className="kgv-stage">

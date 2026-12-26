@@ -1,16 +1,17 @@
 import { transfer } from "kg-worker-rpc";
 import { exposeApi } from "kg-worker-rpc/worker";
 
-import { monochromePng } from "./monochrome-png";
+import { encodePageImage } from "./page-image";
+import type { PageImageColor, PageImageFormat } from "./page-image";
 
 const api = {
   encode: async (
     pixels: ArrayBuffer,
-    width: number,
-    height: number,
+    size: Readonly<{ width: number; height: number }>,
+    encoding: Readonly<{ format: PageImageFormat; color: PageImageColor }>,
   ): Promise<Uint8Array<ArrayBuffer>> => {
-    const png = await monochromePng({ width, height, data: new Uint8ClampedArray(pixels) });
-    return transfer(png, [png.buffer]);
+    const bytes = await encodePageImage({ ...size, data: new Uint8ClampedArray(pixels) }, encoding);
+    return transfer(bytes, [bytes.buffer]);
   },
 };
 

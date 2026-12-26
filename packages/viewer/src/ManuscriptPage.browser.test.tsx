@@ -94,3 +94,24 @@ test("draws nothing for a page that does not exist", async () => {
   expect(paper.current).toBeNull();
   expect(screen.container.childElementCount).toBe(0);
 });
+
+test.for([
+  { name: "numbers", props: { startPageNumber: 11 }, numbers: ["11", "12", "13"] },
+  { name: "hides the numbers of", props: { showPageNumber: false }, numbers: [] },
+])("$name the pages as told", async ({ props, numbers }) => {
+  const composed = compose();
+  const folios = (container: Element) =>
+    [...container.querySelectorAll<HTMLElement>(".kgv-folio")].map(
+      ({ dataset }) => dataset["text"],
+    );
+
+  const viewer = await render(
+    <NovelViewer composed={composed} typography={typography} {...props} />,
+  );
+  const second = await render(
+    <ManuscriptPage composed={composed} typography={typography} index={1} {...props} />,
+  );
+
+  expect(folios(viewer.container).slice(0, 3)).toEqual(numbers);
+  expect(folios(second.container)).toEqual(numbers.slice(1, 2));
+});

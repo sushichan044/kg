@@ -42,7 +42,7 @@ export function usePageExport(): PageExport {
       .catch((cause: unknown) => {
         if (controller.signal.aborted) return;
         const reason = cause instanceof Error ? cause.message : "画像を生成できませんでした";
-        setError(`PNG の出力に失敗しました: ${reason}`);
+        setError(`${request.format.toUpperCase()} の出力に失敗しました: ${reason}`);
       })
       .finally(() => {
         setExporting(false);

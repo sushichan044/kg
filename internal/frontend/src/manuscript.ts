@@ -18,6 +18,9 @@ export type ManuscriptAction =
       kind: "start-page-side.replace";
       startPageSide: ManuscriptPreferences["startPageSide"];
     }>
+  | Readonly<{ kind: "page-number-visibility.replace"; showPageNumber: boolean }>
+  | Readonly<{ kind: "start-page-number.replace"; startPageNumber: number }>
+  | Readonly<{ kind: "image-format.replace"; imageFormat: ManuscriptPreferences["imageFormat"] }>
   | Readonly<{ kind: "notation.replace"; notation: ManuscriptNotation }>
   | Readonly<{ kind: "rules.replace"; rules: BuiltInRuleEntries }>
   | Readonly<{ kind: "zoom.replace"; zoom: number; fit: boolean }>
@@ -59,6 +62,21 @@ export function manuscriptReducer(
         ...state,
         preferences: { ...state.preferences, startPageSide: action.startPageSide },
       };
+    }
+    case "page-number-visibility.replace": {
+      return {
+        ...state,
+        preferences: { ...state.preferences, showPageNumber: action.showPageNumber },
+      };
+    }
+    case "start-page-number.replace": {
+      return {
+        ...state,
+        preferences: { ...state.preferences, startPageNumber: action.startPageNumber },
+      };
+    }
+    case "image-format.replace": {
+      return { ...state, preferences: { ...state.preferences, imageFormat: action.imageFormat } };
     }
     case "rules.replace": {
       return { ...state, preferences: { ...state.preferences, rules: action.rules } };
