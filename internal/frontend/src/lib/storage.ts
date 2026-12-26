@@ -35,13 +35,13 @@ export const StartPageNumberSchema = v.pipe(
 );
 
 const marginLength = () => v.pipe(v.number(), v.finite(), v.minValue(0));
-// 仕上がりの端から測った余白と、行間と段間 null の間は余白の内側を満たすように決める
+// 仕上がりの端から測った余白と、行送りと段間 null の間は余白の内側を満たすように決める
 const SpacingSchema = readonlyObject({
   topMm: marginLength(),
   bottomMm: marginLength(),
   innerMm: marginLength(),
   outerMm: marginLength(),
-  lineGapMm: v.nullable(marginLength()),
+  linePitchQ: v.nullable(marginLength()),
   stageGapMm: v.nullable(marginLength()),
 });
 
@@ -50,7 +50,7 @@ const ManuscriptPreferencesSchema = v.pipe(
     version: v.literal(7),
     notation: v.union([v.literal("pixiv"), v.literal("kakuyomu")]),
     composition: NovelCompositionSettings.schema,
-    // 指定しているあいだは、composition の余白、行間、段間をここから決める
+    // 指定しているあいだは、composition の余白、行送り、段間をここから決める
     spacing: v.optional(v.nullable(SpacingSchema), null),
     bleedMm: v.optional(v.picklist([0, 3, 5]), 0),
     showGrid: v.boolean(),

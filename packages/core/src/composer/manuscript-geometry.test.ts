@@ -92,19 +92,19 @@ describe("physical page dimensions", () => {
 
   test("keeps the given gaps and leaves the rest at the bottom and the outer edge", () => {
     const placed = NovelCompositionSettings.forMargins(
-      { ...margins, lineGapMm: 1.825, stageGapMm: 10 },
+      { ...margins, linePitchQ: 21, stageGapMm: 10 },
       a5,
     );
 
     expect.assert(placed.ok);
     expect(placed.value.page).toMatchObject({
-      lineGapMm: 1.825,
       stageGapMm: 10,
       topMm: 10,
       innerMm: 15,
     });
+    expect(placed.value.page.lineGapMm).toBeCloseTo(5.25 - 3.175, 10);
     expect(placed.value.page.bottomMm).toBeCloseTo(18.55, 10);
-    expect(placed.value.page.outerMm).toBeCloseTo(19.825, 10);
+    expect(placed.value.page.outerMm).toBeCloseTo(14.325, 10);
   });
 
   test("chooses as many characters and lines as the margins allow when asked", () => {
@@ -147,8 +147,17 @@ describe("physical page dimensions", () => {
     expect(placed.error.heightMm).toBeCloseTo(heightMm, 10);
   });
 
-  test("rejects a line gap without room for ruby", () => {
-    const placed = NovelCompositionSettings.forMargins({ ...margins, lineGapMm: 1 }, a5);
+  test("keeps the given line pitch when the font size changes", () => {
+    const smaller = { ...a5, appearance: { ...a5.appearance, fontSizeQ: 12 } };
+
+    const placed = NovelCompositionSettings.forMargins({ ...margins, linePitchQ: 21 }, smaller);
+
+    expect.assert(placed.ok);
+    expect(placed.value.page.lineGapMm).toBeCloseTo(5.25 - 3, 10);
+  });
+
+  test("rejects a line pitch without room for ruby", () => {
+    const placed = NovelCompositionSettings.forMargins({ ...margins, linePitchQ: 16 }, a5);
 
     expect(placed).toEqual({ ok: false, error: { kind: "InvalidSettings" } });
   });

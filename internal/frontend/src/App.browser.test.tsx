@@ -721,6 +721,17 @@ test("keeps the characters and lines when the margins change, unless asked to fi
     .element(settings.getByText("余りを広げて、地18.55mm、小口10mmになります。"))
     .toBeVisible();
 
+  await settings.getByRole("spinbutton", { name: "行送り（Q）" }).fill("21");
+  await settings.getByRole("spinbutton", { name: "文字サイズ（Q）" }).fill("12");
+
+  await expect.element(settings.getByRole("spinbutton", { name: "行送り（Q）" })).toHaveValue(21);
+  expect(saved()).toMatchObject({
+    spacing: { linePitchQ: 21 },
+    composition: { appearance: { fontSizeQ: 12 }, page: { lineGapMm: 2.25 } },
+  });
+
+  await settings.getByRole("spinbutton", { name: "文字サイズ（Q）" }).fill("12.7");
+  await settings.getByRole("spinbutton", { name: "行送り（Q）" }).fill("");
   await settings.getByRole("spinbutton", { name: "ノド（mm）" }).fill("60");
 
   await expect.element(screen.getByText(/横に30mm足りません/)).toBeVisible();
@@ -773,9 +784,7 @@ test("selects the fixed A6 composition from the paper control", async ({ renderA
   await expect
     .element(settings.getByText("41字×17行×1段、文字サイズ12Q", { exact: true }))
     .toBeVisible();
-  await expect
-    .element(settings.getByText("行間7H、行送り19H、段間0mm", { exact: true }))
-    .toBeVisible();
+  await expect.element(settings.getByText("行送り19Q、段間0mm", { exact: true })).toBeVisible();
   await expect
     .element(settings.getByRole("spinbutton", { name: "一行の字数" }))
     .not.toBeInTheDocument();

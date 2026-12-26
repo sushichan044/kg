@@ -20,20 +20,24 @@ const ManuscriptPageSettingsSchema = readonlyObject({
 export type ManuscriptPageSettings = v.InferOutput<typeof ManuscriptPageSettingsSchema>;
 
 /**
- * 仕上がりの端から測った四方の余白と、その内側での行間と段間
+ * 仕上がりの端から測った四方の余白と、その内側での行送りと段間
  *
- * 行間と段間を省くか `null` にすると、余白の内側を満たすように決まる
+ * `linePitchQ` は行の中心から次の行の中心までの長さで、文字サイズと同じ Q（0.25mm）で表す。
+ * 行送りと段間を省くか `null` にすると、余白の内側を満たすように決まる
  */
 export type PageSpacing = Pick<
   ManuscriptPageSettings,
   "topMm" | "bottomMm" | "innerMm" | "outerMm"
 > &
-  Readonly<{ lineGapMm?: number | null; stageGapMm?: number | null }>;
+  Readonly<{ linePitchQ?: number | null; stageGapMm?: number | null }>;
 
 /**
  * 余白の内側に収まらない長さ 収まっている向きは 0 になる
  */
 export type PageOverflow = Readonly<{ widthMm: number; heightMm: number }>;
+
+const lineGapOf = ({ linePitchQ }: Pick<PageSpacing, "linePitchQ">, cellMm: number) =>
+  linePitchQ === undefined || linePitchQ === null ? null : linePitchQ / 4 - cellMm;
 
 // 割り切れるはずの字数や行数が、浮動小数点の誤差で 1 つ減るのを防ぐ
 const wholeCount = (count: number) => Math.floor(count + 1e-9);
@@ -78,7 +82,7 @@ export const ManuscriptPageSettings = {
   /**
    * 余白の内側に、決まった字数、行数、段数の版面を置く
    *
-   * 行間と段間を指定して余りが出たときは、天とノドの余白を守り、地と小口を広げる
+   * 行送りと段間を指定して余りが出たときは、天とノドの余白を守り、地と小口を広げる
    */
   withinMargins: (
     { topMm, bottomMm, innerMm, outerMm, ...gaps }: PageSpacing,
@@ -86,6 +90,7 @@ export const ManuscriptPageSettings = {
     appearance: ManuscriptAppearanceSettings,
   ): Readonly<{ page: ManuscriptPageSettings; overflow: PageOverflow }> => {
     const cell = appearance.fontSizeQ / 4;
+    const givenLineGapMm = lineGapOf(gaps, cell);
     const paper = PaperSize.of(appearance.paperSize);
     const place = (areaMm: number, textMm: number, gapCount: number, gapMm: number | null) => {
       const spareMm = areaMm - textMm;
@@ -97,7 +102,7 @@ export const ManuscriptPageSettings = {
       paper.widthMm - innerMm - outerMm,
       linesPerStage * cell,
       linesPerStage - 1,
-      gaps.lineGapMm ?? null,
+      givenLineGapMm,
     );
     const down = place(
       paper.heightMm - topMm - bottomMm,
@@ -120,7 +125,7 @@ export const ManuscriptPageSettings = {
         outerMm: outerMm + across.restMm,
       },
       overflow: {
-        widthMm: shortage(across, linesPerStage - 1, gaps.lineGapMm ?? cell / 2),
+        widthMm: shortage(across, linesPerStage - 1, givenLineGapMm ?? cell / 2),
         heightMm: shortage(down, stagesPerPage - 1, gaps.stageGapMm ?? cell),
       },
     };
@@ -140,7 +145,7 @@ export const ManuscriptPageSettings = {
     const format = FixedPageFormat.of(appearance.paperSize);
     const scale = format === null ? 1 : appearance.fontSizeQ / format.fontSizeQ;
     const lineGapMm =
-      gaps.lineGapMm ?? (format === null ? cell / 2 : format.page.lineGapMm * scale);
+      lineGapOf(gaps, cell) ?? (format === null ? cell / 2 : format.page.lineGapMm * scale);
     const stageGapMm =
       gaps.stageGapMm ??
       (format === null || format.page.stageGapMm === 0 ? cell * 2 : format.page.stageGapMm * scale);

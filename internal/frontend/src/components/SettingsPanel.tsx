@@ -67,16 +67,19 @@ function numericValue(value: string): number | null {
 }
 
 const GAPS = [
-  ["lineGapMm", "行間"],
-  ["stageGapMm", "段間"],
+  ["linePitchQ", "行送り（Q）"],
+  ["stageGapMm", "段間（mm）"],
 ] as const;
 
 type Spacing = NonNullable<PageLayout["spacing"]>;
 
 const rounded = (mm: number) => Number(mm.toFixed(2));
 
+const linePitchQ = ({ appearance, page }: NovelCompositionSettings) =>
+  appearance.fontSizeQ + page.lineGapMm * 4;
+
 /**
- * いまの紙面の余白を、入力欄で扱いやすい桁数にする 行間と段間は自動で決める
+ * いまの紙面の余白を、入力欄で扱いやすい桁数にする 行送りと段間は自動で決める
  */
 function currentSpacing({ topMm, bottomMm, innerMm, outerMm }: ManuscriptPageSettings): Spacing {
   return {
@@ -84,14 +87,14 @@ function currentSpacing({ topMm, bottomMm, innerMm, outerMm }: ManuscriptPageSet
     bottomMm: rounded(bottomMm),
     innerMm: rounded(innerMm),
     outerMm: rounded(outerMm),
-    lineGapMm: null,
+    linePitchQ: null,
     stageGapMm: null,
   };
 }
 
 function refusalMessage(error: PageFitError): string {
   if (error.kind === "InvalidSettings")
-    return "この設定では組めません。「組版の詳細」で、字数・行数・段数・行間（文字の半分以上）・空き行を調整してください。";
+    return "この設定では組めません。「組版の詳細」で、字数・行数・段数・行送り（文字サイズの1.5倍以上）・空き行を調整してください。";
   const short = [
     { label: "横", mm: error.widthMm },
     { label: "縦", mm: error.heightMm },
@@ -99,7 +102,7 @@ function refusalMessage(error: PageFitError): string {
     .filter(({ mm }) => mm > 0)
     .map(({ label, mm }) => `${label}に${Math.ceil(mm * 10) / 10}mm`)
     .join("、");
-  return `本文が余白の内側に収まりません。${short}足りません。「組版の詳細」で、字数・行数・文字サイズ・行間・段間・余白を調整してください。`;
+  return `本文が余白の内側に収まりません。${short}足りません。「組版の詳細」で、字数・行数・文字サイズ・行送り・段間・余白を調整してください。`;
 }
 
 export function SettingsPanel({
@@ -142,7 +145,7 @@ export function SettingsPanel({
     spacing === null ? null : NovelCompositionSettings.forMargins(spacing, composition);
   const acceptLayout = (next: PageLayout) => {
     if (next.spacing !== null) {
-      // 紙や文字サイズなどを変えても、指定した余白、行間、段間を保つ
+      // 紙や文字サイズなどを変えても、指定した余白、行送り、段間を保つ
       const result = NovelCompositionSettings.forMargins(next.spacing, next.composition);
       if (result.ok) {
         setPending(null);
@@ -312,8 +315,7 @@ export function SettingsPanel({
               {composition.flow.stagesPerPage}段、文字サイズ{composition.appearance.fontSizeQ}Q
             </p>
             <p>
-              行間{composition.page.lineGapMm * 4}H、行送り
-              {composition.appearance.fontSizeQ + composition.page.lineGapMm * 4}H、段間
+              行送り{linePitchQ(composition)}Q、段間
               {composition.page.stageGapMm}mm
             </p>
             <p>
@@ -398,7 +400,7 @@ export function SettingsPanel({
         </label>
         {spacing === null ? null : (
           <fieldset className="settings-group">
-            <legend>余白（仕上がりの端から）と行間</legend>
+            <legend>余白（仕上がりの端から）と行送り</legend>
             {MARGINS.map(([key, label]) => (
               <label key={key} className="control">
                 <span>{label}（mm）</span>
@@ -413,16 +415,18 @@ export function SettingsPanel({
                 />
               </label>
             ))}
-            {GAPS.filter(([key]) => key === "lineGapMm" || composition.flow.stagesPerPage > 1).map(
+            {GAPS.filter(([key]) => key === "linePitchQ" || composition.flow.stagesPerPage > 1).map(
               ([key, label]) => (
                 <label key={key} className="control">
-                  <span>{label}（mm）</span>
+                  <span>{label}</span>
                   <input
                     type="number"
                     min={0}
                     step="any"
                     placeholder={
-                      placed?.ok === true ? `自動 ${rounded(placed.value.page[key])}` : "自動"
+                      placed?.ok === true
+                        ? `自動 ${rounded(key === "linePitchQ" ? linePitchQ(placed.value) : placed.value.page.stageGapMm)}`
+                        : "自動"
                     }
                     defaultValue={spacing[key] ?? ""}
                     onChange={(event) => {

@@ -93,7 +93,8 @@ if (placed.ok) {
 - The margins are measured from the edge of the finished page. A bleed is added outside it on
   export and does not change them. Ruby and hanging punctuation can extend into the margins.
 - The gaps between lines and column blocks stretch or shrink to fill the area inside the
-  margins. To set them, pass `lineGapMm` and `stageGapMm`. What is left then widens the bottom
+  margins. To set them, pass `linePitchQ`, the distance
+  from the center of one line to the next in Q, and `stageGapMm`. What is left then widens the bottom
   and outer margins. With one column block, the bottom margin takes the remaining height.
 - `value.page` holds the margins and gaps actually used.
 - If the text does not fit, you get an error, and nothing is shrunk to make it fit.
