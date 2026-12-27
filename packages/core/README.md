@@ -184,6 +184,9 @@ is plain JSON, so you can store it or send it to a worker.
 | `kg/consistent-latin-width`              |             |      | Both half-width and full-width letters                                                      |
 | `kg/consistent-kanji-opening`            |             |      | A word written both in kanji and in kana. `pairs`: `{ closed, opened }[]`                   |
 
+To let authors change the rules, save the `rules` they chose and read them back with
+`restoreRules(saved)`. It drops entries that this version of kg cannot use.
+
 ### Fix automatically
 
 ```ts

@@ -1,7 +1,6 @@
 import { Dialog } from "@base-ui/react/dialog";
-import { kakuyomuParser, pixivParser } from "@sushichan044/kg-core";
 import type { ManuscriptDiagnostic, NovelCompositionSettings } from "@sushichan044/kg-core";
-import { fixManuscript, ProofreadError, recommended } from "@sushichan044/kg-core/lint";
+import { ProofreadError, recommended } from "@sushichan044/kg-core/lint";
 import {
   DiagnosticList,
   ManuscriptFailure,
@@ -238,13 +237,6 @@ export function ManuscriptView({
   };
 
   const editable = save !== "read-only";
-  const fixableCount = diagnostics.filter(({ fix }) => fix !== undefined).length;
-
-  const fixAll = () => {
-    const parser = notation === "pixiv" ? pixivParser : kakuyomuParser;
-    const fixed = fixManuscript(draft.source, proofreading, { parser });
-    if (fixed.ok) editorRef.current?.replaceSource(fixed.value.source);
-  };
 
   const selectDiagnostic = (diagnostic: ManuscriptDiagnostic) => {
     selectInEditor(diagnostic);
@@ -389,15 +381,6 @@ export function ManuscriptView({
                 校正できませんでした: {ProofreadError.describe(output.proofreadFailure)}
               </p>
             ) : null}
-            {editable && fixableCount > 0 ? (
-              <button
-                type="button"
-                className="primary-button diagnostic-panel__fix-all"
-                onClick={fixAll}
-              >
-                {fixableCount}件をまとめて直す
-              </button>
-            ) : null}
             {diagnostics.length === 0 && output?.proofreadFailure === null ? (
               <p>指摘はありません</p>
             ) : null}
@@ -410,6 +393,9 @@ export function ManuscriptView({
                   ? {
                       onFix: ({ id }) => {
                         editorRef.current?.fixDiagnostic(id);
+                      },
+                      onFixAll: () => {
+                        editorRef.current?.fixAllDiagnostics();
                       },
                     }
                   : {})}

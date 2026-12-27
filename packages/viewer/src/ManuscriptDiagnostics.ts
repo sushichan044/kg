@@ -8,7 +8,12 @@ import { Decoration, DecorationSet } from "@tiptap/pm/view";
 
 import { trackComposition } from "./composition-tracker";
 import type { CompositionTracker } from "./composition-tracker";
-import { insertSource, resolvePositions } from "./manuscript-document";
+import {
+  insertSource,
+  readManuscript,
+  replaceManuscript,
+  resolvePositions,
+} from "./manuscript-document";
 import type { ManuscriptOutput, ManuscriptResults } from "./manuscript-session";
 
 export type SourceDiagnostics = Readonly<{
@@ -62,6 +67,11 @@ declare module "@tiptap/core" {
        * 指摘のあとで直す部分が書き換えられていれば、何もしない
        */
       fixManuscriptDiagnostic: (id: string) => ReturnType;
+      /**
+       * 自動で直せる指摘をまとめて直す 1 回の取り消しで元に戻せる
+       * `results` を渡していないときや、直すところが無いときは、何もしない
+       */
+      fixAllManuscriptDiagnostics: () => ReturnType;
     };
   }
 }
@@ -216,6 +226,15 @@ export const ManuscriptDiagnostics = Extension.create<
           const { from, to, replaced, text } = edit;
           if (tr.doc.textBetween(from, to, "\n") !== replaced) return false;
           if (dispatch) insertSource(tr, from, to, text);
+          return true;
+        },
+      fixAllManuscriptDiagnostics:
+        () =>
+        ({ tr, dispatch }) => {
+          const { source } = readManuscript(tr.doc);
+          const fixed = this.options.results?.fixSource(source) ?? null;
+          if (fixed === null || fixed === source) return false;
+          if (dispatch) replaceManuscript(tr, fixed);
           return true;
         },
     };

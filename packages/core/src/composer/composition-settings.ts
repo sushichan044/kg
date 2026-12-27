@@ -58,6 +58,31 @@ export type PageFitError =
   | (Readonly<{ kind: "PageOverflow" }> & PageOverflow)
   | Readonly<{ kind: "InvalidSettings" }>;
 
+export const PageFitError = {
+  /**
+   * 書き手に見せるための文章。呼び出し側が失敗に応じて処理を分けるときは、代わりに `kind` で分岐する。
+   */
+  describe: (error: PageFitError): string => {
+    if (error.kind === "InvalidSettings") {
+      const { lineLengthEm, linesPerStage, stagesPerPage } = NovelFlowSettings.ranges;
+      return (
+        `この設定では組めません。字数は${lineLengthEm.min}〜${lineLengthEm.max}、` +
+        `行数は${linesPerStage.min}〜${linesPerStage.max}、` +
+        `段数は${stagesPerPage.min}〜${stagesPerPage.max}、行送りは文字サイズの1.5倍以上にし、` +
+        "空き行は行数より少なくしてください。"
+      );
+    }
+    const short = [
+      { side: "横", mm: error.widthMm },
+      { side: "縦", mm: error.heightMm },
+    ]
+      .filter(({ mm }) => mm > 0)
+      .map(({ side, mm }) => `${side}に${Math.ceil(mm * 10) / 10}mm`)
+      .join("、");
+    return `本文が余白の内側に収まりません。${short}足りません。`;
+  },
+} as const;
+
 function forMargins(
   spacing: PageSpacing,
   settings: NovelCompositionSettings,

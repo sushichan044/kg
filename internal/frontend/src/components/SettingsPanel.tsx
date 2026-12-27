@@ -5,10 +5,10 @@ import {
   NovelCompositionSettings,
   NovelFlowSettings,
   ManuscriptPageSettings,
+  PageFitError,
   PaperSize,
   PaperSizeId,
 } from "@sushichan044/kg-core";
-import type { PageFitError } from "@sushichan044/kg-core";
 import { useState } from "react";
 import * as v from "valibot";
 
@@ -92,19 +92,6 @@ function currentSpacing({ topMm, bottomMm, innerMm, outerMm }: ManuscriptPageSet
     linePitchQ: null,
     stageGapMm: null,
   };
-}
-
-function refusalMessage(error: PageFitError): string {
-  if (error.kind === "InvalidSettings")
-    return "この設定では組めません。字数、行数、段数、行送り（文字サイズの1.5倍以上）、空き行を調整してください。";
-  const short = [
-    { label: "横", mm: error.widthMm },
-    { label: "縦", mm: error.heightMm },
-  ]
-    .filter(({ mm }) => mm > 0)
-    .map(({ label, mm }) => `${label}に${Math.ceil(mm * 10) / 10}mm`)
-    .join("、");
-  return `本文が余白の内側に収まりません。${short}足りません。`;
 }
 
 export function SettingsPanel({
@@ -301,7 +288,7 @@ export function SettingsPanel({
       {draft !== null ? (
         <p className="paper-warning" role="alert">
           {placed?.ok === false
-            ? refusalMessage(placed.error)
+            ? PageFitError.describe(placed.error)
             : "用紙に収まりません。字数、行数、段数、文字サイズ、空き行を調整してください。"}
         </p>
       ) : null}
@@ -441,7 +428,7 @@ export function SettingsPanel({
               字数と行数を余白に合わせる
             </button>
             {draft === null && fillRefusal?.base === savedComposition ? (
-              <p role="alert">{refusalMessage(fillRefusal.error)}</p>
+              <p role="alert">{PageFitError.describe(fillRefusal.error)}</p>
             ) : null}
           </fieldset>
         )}

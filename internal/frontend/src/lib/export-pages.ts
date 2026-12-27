@@ -1,9 +1,5 @@
-import { exportPageImages, exportPdf } from "@sushichan044/kg-viewer/export";
-import type {
-  ExportPageImagesOptions,
-  MissingGlyph,
-  PageImageFormat,
-} from "@sushichan044/kg-viewer/export";
+import { exportPageImages, exportPdf, PdfExportError } from "@sushichan044/kg-viewer/export";
+import type { ExportPageImagesOptions, PageImageFormat } from "@sushichan044/kg-viewer/export";
 import { zipSync } from "fflate";
 
 export type ExportRequest = Readonly<{
@@ -16,17 +12,6 @@ export type ExportRequest = Readonly<{
   filename: string;
   output: Readonly<{ kind: "image"; format: PageImageFormat }> | Readonly<{ kind: "pdf" }>;
 }>;
-
-const REPORTED_GLYPHS = 5;
-
-function describeMissingGlyphs(glyphs: readonly MissingGlyph[]): string {
-  const reported = glyphs
-    .slice(0, REPORTED_GLYPHS)
-    .map(({ text, pages }) => `「${text}」（${(pages[0] ?? 0) + 1}ページ）`)
-    .join("");
-  const rest = glyphs.length - REPORTED_GLYPHS;
-  return `選んだ書体に無い字があります。${reported}${rest > 0 ? `ほか${rest}字` : ""}`;
-}
 
 async function zipOfImages(
   options: ExportPageImagesOptions & Readonly<{ format: PageImageFormat }>,
@@ -69,7 +54,7 @@ export async function exportPages(request: ExportRequest, signal: AbortSignal): 
     title,
     signal,
   });
-  if (!pdf.ok) throw new Error(describeMissingGlyphs(pdf.error.glyphs));
+  if (!pdf.ok) throw new Error(PdfExportError.describe(pdf.error));
   signal.throwIfAborted();
   download(new Blob([pdf.value], { type: "application/pdf" }), `${title}.pdf`);
 }

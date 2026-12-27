@@ -511,25 +511,6 @@ select {
   cursor: pointer;
 }
 
-.diagnostic-panel__fix-all {
-  inline-size: 100%;
-  min-block-size: 2.25rem;
-  margin-block-end: 0.5rem;
-}
-
-/* ルールの設定は、そのルールの下に字下げして置く */
-.rule-list .select-control,
-.rule-list .control {
-  margin-inline-start: 1.5rem;
-}
-
-.rule-list label:not([class]) {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  align-items: start;
-  gap: 0.35rem;
-}
-
 .diagnostic-panel > header,
 .mobile-sheet__header {
   display: flex;

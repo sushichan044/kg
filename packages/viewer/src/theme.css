@@ -102,6 +102,16 @@
   color: var(--kgv-panel-text);
 }
 
+.kgv-diagnostic-fix-all {
+  margin-block-end: 0.5rem;
+  padding: 0.35rem 0.75rem;
+  border: 0;
+  border-radius: 3px;
+  background: var(--kgv-panel-text);
+  color: var(--kgv-panel);
+}
+
+.kgv-diagnostic-fix-all:where(:focus-visible),
 .kgv-diagnostic-jump:where(:focus-visible),
 .kgv-diagnostic-fix:where(:focus-visible) {
   outline: 2px solid var(--kgv-focus);
@@ -216,4 +226,8 @@
 
 .kgv-editor-notation {
   color: var(--kgv-editor-muted);
+}
+
+.kgv-rule-option :is(input, select) {
+  padding: 0.35rem;
 }

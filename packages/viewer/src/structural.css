@@ -488,7 +488,8 @@
 }
 
 .kgv-diagnostic-jump,
-.kgv-diagnostic-fix {
+.kgv-diagnostic-fix,
+.kgv-diagnostic-fix-all {
   box-sizing: border-box;
   /* WCAG 2.5.8 のターゲットサイズ。 */
   min-block-size: 2rem;
@@ -499,13 +500,50 @@
   cursor: pointer;
 }
 
+.kgv-diagnostic-fix-all {
+  display: block;
+  inline-size: 100%;
+  text-align: center;
+}
+
+.kgv-rules {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.kgv-rule {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: 0.35rem;
+}
+
+/* ルールの設定は、そのルールの下に字下げして置く */
+.kgv-rule-option {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
+  align-items: center;
+  gap: 0.5rem;
+  margin-block-start: 0.35rem;
+  margin-inline-start: 1.5rem;
+}
+
+.kgv-rule-option :is(input, select) {
+  box-sizing: border-box;
+  inline-size: 100%;
+}
+
 .kgv-diagnostics-empty {
   margin: 0;
 }
 
 @media (pointer: coarse) {
   .kgv-diagnostic-jump,
-  .kgv-diagnostic-fix {
+  .kgv-diagnostic-fix,
+  .kgv-diagnostic-fix-all {
     min-inline-size: 2.75rem;
     min-block-size: 2.75rem;
   }

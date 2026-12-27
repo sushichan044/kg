@@ -61,6 +61,22 @@ export type PdfExportError = Readonly<{
   glyphs: readonly MissingGlyph[];
 }>;
 
+const DESCRIBED_GLYPHS = 5;
+
+export const PdfExportError = {
+  /**
+   * 書き手に見せるための文章
+   */
+  describe: ({ glyphs }: PdfExportError): string => {
+    const described = glyphs
+      .slice(0, DESCRIBED_GLYPHS)
+      .map(({ text, pages }) => `「${text}」（${(pages[0] ?? 0) + 1}ページ）`)
+      .join("");
+    const rest = glyphs.length - DESCRIBED_GLYPHS;
+    return `選んだ書体に無い字があります。${described}${rest > 0 ? `ほか${rest}字` : ""}`;
+  },
+} as const;
+
 const POINTS_PER_MM = 72 / 25.4;
 // 斜体の書体が無いので傾けて描く ブラウザーが作る斜体の角度に合わせる
 const SLANT = Math.tan((14 * Math.PI) / 180);

@@ -207,5 +207,6 @@ export async function* exportPageImages(
 }
 
 export { exportPdf } from "./export-pdf";
-export type { ExportPdfOptions, MissingGlyph, PdfExportError } from "./export-pdf";
+export type { ExportPdfOptions, MissingGlyph } from "./export-pdf";
+export { PdfExportError } from "./export-pdf";
 export type { PageImageColor, PageImageFormat } from "./page-image";
