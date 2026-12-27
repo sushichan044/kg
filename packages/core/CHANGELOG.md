@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.16.3](https://github.com/sushichan044/kg/compare/kg-core-v0.16.2...kg-core-v0.16.3) (2026-12-27)
+
+
+### Features
+
+* **viewer:** まとめて直す処理と校正ルールの欄を kg-viewer に移す ([a94815d](https://github.com/sushichan044/kg/commit/a94815de86a59da4a6bf516be64788429ac172d4))
+* **viewer:** まとめて直す処理と校正ルールの欄を kg-viewer に移す ([7b4ff81](https://github.com/sushichan044/kg/commit/7b4ff81fa72ba7ba0bae3c842b1605541c3ad713))
+
 ## [0.16.2](https://github.com/sushichan044/kg/compare/kg-core-v0.16.1...kg-core-v0.16.2) (2026-12-26)
 
 
