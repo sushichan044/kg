@@ -1,5 +1,5 @@
 {
-  ".": "0.14.3",
-  "packages/core": "0.16.3",
-  "packages/viewer": "0.16.3"
+  ".": "0.14.4",
+  "packages/core": "0.16.4",
+  "packages/viewer": "0.16.4"
 }
