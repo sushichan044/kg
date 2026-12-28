@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.16.4](https://github.com/sushichan044/kg/compare/kg-viewer-v0.16.3...kg-viewer-v0.16.4) (2026-12-28)
+
+
+### Features
+
+* **viewer:** 書き出しダイアログと題名・著者名の欄を足し、kg アプリで使う ([2953b72](https://github.com/sushichan044/kg/commit/2953b72edf25c18407ce710f993b1d1a8be6e8b5))
+* **viewer:** 書き出しダイアログと題名・著者名の欄を足し、kg アプリで使う ([b11e10f](https://github.com/sushichan044/kg/commit/b11e10fd29f49169b4bad5e69f72836e23d24195))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @sushichan044/kg-core bumped to 0.16.4
+
 ## [0.16.3](https://github.com/sushichan044/kg/compare/kg-viewer-v0.16.2...kg-viewer-v0.16.3) (2026-12-27)
 
 
