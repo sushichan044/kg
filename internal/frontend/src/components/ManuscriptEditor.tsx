@@ -69,8 +69,6 @@ export function ManuscriptEditor({
     extensions,
     content,
     editable,
-    // 新しい原稿は、開いたらそのまま書き始められるようにする
-    autofocus: draft.source === "" ? "start" : false,
     shouldRerenderOnTransaction: false,
     editorProps: {
       attributes: {
@@ -82,6 +80,13 @@ export function ManuscriptEditor({
       },
     },
   });
+
+  // 新しい原稿は、開いたらそのまま書き始められるようにする
+  // Tiptap の autofocus は、描画が遅いと本文が画面に入る前に働いて効かないので、画面に入ってから移す
+  const [startsEmpty] = useState(() => draft.source === "");
+  useEffect(() => {
+    if (startsEmpty) editor.commands.focus("start");
+  }, [editor, startsEmpty]);
 
   useEffect(() => {
     editor.commands.setManuscriptNotation(notation);

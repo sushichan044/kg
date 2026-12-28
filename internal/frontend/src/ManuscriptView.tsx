@@ -201,7 +201,7 @@ export function ManuscriptView({
   const fileStem = (file.path.split("/").at(-1) ?? file.path).replace(/\.[^.]+$/u, "");
 
   const openExport = () => {
-    setExportPage(loadPage(file.path));
+    setExportPage(viewRef.current?.getVisiblePage() ?? loadPage(file.path));
   };
 
   // 依存の imports は、本文が読み込み直されたことを知るために入れている
