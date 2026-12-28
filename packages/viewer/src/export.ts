@@ -1,5 +1,7 @@
+import { ManuscriptResult } from "@sushichan044/kg-core";
 import type { NovelComposedManuscript } from "@sushichan044/kg-core";
 import { snapdom } from "@zumer/snapdom";
+import { strToU8, zipSync } from "fflate";
 import {
   callWithAbort,
   closeWorker,
@@ -11,10 +13,14 @@ import { createElement, createRef } from "react";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 
+import { exportPdf } from "./export-pdf";
+import type { PdfExportError } from "./export-pdf";
+import type { ExportFormat } from "./export-settings";
 import type { PageEncoderApi } from "./export.worker";
 import { ManuscriptPage } from "./ManuscriptPage";
 import { PAGE_IMAGE_DPI } from "./page-image";
 import type { PageImageColor, PageImageFormat } from "./page-image";
+import { pageStem, pageText } from "./page-text";
 import type { RenderTypography } from "./typography";
 
 export type ExportPageImagesOptions = Readonly<{
@@ -204,6 +210,82 @@ export async function* exportPageImages(
     stage.dispose();
     closeWorker(client);
   }
+}
+
+export type ExportManuscriptOptions = Omit<
+  ExportPageImagesOptions,
+  "color" | "decoratePage" | "format" | "pages"
+> &
+  Readonly<{
+    format: ExportFormat;
+    /**
+     * 画像にするページ 0 から数える `null` なら全ページを ZIP にまとめる PDF はいつも全ページ
+     */
+    page: number | null;
+    /**
+     * PDF に書き込む文書の題名
+     */
+    title: string;
+    /**
+     * 画像が 1 ページできるたびに、できた枚数と全体の枚数を受け取る
+     */
+    onProgress?: (done: number, total: number) => void;
+  }>;
+
+export type ExportedManuscript = Readonly<{
+  file: Blob;
+  /**
+   * ファイル名の後ろに付ける、`.pdf` や `_003.png` のような文字
+   */
+  suffix: string;
+}>;
+
+/**
+ * 原稿を、1 つの PDF、全ページの画像と代替テキストの ZIP、1 ページの画像のどれかにする
+ */
+export async function exportManuscript({
+  format,
+  page,
+  title,
+  onProgress,
+  ...options
+}: ExportManuscriptOptions): Promise<ManuscriptResult<ExportedManuscript, PdfExportError>> {
+  if (format === "pdf") {
+    const pdf = await exportPdf({ ...options, title });
+    if (!pdf.ok) return pdf;
+    return ManuscriptResult.succeed({
+      file: new Blob([pdf.value], { type: "application/pdf" }),
+      suffix: ".pdf",
+    });
+  }
+
+  const { composed } = options;
+  const count = composed.layout.pages.length;
+  const images = exportPageImages({
+    ...options,
+    format,
+    ...(page === null ? {} : { pages: [page] }),
+  });
+  const entries: Record<string, Uint8Array> = {};
+  let done = 0;
+  for await (const { index, bytes } of images) {
+    const stem = pageStem(index, count);
+    if (page !== null)
+      return ManuscriptResult.succeed({
+        file: new Blob([bytes], { type: `image/${format}` }),
+        suffix: `_${stem}.${format}`,
+      });
+    entries[`${stem}.${format}`] = bytes;
+    entries[`${stem}.alt.txt`] = strToU8(pageText(composed, index));
+    done += 1;
+    onProgress?.(done, count);
+  }
+  // PNG は圧縮済みなので、まとめるだけにする
+  const archive = zipSync(entries, { level: format === "png" ? 0 : 6 });
+  return ManuscriptResult.succeed({
+    file: new Blob([archive], { type: "application/zip" }),
+    suffix: ".zip",
+  });
 }
 
 export { exportPdf } from "./export-pdf";

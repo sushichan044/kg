@@ -1,4 +1,5 @@
-import { ProofreadingRules } from "@sushichan044/kg-viewer";
+import { ManuscriptCredits } from "@sushichan044/kg-core";
+import { CreditFields, ProofreadingRules } from "@sushichan044/kg-viewer";
 import { startTransition, useDeferredValue, useReducer, useState } from "react";
 import {
   useActionData,
@@ -14,8 +15,14 @@ import { FileNameDialog } from "./components/FileNameDialog";
 import { FileSwitcher } from "./components/FileSwitcher";
 import { SettingsPanel } from "./components/SettingsPanel";
 import { Sidebar } from "./components/Sidebar";
+import type { FileEntry } from "./lib/api";
 import { nextEpisodeName } from "./lib/next-episode";
-import { loadManuscriptPreferences, saveManuscriptPreferences } from "./lib/storage";
+import {
+  loadCredits,
+  loadManuscriptPreferences,
+  saveCredits,
+  saveManuscriptPreferences,
+} from "./lib/storage";
 import { manuscriptReducer } from "./manuscript";
 import type { ManuscriptAction, ManuscriptState } from "./manuscript";
 import { ManuscriptView } from "./ManuscriptView";
@@ -41,6 +48,14 @@ type NameDialog = Readonly<{
   // 開く前に断られた理由 前に開いたときのものを見せないために使う
   previousRefusal: CatalogRefusal | undefined;
 }>;
+
+type FileCredits = Readonly<{ fileId: string | null; value: ManuscriptCredits }>;
+
+function creditsOf(file: FileEntry | null): FileCredits {
+  return file === null
+    ? { fileId: null, value: ManuscriptCredits.none }
+    : { fileId: file.id, value: loadCredits(file.id) };
+}
 
 export function App() {
   const workspace = useLoaderData<Workspace>();
@@ -73,6 +88,9 @@ export function App() {
   const [nameDialog, setNameDialog] = useState<NameDialog | null>(null);
   const currentFile = workspace.document?.file ?? null;
   if (nameDialog !== null && nameDialog.fileId !== (currentFile?.id ?? null)) setNameDialog(null);
+  const [credits, setCredits] = useState(() => creditsOf(currentFile));
+  if (credits.fileId !== (currentFile?.id ?? null)) setCredits(creditsOf(currentFile));
+  const [creditsOverflow, setCreditsOverflow] = useState(false);
 
   const commitPreferenceAction = (action: ManuscriptAction) => {
     const next = manuscriptReducer(manuscript, action);
@@ -155,27 +173,19 @@ export function App() {
         onStartPageSideChange={(startPageSide) => {
           commitPreferenceAction({ kind: "start-page-side.replace", startPageSide });
         }}
-        onBleedChange={(bleedMm) => {
-          commitPreferenceAction({ kind: "bleed.replace", bleedMm });
-        }}
         onPageNumberChange={(showPageNumber) => {
           commitPreferenceAction({ kind: "page-number-visibility.replace", showPageNumber });
         }}
         onStartPageNumberChange={(startPageNumber) => {
           commitPreferenceAction({ kind: "start-page-number.replace", startPageNumber });
         }}
-        onImageFormatChange={(imageFormat) => {
-          commitPreferenceAction({ kind: "image-format.replace", imageFormat });
-        }}
         notation={manuscript.preferences.notation}
         composition={manuscript.preferences.composition}
         spacing={manuscript.preferences.spacing}
-        bleedMm={manuscript.preferences.bleedMm}
         spread={manuscript.preferences.spread}
         startPageSide={manuscript.preferences.startPageSide}
         showPageNumber={manuscript.preferences.showPageNumber}
         startPageNumber={manuscript.preferences.startPageNumber}
-        imageFormat={manuscript.preferences.imageFormat}
         showGrid={manuscript.preferences.showGrid}
         status={status}
         onNotationChange={(notation) => {
@@ -188,6 +198,20 @@ export function App() {
           commitPreferenceAction({ kind: "grid-visibility.replace", showGrid });
         }}
       />
+      {currentFile === null ? null : (
+        <details className="settings-section">
+          <summary>タイトルと著者</summary>
+          <CreditFields
+            credits={credits.value}
+            overflows={creditsOverflow}
+            onChange={(value) => {
+              setCredits({ fileId: currentFile.id, value });
+              if (!saveCredits(currentFile.id, value))
+                setPreferenceStatus("設定を保存できませんでした");
+            }}
+          />
+        </details>
+      )}
       <details className="settings-section">
         <summary>校正のルール</summary>
         <ProofreadingRules
@@ -256,6 +280,8 @@ export function App() {
               draft={workspace.document.draft}
               manuscript={manuscript}
               composition={composition}
+              credits={credits.value}
+              onCreditsOverflowChange={setCreditsOverflow}
               notation={notation}
               pending={pending}
               onPendingChange={setManuscriptPending}

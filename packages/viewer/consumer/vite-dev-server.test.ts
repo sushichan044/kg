@@ -25,6 +25,7 @@ const APP_FILES = {
     import { NovelCompositionSettings } from "@sushichan044/kg-core";
     import { NovelViewer, useManuscript } from "@sushichan044/kg-viewer";
     import { exportPageImages, exportPdf } from "@sushichan044/kg-viewer/export";
+    import { ExportDialog, ExportSettings } from "@sushichan044/kg-viewer/export-dialog";
     import { createElement, Fragment, useState } from "react";
     import { createRoot } from "react-dom/client";
     import "@sushichan044/kg-viewer/styles.css";
@@ -34,6 +35,7 @@ const APP_FILES = {
 
     function Preview() {
       const [exported, setExported] = useState("");
+      const [open, setOpen] = useState(false);
       const { output } = useManuscript({
         source: ${JSON.stringify(SOURCE)},
         notation: "kakuyomu",
@@ -56,7 +58,18 @@ const APP_FILES = {
         Fragment,
         null,
         createElement("button", { id: "export", onClick: exportFirstPage }, "export"),
-        createElement("output", null, exported),
+        createElement("output", { id: "exported" }, exported),
+        createElement("button", { id: "open", onClick: () => setOpen(true) }, "open"),
+        createElement(ExportDialog, {
+          open,
+          onOpenChange: setOpen,
+          output,
+          page: 0,
+          settings: { ...ExportSettings.defaults, format: "pdf" },
+          onSettingsChange: () => {},
+          title: "sample",
+          fileName: () => "sample",
+        }),
         createElement(NovelViewer, { composed, typography, diagnostics }),
       );
     }
@@ -119,7 +132,11 @@ const test = base.extend<{ server: ViteDevServer }>({
       worker: { format: "es" },
       optimizeDeps: {
         exclude: ["@sushichan044/kg-viewer", "harfbuzzjs"],
-        include: ["react/compiler-runtime", "@sushichan044/kg-viewer > @base-ui/react/tooltip"],
+        include: [
+          "react/compiler-runtime",
+          "@sushichan044/kg-viewer > @base-ui/react/tooltip",
+          "@sushichan044/kg-viewer > @base-ui/react/dialog",
+        ],
       },
     });
     await server.listen();
@@ -152,8 +169,13 @@ test("runs on a Vite development server with the documented settings", async ({ 
 
   await page.locator("#export").click();
   await expect
-    .poll(async () => page.locator("output").textContent(), { timeout: 30_000 })
+    .poll(async () => page.locator("#exported").textContent(), { timeout: 30_000 })
     .toBe("PNG PDF");
+
+  await page.locator("#open").click();
+  const download = page.waitForEvent("download");
+  await page.locator(".kgv-export-start").click();
+  expect((await download).suggestedFilename()).toBe("sample.pdf");
 
   await browser.close();
 }, 60_000);

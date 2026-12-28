@@ -137,7 +137,7 @@ for (const invalid of [
   { spread: "true" },
   { startPageSide: "center" },
   { startPageNumber: 0 },
-  { imageFormat: "jpeg" },
+  { exportFormat: "jpeg" },
 ]) {
   test(`rejects invalid display preferences ${JSON.stringify(invalid)}`, () => {
     localStorage.setItem(

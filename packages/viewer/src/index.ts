@@ -4,6 +4,8 @@ export { DiagnosticPopover } from "./DiagnosticPopover";
 export type { DiagnosticPopoverProps } from "./DiagnosticPopover";
 export { ProofreadingRules } from "./ProofreadingRules";
 export type { ProofreadingRulesProps } from "./ProofreadingRules";
+export { CreditFields } from "./CreditFields";
+export type { CreditFieldsProps } from "./CreditFields";
 export { ManuscriptPage } from "./ManuscriptPage";
 export type { ManuscriptPageProps } from "./ManuscriptPage";
 export { NovelViewer } from "./NovelViewer";

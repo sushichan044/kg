@@ -1,4 +1,5 @@
 import type { BuiltInRuleEntries } from "@sushichan044/kg-core/lint";
+import type { ExportSettings } from "@sushichan044/kg-viewer/export-dialog";
 
 import { assertNever } from "./lib/assert-never";
 import type { ManuscriptNotation, ManuscriptPreferences, PageLayout } from "./lib/storage";
@@ -17,10 +18,9 @@ export type ManuscriptAction =
       kind: "start-page-side.replace";
       startPageSide: ManuscriptPreferences["startPageSide"];
     }>
-  | Readonly<{ kind: "bleed.replace"; bleedMm: ManuscriptPreferences["bleedMm"] }>
   | Readonly<{ kind: "page-number-visibility.replace"; showPageNumber: boolean }>
   | Readonly<{ kind: "start-page-number.replace"; startPageNumber: number }>
-  | Readonly<{ kind: "image-format.replace"; imageFormat: ManuscriptPreferences["imageFormat"] }>
+  | Readonly<{ kind: "export-settings.replace"; settings: ExportSettings }>
   | Readonly<{ kind: "notation.replace"; notation: ManuscriptNotation }>
   | Readonly<{ kind: "rules.replace"; rules: BuiltInRuleEntries }>
   | Readonly<{ kind: "zoom.replace"; zoom: number; fit: boolean }>
@@ -63,9 +63,6 @@ export function manuscriptReducer(
         preferences: { ...state.preferences, startPageSide: action.startPageSide },
       };
     }
-    case "bleed.replace": {
-      return { ...state, preferences: { ...state.preferences, bleedMm: action.bleedMm } };
-    }
     case "page-number-visibility.replace": {
       return {
         ...state,
@@ -78,8 +75,9 @@ export function manuscriptReducer(
         preferences: { ...state.preferences, startPageNumber: action.startPageNumber },
       };
     }
-    case "image-format.replace": {
-      return { ...state, preferences: { ...state.preferences, imageFormat: action.imageFormat } };
+    case "export-settings.replace": {
+      const { format, bleedMm } = action.settings;
+      return { ...state, preferences: { ...state.preferences, exportFormat: format, bleedMm } };
     }
     case "rules.replace": {
       return { ...state, preferences: { ...state.preferences, rules: action.rules } };

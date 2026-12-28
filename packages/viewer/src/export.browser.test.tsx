@@ -1,15 +1,17 @@
 import {
   composeManuscript,
   FontPreset,
+  ManuscriptCredits,
   NovelCompositionSettings,
   novelComposer,
   parseManuscript,
 } from "@sushichan044/kg-core";
 import { snapdom } from "@zumer/snapdom";
+import { strFromU8, unzipSync } from "fflate";
 import { expect, test as base, vi } from "vite-plus/test";
 import type { MockInstance } from "vite-plus/test";
 
-import { exportPageImages } from "./export";
+import { exportManuscript, exportPageImages } from "./export";
 import type { PageImage } from "./export";
 import type { RenderTypography } from "./typography";
 
@@ -24,11 +26,14 @@ const typography: RenderTypography = {
   dispose: () => {},
 };
 
-function compose() {
+function compose(composition = settings) {
   const source = Array.from({ length: 200 }, (_, index) => `　第${index}段落、English 12。`);
   const parsed = parseManuscript(source.join("\n"));
   expect.assert(parsed.ok);
-  const composed = composeManuscript(parsed.value, { composer: novelComposer, settings });
+  const composed = composeManuscript(parsed.value, {
+    composer: novelComposer,
+    settings: composition,
+  });
   expect.assert(composed.ok);
   expect.assert(composed.value.layout.pages.length > 2);
   return composed.value;
@@ -231,4 +236,50 @@ test("rejects when the browser returns a smaller canvas", async ({ terminate }) 
   await expect(result).rejects.toThrow("このブラウザでは必要な解像度の画像を生成できませんでした");
   expect(stages()).toBe(0);
   expect(terminate).toHaveBeenCalledTimes(1);
+});
+
+test("puts every page and its text, with the title first, in a ZIP", async () => {
+  mockBlankCanvas();
+  const composed = compose(ManuscriptCredits.place(settings, { title: "題名", author: "著者" }));
+  const count = composed.layout.pages.length;
+  const progress: string[] = [];
+
+  const exported = await exportManuscript({
+    composed,
+    typography,
+    format: "png",
+    page: null,
+    title: "題名",
+    onProgress: (done, total) => progress.push(`${done}/${total}`),
+  });
+
+  expect.assert(exported.ok);
+  expect(exported.value.suffix).toBe(".zip");
+  const entries = unzipSync(new Uint8Array(await exported.value.file.arrayBuffer()));
+  const stems = Array.from({ length: count }, (_, index) => String(index + 1).padStart(3, "0"));
+  expect(Object.keys(entries)).toEqual(stems.flatMap((stem) => [`${stem}.png`, `${stem}.alt.txt`]));
+  const texts = stems.slice(0, 2).map((stem) => {
+    const text = entries[`${stem}.alt.txt`];
+    expect.assert(text !== undefined);
+    return strFromU8(text);
+  });
+  expect(texts[0]).toMatch(/^題名\n著者\n\n　第0段落/u);
+  expect(texts[1]).not.toContain("題名");
+  expect(progress.at(-1)).toBe(`${count}/${count}`);
+});
+
+test("exports one page as an image file", async () => {
+  mockBlankCanvas();
+
+  const exported = await exportManuscript({
+    composed: compose(),
+    typography,
+    format: "bmp",
+    page: 1,
+    title: "題名",
+  });
+
+  expect.assert(exported.ok);
+  expect(exported.value.suffix).toBe("_002.bmp");
+  expect(await exported.value.file.slice(0, 2).text()).toBe("BM");
 });

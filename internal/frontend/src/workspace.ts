@@ -4,7 +4,7 @@ import * as v from "valibot";
 import type { Draft, Drafts } from "./draft";
 import { createFile, fetchFiles, renameFile } from "./lib/api";
 import type { FileEntry } from "./lib/api";
-import { loadAppState, saveAppState } from "./lib/storage";
+import { loadAppState, moveCredits, saveAppState } from "./lib/storage";
 
 export const WORKSPACE_ROUTE_ID = "workspace";
 export const FILE_QUERY_PARAM = "file";
@@ -101,7 +101,10 @@ export async function changeWorkspace(
       : await renameFile(change.id, change.name);
   if (result.kind === "refused") return { reason: result.reason };
 
-  if (change.kind === "rename" && result.file.id !== change.id) drafts.forget(change.id);
+  if (change.kind === "rename" && result.file.id !== change.id) {
+    drafts.forget(change.id);
+    moveCredits(change.id, result.file.id);
+  }
   const url = new URL(request.url);
   // action の宛先を示すためにルーターが付けるもので、画面の URL には残さない
   url.searchParams.delete("index");

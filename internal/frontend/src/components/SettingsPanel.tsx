@@ -13,7 +13,7 @@ import { useState } from "react";
 import * as v from "valibot";
 
 import { StartPageNumberSchema } from "../lib/storage";
-import type { ManuscriptNotation, ManuscriptPreferences, PageLayout } from "../lib/storage";
+import type { ManuscriptNotation, PageLayout } from "../lib/storage";
 
 type SettingsPanelProps = PageLayout &
   Readonly<{
@@ -23,16 +23,12 @@ type SettingsPanelProps = PageLayout &
     startPageSide: "left" | "right";
     showPageNumber: boolean;
     startPageNumber: number;
-    imageFormat: ManuscriptPreferences["imageFormat"];
     onSpreadChange: (spread: boolean) => void;
     onStartPageSideChange: (side: "left" | "right") => void;
     onPageNumberChange: (showPageNumber: boolean) => void;
     onStartPageNumberChange: (startPageNumber: number) => void;
-    onImageFormatChange: (imageFormat: ManuscriptPreferences["imageFormat"]) => void;
     status: string;
     onNotationChange: (notation: ManuscriptNotation) => void;
-    bleedMm: ManuscriptPreferences["bleedMm"];
-    onBleedChange: (bleedMm: ManuscriptPreferences["bleedMm"]) => void;
     onLayoutChange: (layout: PageLayout) => void;
     onGridChange: (showGrid: boolean) => void;
   }>;
@@ -48,12 +44,6 @@ const MARGINS = [
   ["bottomMm", "地"],
   ["innerMm", "ノド"],
   ["outerMm", "小口"],
-] as const;
-
-const BLEEDS = [
-  { value: 0, label: "なし" },
-  { value: 3, label: "3mm" },
-  { value: 5, label: "5mm" },
 ] as const;
 
 type FlowKey = keyof NovelCompositionSettings["flow"];
@@ -98,19 +88,15 @@ export function SettingsPanel({
   notation,
   composition: savedComposition,
   spacing: savedSpacing,
-  bleedMm,
   showGrid,
   spread,
   startPageSide,
   showPageNumber,
   startPageNumber,
-  imageFormat,
   onSpreadChange,
   onStartPageSideChange,
   onPageNumberChange,
   onStartPageNumberChange,
-  onImageFormatChange,
-  onBleedChange,
   status,
   onNotationChange,
   onLayoutChange,
@@ -495,39 +481,6 @@ export function SettingsPanel({
               />
             </label>
           ) : null}
-        </fieldset>
-        <fieldset className="settings-group">
-          <legend>書き出し</legend>
-          <label className="select-control">
-            <span>塗り足し</span>
-            <select
-              value={bleedMm}
-              onChange={(event) => {
-                const bleed = BLEEDS.find(
-                  ({ value }) => String(value) === event.currentTarget.value,
-                );
-                if (bleed !== undefined) onBleedChange(bleed.value);
-              }}
-            >
-              {BLEEDS.map(({ value, label }) => (
-                <option key={value} value={value}>
-                  {label}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="select-control">
-            <span>画像の形式</span>
-            <select
-              value={imageFormat}
-              onChange={(event) => {
-                onImageFormatChange(event.currentTarget.value === "bmp" ? "bmp" : "png");
-              }}
-            >
-              <option value="png">PNG</option>
-              <option value="bmp">BMP</option>
-            </select>
-          </label>
         </fieldset>
       </details>
       {status ? (

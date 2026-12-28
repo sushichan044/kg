@@ -293,6 +293,56 @@ const manuscript = useManuscript({
 
 `restoreRules` drops saved entries that this version of kg cannot use.
 
+### Add a title and an author
+
+`CreditFields` is a form for the title and the author. `ManuscriptCredits.place` puts them on
+the first page of the preview and of every exported file:
+
+```tsx
+import { ManuscriptCredits } from "@sushichan044/kg-core";
+import { CreditFields } from "@sushichan044/kg-viewer";
+
+const [credits, setCredits] = useState<ManuscriptCredits>(ManuscriptCredits.none);
+const { output } = useManuscript({
+  ...input,
+  settings: ManuscriptCredits.place(settings, credits),
+});
+
+<CreditFields
+  credits={credits}
+  onChange={setCredits}
+  overflows={output?.composed.layout.frames.some(({ overflows }) => overflows)}
+/>;
+```
+
+### Export to a file
+
+`ExportDialog` lets the writer choose PDF, PNG, or BMP, follow the progress, and stop. It
+downloads one PDF, a ZIP of every page with its alternative text, or the visible page:
+
+```tsx
+import { ExportDialog, ExportSettings } from "@sushichan044/kg-viewer/export-dialog";
+
+const [open, setOpen] = useState(false);
+const [settings, setSettings] = useState<ExportSettings>(ExportSettings.defaults);
+
+<ExportDialog
+  open={open}
+  onOpenChange={setOpen}
+  output={pending || failure !== null ? null : output} // from useManuscript
+  page={visiblePage}
+  settings={settings}
+  onSettingsChange={setSettings}
+  title="吾輩は猫である"
+  fileName={() => "wagahai"}
+/>;
+```
+
+With Vite, add `"@sushichan044/kg-viewer > @base-ui/react/dialog"` to `optimizeDeps.include`.
+
+The export code loads when the first export starts. To build your own screen, call
+[`exportManuscript`](#exportmanuscript).
+
 ## Change the look
 
 Page layout and page appearance are set in different places:
@@ -308,7 +358,8 @@ are calculated from `settings`, so the text would no longer fit.
 
 ### CSS variables
 
-Set these on `:root` or on any element around the components:
+Set these on `:root` or on any element around the components. `ExportDialog` is drawn in
+`body`, so it reads them only from `:root` or `body`:
 
 | Variable             | Default                                             | Applies to                                                     |
 | -------------------- | --------------------------------------------------- | -------------------------------------------------------------- |
@@ -321,8 +372,8 @@ Set these on `:root` or on any element around the components:
 | `--kgv-grid`         | `rgb(0 174 204 / 30%)`                              | Grid line color                                                |
 | `--kgv-grid-width`   | `1px`                                               | Grid line width                                                |
 | `--kgv-diagnostic`   | `#c94d54`                                           | Highlight on text with a diagnostic                            |
-| `--kgv-panel`        | `#fff`                                              | Background of diagnostic popovers and buttons                  |
-| `--kgv-panel-text`   | `#000`                                              | Text of diagnostic popovers and buttons                        |
+| `--kgv-panel`        | `#fff`                                              | Background of popovers, dialogs, and buttons                   |
+| `--kgv-panel-text`   | `#000`                                              | Text of popovers, dialogs, and buttons                         |
 | `--kgv-focus`        | `#738299`                                           | Focus ring and selected diagnostic                             |
 | `--kgv-editor-muted` | `color-mix(in srgb, currentColor 45%, transparent)` | Line numbers and dimmed notation markers in your TipTap editor |
 
@@ -347,29 +398,34 @@ For example, a dark preview:
 For anything else, load your CSS after `styles.css` and select these classes. One
 class is enough to override a default color, border, or shadow.
 
-| Class                                                     | Element                                                                             | Attributes to select on                                                                        |
-| --------------------------------------------------------- | ----------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| `.kgv-viewer`                                             | Viewer root                                                                         |                                                                                                |
-| `.kgv-viewport`                                           | Scroll container                                                                    |                                                                                                |
-| `.kgv-page`                                               | Page                                                                                | `data-page-index` (from 0), `data-page-side="left"` or `"right"`                               |
-| `.kgv-folio`                                              | Page number                                                                         |                                                                                                |
-| `.kgv-stage`                                              | Column block (段) in a page                                                         |                                                                                                |
-| `.kgv-line`                                               | Line                                                                                |                                                                                                |
-| `.kgv-cell`                                               | Character                                                                           | `data-diagnostic`, `data-diagnostic-active`, `data-diagnostic-severity="warning"` or `"error"` |
-| `.kgv-diagnostic-popover`                                 | Popover on highlighted text                                                         |                                                                                                |
-| `.kgv-diagnostics`                                        | `DiagnosticList`                                                                    |                                                                                                |
-| `.kgv-diagnostic-item`                                    | Item in the list                                                                    | `data-diagnostic-severity`                                                                     |
-| `.kgv-diagnostic-location`, `.kgv-diagnostic-description` | Position and message                                                                |                                                                                                |
-| `.kgv-diagnostic-jump`                                    | Position in a list item, when `onSelect` is passed                                  | `aria-current="true"` when selected                                                            |
-| `.kgv-diagnostic-fix`                                     | Button that fixes a diagnostic, in a list item or popover                           |                                                                                                |
-| `.kgv-diagnostic-fix-all`                                 | Button that fixes everything, above the list                                        |                                                                                                |
-| `.kgv-rules`, `.kgv-rule`, `.kgv-rule-option`             | `ProofreadingRules`, a rule in it, and the option of a rule                         |                                                                                                |
-| `.kgv-diagnostics-empty`                                  | `emptyMessage` of the list                                                          |                                                                                                |
-| `.kgv-editor-diagnostic`                                  | Highlighted text in your TipTap editor                                              | `data-diagnostic-severity`                                                                     |
-| `.kgv-editor-point`                                       | The same highlight where there is no text                                           | `data-diagnostic-severity`                                                                     |
-| `.kgv-editor-lines`                                       | Your TipTap editor with `LineNumbers`. Its `padding-inline-start` holds the numbers |                                                                                                |
-| `.kgv-editor-active-line`                                 | Line at the caret, with `LineNumbers`                                               |                                                                                                |
-| `.kgv-editor-notation`                                    | Notation marker, with `dimMarkers`                                                  |                                                                                                |
+| Class                                                       | Element                                                                             | Attributes to select on                                                                        |
+| ----------------------------------------------------------- | ----------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| `.kgv-viewer`                                               | Viewer root                                                                         |                                                                                                |
+| `.kgv-viewport`                                             | Scroll container                                                                    |                                                                                                |
+| `.kgv-page`                                                 | Page                                                                                | `data-page-index` (from 0), `data-page-side="left"` or `"right"`                               |
+| `.kgv-folio`                                                | Page number                                                                         |                                                                                                |
+| `.kgv-stage`                                                | Column block (段) in a page                                                         |                                                                                                |
+| `.kgv-line`                                                 | Line                                                                                |                                                                                                |
+| `.kgv-cell`                                                 | Character                                                                           | `data-diagnostic`, `data-diagnostic-active`, `data-diagnostic-severity="warning"` or `"error"` |
+| `.kgv-diagnostic-popover`                                   | Popover on highlighted text                                                         |                                                                                                |
+| `.kgv-diagnostics`                                          | `DiagnosticList`                                                                    |                                                                                                |
+| `.kgv-diagnostic-item`                                      | Item in the list                                                                    | `data-diagnostic-severity`                                                                     |
+| `.kgv-diagnostic-location`, `.kgv-diagnostic-description`   | Position and message                                                                |                                                                                                |
+| `.kgv-diagnostic-jump`                                      | Position in a list item, when `onSelect` is passed                                  | `aria-current="true"` when selected                                                            |
+| `.kgv-diagnostic-fix`                                       | Button that fixes a diagnostic, in a list item or popover                           |                                                                                                |
+| `.kgv-diagnostic-fix-all`                                   | Button that fixes everything, above the list                                        |                                                                                                |
+| `.kgv-rules`, `.kgv-rule`, `.kgv-rule-option`               | `ProofreadingRules`, a rule in it, and the option of a rule                         |                                                                                                |
+| `.kgv-credits`, `.kgv-credit`                               | `CreditFields` and a field in it                                                    |                                                                                                |
+| `.kgv-export`, `.kgv-export-backdrop`                       | `ExportDialog` and what covers the page behind it                                   |                                                                                                |
+| `.kgv-export-choice`                                        | Choice in the dialog                                                                |                                                                                                |
+| `.kgv-export-start`, `.kgv-export-close`, `.kgv-export-alt` | Buttons in the dialog                                                               | `aria-disabled="true"` on `.kgv-export-start`                                                  |
+| `.kgv-export-status`                                        | Progress and result of the export                                                   | `data-failed`                                                                                  |
+| `.kgv-diagnostics-empty`                                    | `emptyMessage` of the list                                                          |                                                                                                |
+| `.kgv-editor-diagnostic`                                    | Highlighted text in your TipTap editor                                              | `data-diagnostic-severity`                                                                     |
+| `.kgv-editor-point`                                         | The same highlight where there is no text                                           | `data-diagnostic-severity`                                                                     |
+| `.kgv-editor-lines`                                         | Your TipTap editor with `LineNumbers`. Its `padding-inline-start` holds the numbers |                                                                                                |
+| `.kgv-editor-active-line`                                   | Line at the caret, with `LineNumbers`                                               |                                                                                                |
+| `.kgv-editor-notation`                                      | Notation marker, with `dimMarkers`                                                  |                                                                                                |
 
 For example, a different highlight for errors, in the viewer and in your TipTap
 editor:
@@ -469,6 +525,43 @@ use [`exportPageImages`](#exportpageimages), which draws them for you.
 | `showGrid`        | Draw grid lines. Default: `true`                                                         |
 | `bleedMm`         | Bleed added outside the finished size on all sides. Default: `0`                         |
 | `ref`             | The element of the paper, including the bleed                                            |
+
+### `ExportDialog`
+
+Imported from `@sushichan044/kg-viewer/export-dialog`.
+
+| Prop                                                 | Description                                                                                         |
+| ---------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| `open`, `onOpenChange`                               | Whether the dialog is open. It does not close during an export. Required                            |
+| `output`                                             | `output` of `useManuscript`, or `null` while it does not match the manuscript. Required             |
+| `page`                                               | The visible page, from 0. Required                                                                  |
+| `settings`, `onSettingsChange`                       | `{ format, bleedMm }`. `ExportSettings` has the `defaults` and the values you can restore. Required |
+| `title`                                              | The title written in a PDF. Required                                                                |
+| `fileName`                                           | Returns the file name without an extension. Called when the export ends. Required                   |
+| `startPageSide`, `showPageNumber`, `startPageNumber` | The same values as in `NovelViewer`                                                                 |
+
+### `CreditFields`
+
+| Prop        | Description                                                     |
+| ----------- | --------------------------------------------------------------- |
+| `credits`   | `{ title, author }`. Required                                   |
+| `onChange`  | Called with the new credits. Required                           |
+| `overflows` | Shows that the text does not fit on its lines. Default: `false` |
+| `className` | Class added to the fields                                       |
+
+### `exportManuscript`
+
+What `ExportDialog` runs. Imported from `@sushichan044/kg-viewer/export`.
+
+```ts
+const exported = await exportManuscript({ composed, typography, format: "png", page: null, title });
+if (exported.ok) save(exported.value.file, `novel${exported.value.suffix}`); // novel.zip
+else show(PdfExportError.describe(exported.error));
+```
+
+`page` is one page to export as an image, or `null` for a ZIP of every page. A PDF always has
+every page. `onProgress` is called with the finished and total number of images. The other options
+are those of `exportPageImages`.
 
 ### `exportPageImages`
 

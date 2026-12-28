@@ -46,6 +46,7 @@ export const viewerTestProjects = [
       include: [
         "react-dom/client",
         "vite-plus/test/browser",
+        "@base-ui/react/dialog",
         "@base-ui/react/tooltip",
         "@tiptap/core",
         "@tiptap/pm/model",
@@ -94,6 +95,7 @@ export default defineConfig({
       entry: [
         "src/index.ts",
         "src/export.ts",
+        "src/export-dialog.ts",
         "src/export.worker.ts",
         "src/tiptap.ts",
         "src/worker.ts",

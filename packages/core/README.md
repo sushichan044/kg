@@ -105,8 +105,9 @@ fill the area. Here it gives 28 characters and 24 lines.
 
 ### Text frames
 
-A text frame puts vertical text on the first page, apart from the manuscript. Use frames for a
-title and an author:
+A text frame puts vertical text on the first page, apart from the manuscript. For a title and an
+author, `ManuscriptCredits.place(settings, { title, author })` returns settings with the frames
+and the blank lines already set. To place text yourself:
 
 ```ts
 const settings: NovelCompositionSettings = {
