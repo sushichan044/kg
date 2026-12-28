@@ -1708,19 +1708,24 @@ test("saves with the shortcut from outside the manuscript", async ({ novelSource
   onTestFinished(() => {
     window.removeEventListener("keydown", record);
   });
+  // 自動の保存（800ms 後）を止めて、ショートカットで保存されたことだけを確かめる
+  const setTimeout = window.setTimeout.bind(window);
+  const timers = vi
+    .spyOn(window, "setTimeout")
+    .mockImplementation(((handler: TimerHandler, delay?: number, ...args: unknown[]) =>
+      delay === 800 ? 0 : setTimeout(handler, delay, ...args)) as typeof window.setTimeout);
+  onTestFinished(() => {
+    timers.mockRestore();
+  });
   await screen.getByRole("textbox", { name: "原稿本文" }).click();
   await userEvent.keyboard("{Control>}{End}{/Control}の続き");
 
   await screen.getByText("組版の詳細", { exact: true }).click();
   await userEvent.keyboard("{Control>}s{/Control}");
 
-  // 自動の保存（800ms）より先に保存される
-  await vi.waitFor(
-    () => {
-      expect(novelSource.current).toBe("一行目の続き");
-    },
-    { timeout: 600, interval: 20 },
-  );
+  await vi.waitFor(() => {
+    expect(novelSource.current).toBe("一行目の続き");
+  });
   expect(pressed.find(({ key }) => key === "s")?.defaultPrevented).toBe(true);
 });
 

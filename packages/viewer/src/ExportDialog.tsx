@@ -22,6 +22,18 @@ type Status = Readonly<{ text: string; failed: boolean }>;
 
 const IDLE: Status = { text: "", failed: false };
 
+async function whenStopped(signal: AbortSignal): Promise<never> {
+  return new Promise((_, reject) => {
+    signal.addEventListener(
+      "abort",
+      () => {
+        reject(signal.reason);
+      },
+      { once: true },
+    );
+  });
+}
+
 // React Compiler は import() 式を扱えないので、コンポーネントの外に置く
 async function exportAndDownload(
   options: ExportManuscriptOptions & Readonly<{ signal: AbortSignal }>,
@@ -29,8 +41,11 @@ async function exportAndDownload(
 ): Promise<Status> {
   const { signal } = options;
   try {
-    // 書き出しの処理は、使うときに読み込む
-    const { exportManuscript, PdfExportError } = await import("./export");
+    // 書き出しの処理は、使うときに読み込む 読み込みは止められないので、中止されたら待つのをやめる
+    const { exportManuscript, PdfExportError } = await Promise.race([
+      import("./export"),
+      whenStopped(signal),
+    ]);
     signal.throwIfAborted();
     const result = await exportManuscript(options);
     signal.throwIfAborted();
