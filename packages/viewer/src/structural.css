@@ -536,6 +536,110 @@
   inline-size: 100%;
 }
 
+.kgv-credits {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.kgv-credit {
+  display: grid;
+  grid-template-columns: 5rem minmax(0, 1fr);
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.kgv-credit > input {
+  box-sizing: border-box;
+  inline-size: 100%;
+}
+
+.kgv-credits > p {
+  margin: 0;
+}
+
+.kgv-export-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+}
+
+.kgv-export {
+  position: fixed;
+  /* 選んだ形式で高さが変わっても選択肢が動かないよう、縦は中央にそろえない */
+  inset-block-start: 15dvh;
+  inset-inline-start: 50%;
+  z-index: 101;
+  translate: -50%;
+  box-sizing: border-box;
+  display: grid;
+  gap: 1.25rem;
+  inline-size: 26rem;
+  max-inline-size: calc(100vw - 1.5rem);
+  max-block-size: calc(85dvh - 0.75rem);
+  overflow-y: auto;
+}
+
+.kgv-export-title {
+  margin: 0;
+}
+
+.kgv-export-group {
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.kgv-export-choices {
+  display: flex;
+  gap: 0.4rem;
+}
+
+.kgv-export-choice {
+  position: relative;
+  flex: 1;
+  display: grid;
+  place-items: center;
+  min-block-size: 2.75rem;
+}
+
+/* 見た目は label に付け、押せる範囲とフォーカスはラジオボタンに残す */
+.kgv-export-choice > input {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  margin: 0;
+  opacity: 0;
+}
+
+.kgv-export-alt {
+  justify-self: start;
+}
+
+.kgv-export-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+
+.kgv-export-status {
+  flex: 1 0 auto;
+  max-inline-size: 100%;
+}
+
+/* 失敗の理由は長いので、ボタンと別の行にする */
+.kgv-export-status[data-failed] {
+  flex-basis: 100%;
+}
+
+.kgv-export-close,
+.kgv-export-start {
+  min-block-size: 2.75rem;
+}
+
 .kgv-diagnostics-empty {
   margin: 0;
 }

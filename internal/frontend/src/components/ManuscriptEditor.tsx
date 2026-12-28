@@ -80,13 +80,6 @@ export function ManuscriptEditor({
         "aria-multiline": "true",
         spellcheck: "false",
       },
-      handleKeyDown: (_view, event) => {
-        if (event.key !== "s" || !(event.metaKey || event.ctrlKey) || event.altKey) return false;
-        // 自動で保存されるが、癖で押したときにブラウザーの保存画面を出さない
-        event.preventDefault();
-        void draft.flush();
-        return true;
-      },
     },
   });
 

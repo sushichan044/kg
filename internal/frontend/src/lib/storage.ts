@@ -1,10 +1,12 @@
-import { NovelCompositionSettings } from "@sushichan044/kg-core";
+import { ManuscriptCredits, NovelCompositionSettings } from "@sushichan044/kg-core";
 import { restoreRules } from "@sushichan044/kg-core/lint";
+import { ExportSettings } from "@sushichan044/kg-viewer/export-dialog";
 import * as v from "valibot";
 
 const APP_STATE_KEY = "kg.app.state.v1";
 const PREFERENCES_KEY = "kg.manuscript.preferences.v7";
 const PAGE_KEY_PREFIX = "kg.app.page.v1:";
+const CREDITS_KEY_PREFIX = "kg.manuscript.credits.v1:";
 
 const readonlyObject = <const TEntries extends v.ObjectEntries>(entries: TEntries) =>
   v.pipe(v.strictObject(entries), v.readonly());
@@ -40,15 +42,18 @@ const ManuscriptPreferencesSchema = v.pipe(
     composition: NovelCompositionSettings.schema,
     // 指定しているあいだは、composition の余白、行送り、段間をここから決める
     spacing: v.optional(v.nullable(SpacingSchema), null),
-    bleedMm: v.optional(v.picklist([0, 3, 5]), 0),
     showGrid: v.boolean(),
     editor: v.optional(v.boolean(), true),
     spread: v.optional(v.boolean(), false),
     startPageSide: v.optional(v.picklist(["left", "right"]), "right"),
-    // PDF の仕上がりの外に足す幅 印刷所が求めるときだけ付ける
     showPageNumber: v.optional(v.boolean(), true),
     startPageNumber: v.optional(StartPageNumberSchema, 1),
-    imageFormat: v.optional(v.picklist(["png", "bmp"]), "png"),
+    exportFormat: v.optional(
+      v.picklist(ExportSettings.formats),
+      () => ExportSettings.defaults.format,
+    ),
+    // 書き出すときに仕上がりの外に足す幅 印刷所が求めるときだけ付ける
+    bleedMm: v.optional(v.picklist(ExportSettings.bleeds), () => ExportSettings.defaults.bleedMm),
     // 勧める設定から変えたルールだけを持つ
     rules: v.optional(RulesSchema, {}),
     zoom: v.pipe(v.number(), v.finite(), v.minValue(1)),
@@ -56,6 +61,8 @@ const ManuscriptPreferencesSchema = v.pipe(
   }),
   v.readonly(),
 );
+
+const CreditsSchema = readonlyObject({ title: v.string(), author: v.string() });
 
 const PageSchema = v.pipe(v.number(), v.integer(), v.minValue(0));
 const PreviousA5Schema = v.looseObject({
@@ -93,14 +100,14 @@ export const DEFAULT_MANUSCRIPT_PREFERENCES: ManuscriptPreferences = {
   notation: "pixiv",
   composition: NovelCompositionSettings.defaults,
   spacing: null,
-  bleedMm: 0,
   showGrid: true,
   editor: true,
   spread: false,
   startPageSide: "right",
   showPageNumber: true,
   startPageNumber: 1,
-  imageFormat: "png",
+  exportFormat: ExportSettings.defaults.format,
+  bleedMm: ExportSettings.defaults.bleedMm,
   rules: {},
   zoom: 100,
   fit: true,
@@ -194,4 +201,35 @@ export function savePage(path: string, page: number): void {
   } catch {
     // ページの復元は、できる範囲で行うセッション状態として扱う。
   }
+}
+
+/**
+ * 題名と著者名は原稿ごとに持つ フォルダーが違っても混ざらないよう、パスではなく id で分ける
+ */
+export function loadCredits(id: string): ManuscriptCredits {
+  try {
+    const result = v.safeParse(CreditsSchema, readJson(CREDITS_KEY_PREFIX + id));
+    return result.success ? result.output : ManuscriptCredits.none;
+  } catch {
+    return ManuscriptCredits.none;
+  }
+}
+
+export function saveCredits(id: string, credits: ManuscriptCredits): boolean {
+  try {
+    if (credits.title === "" && credits.author === "")
+      localStorage.removeItem(CREDITS_KEY_PREFIX + id);
+    else localStorage.setItem(CREDITS_KEY_PREFIX + id, JSON.stringify(credits));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * 名前を変えると id も変わるので、題名と著者名を引き継ぐ
+ */
+export function moveCredits(from: string, to: string): void {
+  // 書き込めなかったときは、元の id の値を消さずに残す
+  if (saveCredits(to, loadCredits(from))) saveCredits(from, ManuscriptCredits.none);
 }

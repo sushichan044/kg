@@ -1,7 +1,5 @@
-import { exportPageImages } from "@sushichan044/kg-viewer/export";
-import type { PageImage } from "@sushichan044/kg-viewer/export";
 import { RouterProvider } from "react-router/dom";
-import { expect, test as base, vi } from "vite-plus/test";
+import { expect, onTestFinished, test as base, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 import { render } from "vitest-browser-react";
 import type { RenderResult } from "vitest-browser-react";
@@ -11,8 +9,6 @@ import { createAppRouter } from "./router";
 
 import "@sushichan044/kg-viewer/styles.css";
 import "./styles/index.css";
-
-vi.mock(import("@sushichan044/kg-viewer/export"), { spy: true });
 
 const nativeFetch = window.fetch.bind(window);
 
@@ -276,7 +272,7 @@ test("opens compact file, settings, and diagnostics sheets", async ({ renderApp 
     "ファイル",
     "novel.txt",
     "プレビューを表示",
-    "PNGをZIPで書き出す",
+    "書き出し",
     "指摘 4件",
     "設定",
   ]);
@@ -330,7 +326,7 @@ test("moves the sidebar highlight on click and keeps the current preview until t
   const novelLink = sidebar.getByRole("link", { name: "testdata/novel.txt", exact: true });
   const sharedLink = sidebar.getByRole("link", { name: "共有 原稿.txt", exact: true });
   const preview = screen.getByRole("main");
-  const exportButton = screen.getByRole("button", { name: "PNGをZIPで書き出す" }).first();
+  const exportButton = screen.getByRole("button", { name: "書き出し" }).first();
   await expect.element(exportButton).toBeEnabled();
 
   await sharedLink.click();
@@ -457,7 +453,7 @@ test("shows a content failure instead of an empty manuscript and opens another f
         .getByText("本文を取得できませんでした", { exact: true }),
     )
     .toBeVisible();
-  expect(screen.getByRole("button", { name: "PNGをZIPで書き出す" }).elements()).toHaveLength(0);
+  expect(screen.getByRole("button", { name: "書き出し" }).elements()).toHaveLength(0);
   expect(screen.container.querySelector(".kgv-viewer")).toBeNull();
   const sidebar = screen.getByRole("complementary", { name: "ワークスペース" });
   await expect
@@ -699,7 +695,6 @@ test("keeps the characters and lines when the margins change, unless asked to fi
   const saved = () =>
     JSON.parse(localStorage.getItem("kg.manuscript.preferences.v7") ?? "null") as unknown;
 
-  await settings.getByRole("combobox", { name: "塗り足し" }).selectOptions("3mm");
   await settings.getByRole("combobox", { name: "余白" }).selectOptions("指定する");
   await settings.getByRole("spinbutton", { name: "天（mm）" }).fill("10");
   await settings.getByRole("spinbutton", { name: "地（mm）" }).fill("10");
@@ -709,7 +704,6 @@ test("keeps the characters and lines when the margins change, unless asked to fi
   await expect.element(settings.getByRole("spinbutton", { name: "小口（mm）" })).toHaveValue(10);
   await expect.element(settings.getByText(/^実際/)).not.toBeInTheDocument();
   expect(saved()).toMatchObject({
-    bleedMm: 3,
     composition: {
       flow: { lineLengthEm: 27, linesPerStage: 23, stagesPerPage: 2 },
       page: { topMm: 10, bottomMm: 10, innerMm: 15, outerMm: 10 },
@@ -747,7 +741,7 @@ test("keeps the characters and lines when the margins change, unless asked to fi
   await expect
     .element(settings.getByText("27字×23行×2段、文字サイズ12.7Q", { exact: true }))
     .toBeVisible();
-  expect(saved()).toMatchObject({ spacing: null, bleedMm: 3 });
+  expect(saved()).toMatchObject({ spacing: null });
 });
 
 test.for(["a4", "jis-b5"])(
@@ -951,7 +945,7 @@ test("keeps the previous preview while another font loads", async ({
   await page.viewport(1280, 800);
   const screen = await renderApp();
   const preview = screen.getByRole("main");
-  const exportButton = screen.getByRole("button", { name: "PNGをZIPで書き出す" }).first();
+  const exportButton = screen.getByRole("button", { name: "書き出し" }).first();
   await waitFor(() => {
     expect(screen.container.querySelector('[data-typography="mincho"]')).not.toBeNull();
   });
@@ -1258,84 +1252,6 @@ test("numbers the pages from the chosen number, or not at all", async ({
   await expect.element(start).not.toBeInTheDocument();
 });
 
-test("downloads BMP files when the format is chosen", async ({ renderApp }) => {
-  await page.viewport(1280, 800);
-  const screen = await renderApp();
-  let archive: Blob | undefined;
-  const createObjectURL = URL.createObjectURL.bind(URL);
-  const urlSpy = vi.spyOn(URL, "createObjectURL").mockImplementation((value) => {
-    if (value instanceof Blob && value.type === "application/zip") archive = value;
-    return createObjectURL(value);
-  });
-  const clickSpy = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
-  try {
-    await screen.getByText("組版の詳細", { exact: true }).click();
-    await screen.getByRole("combobox", { name: "画像の形式" }).selectOptions("bmp");
-
-    await screen.getByRole("button", { name: "BMPをZIPで書き出す" }).first().click();
-
-    await vi.waitFor(
-      () => {
-        expect(archive).toBeDefined();
-      },
-      { timeout: 60000, interval: 200 },
-    );
-    expect.assert(archive !== undefined);
-    const { unzipSync } = await import("fflate");
-    const first = unzipSync(new Uint8Array(await archive.arrayBuffer()))["001.bmp"];
-    expect.assert(first !== undefined);
-    expect(new TextDecoder().decode(first.subarray(0, 2))).toBe("BM");
-  } finally {
-    clickSpy.mockRestore();
-    urlSpy.mockRestore();
-  }
-}, 70000);
-
-test("downloads all pages as 600 dpi monochrome PNG files", async ({ novelSource, renderApp }) => {
-  novelSource.current = "漢字《かんじ》12".repeat(400);
-  await page.viewport(1280, 800);
-  const screen = await renderApp();
-  await waitFor(() => {
-    expect(screen.container.querySelectorAll(".kgv-page").length).toBeGreaterThan(1);
-  });
-  const pageCount = screen.container.querySelectorAll(".kgv-page").length;
-  let archive: Blob | undefined;
-  const createObjectURL = URL.createObjectURL.bind(URL);
-  const urlSpy = vi.spyOn(URL, "createObjectURL").mockImplementation((value) => {
-    if (value instanceof Blob && value.type === "application/zip") archive = value;
-    return createObjectURL(value);
-  });
-  const clickSpy = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
-  try {
-    await screen.getByRole("button", { name: "PNGをZIPで書き出す" }).first().click();
-    await vi.waitFor(
-      () => {
-        expect(archive).toBeDefined();
-      },
-      { timeout: 120000, interval: 200 },
-    );
-    expect.assert(archive !== undefined);
-    const { unzipSync, unzlibSync } = await import("fflate");
-    const entries = unzipSync(new Uint8Array(await archive.arrayBuffer()));
-    expect(Object.keys(entries)).toEqual(
-      Array.from({ length: pageCount }, (_, index) => `${String(index + 1).padStart(3, "0")}.png`),
-    );
-    const first = entries["001.png"];
-    expect.assert(first !== undefined);
-    const view = new DataView(first.buffer, first.byteOffset, first.byteLength);
-    expect(view.getUint32(16)).toBe(Math.round((148 * 600) / 25.4));
-    expect(view.getUint32(20)).toBe(Math.round((210 * 600) / 25.4));
-    expect(first[24]).toBe(1);
-    const imageData = unzlibSync(first.subarray(62, 62 + view.getUint32(54)));
-    expect(imageData.filter((byte) => byte !== 255).length).toBeGreaterThan(
-      view.getUint32(20) + 1000,
-    );
-  } finally {
-    clickSpy.mockRestore();
-    urlSpy.mockRestore();
-  }
-}, 130000);
-
 test("downloads a PDF at the finished size, with a bleed only when it is chosen", async ({
   renderApp,
 }) => {
@@ -1362,18 +1278,17 @@ test("downloads a PDF at the finished size, with a bleed only when it is chosen"
       ?.slice(1)
       .map((edge) => Math.round((Number(edge) * 25.4) / 72));
   };
-  const button = screen.getByRole("button", { name: "印刷用のPDFを書き出す" });
+  const openButton = screen.getByRole("button", { name: "書き出し" });
+  const dialog = page.getByRole("dialog", { name: "書き出し" });
   try {
-    await expect.element(button).toBeEnabled();
+    await expect.element(openButton).toBeEnabled();
+    await openButton.click();
+    await dialog.getByRole("radio", { name: "PDF" }).click();
 
-    await button.click();
-    await waitFor(() => {
-      expect(downloads).toHaveLength(1);
-    });
-    await screen.getByText("組版の詳細", { exact: true }).click();
-    await screen.getByRole("combobox", { name: "塗り足し" }).selectOptions("3mm");
-    await expect.element(button).toBeEnabled();
-    await button.click();
+    await dialog.getByRole("button", { name: "PDFを書き出す" }).click();
+    await expect.element(dialog.getByText("書き出しました")).toBeVisible();
+    await dialog.getByRole("radio", { name: "3mm" }).click();
+    await dialog.getByRole("button", { name: "PDFを書き出す" }).click();
     await waitFor(() => {
       expect(downloads).toHaveLength(2);
     });
@@ -1381,111 +1296,70 @@ test("downloads a PDF at the finished size, with a bleed only when it is chosen"
     expect(downloads.map(({ name }) => name)).toEqual(["novel.pdf", "novel.pdf"]);
     expect(await mediaBox(0)).toEqual([148, 210]);
     expect(await mediaBox(1)).toEqual([154, 216]);
+    expect(loadManuscriptPreferences()).toMatchObject({ exportFormat: "pdf", bleedMm: 3 });
   } finally {
     clickSpy.mockRestore();
     urlSpy.mockRestore();
   }
 });
 
-test("names the characters that keep the manuscript from becoming a PDF", async ({
-  novelSource,
-  renderApp,
-}) => {
-  novelSource.current = "猫🐈と犬。";
-  await page.viewport(1280, 800);
-  const screen = await renderApp();
-  const button = screen.getByRole("button", { name: "印刷用のPDFを書き出す" });
-  await expect.element(button).toBeEnabled();
-
-  await button.click();
-
-  await expect
-    .element(screen.getByRole("alert"))
-    .toHaveTextContent(
-      "PDF を書き出せませんでした: 選んだ書体に無い字があります。「🐈」（1ページ）",
-    );
-});
-
-test("exports the PDF from the settings sheet of the compact layout", async ({
+test("explains why a manuscript cannot become a PDF on a phone", async ({
   novelSource,
   renderApp,
 }) => {
   novelSource.current = "猫🐈と犬。";
   await page.viewport(390, 800);
   const screen = await renderApp();
-  await screen.getByRole("button", { name: "設定" }).click();
-  const sheet = page.getByRole("dialog", { name: "設定" });
-  const button = sheet.getByRole("button", { name: "印刷用のPDFを書き出す" });
-  await expect.element(button).toBeEnabled();
+  await screen.getByRole("button", { name: "書き出し" }).click();
+  const dialog = page.getByRole("dialog", { name: "書き出し" });
+  await dialog.getByRole("radio", { name: "PDF" }).click();
 
-  await button.click();
+  await dialog.getByRole("button", { name: "PDFを書き出す" }).click();
 
-  await expect.element(sheet).not.toBeInTheDocument();
   await expect
-    .element(screen.getByRole("alert"))
-    .toHaveTextContent(
-      "PDF を書き出せませんでした: 選んだ書体に無い字があります。「🐈」（1ページ）",
-    );
+    .element(dialog.getByRole("status"))
+    .toHaveTextContent("選んだ書体に無い字があります。「🐈」（1ページ）");
 });
 
-test("restores the export action and reports an image generation failure", async ({
+test("puts the title and the author of each manuscript on its first page", async ({
   renderApp,
 }) => {
   await page.viewport(1280, 800);
   const screen = await renderApp();
-  const exportButton = screen.getByRole("button", { name: "PNGをZIPで書き出す" }).first();
-  await expect.element(exportButton).toBeEnabled();
-  let fail: () => void = () => {};
-  const failing = new Promise<void>((resolve) => {
-    fail = resolve;
-  });
-  // 書き出しの処理は遅れて読み込まれるので、待つ側がいない Promise を reject しないよう、中で投げる
-  // eslint-disable-next-line require-yield
-  vi.mocked(exportPageImages).mockImplementationOnce(async function* () {
-    await failing;
-    throw new Error("画像の生成に失敗しました");
-  });
+  const sidebar = screen.getByRole("complementary", { name: "ワークスペース" });
+  const title = sidebar.getByRole("textbox", { name: "タイトル" });
+  const creditText = () =>
+    [...screen.container.querySelectorAll<HTMLElement>(".kgv-text-frame [data-text]")]
+      .map(({ dataset }) => dataset["text"])
+      .join("");
+  await sidebar.getByText("タイトルと著者").click();
 
-  await exportButton.click();
-  await expect.element(exportButton).toBeDisabled();
-  fail();
+  await title.fill("吾輩は猫である");
+  await sidebar.getByRole("textbox", { name: "著者" }).fill("夏目漱石");
+
+  await waitFor(() => {
+    expect(creditText()).toBe("吾輩は猫である夏目漱石");
+  });
+  await sidebar.getByRole("link", { name: "共有 原稿.txt", exact: true }).click();
+  await expect.element(title).toHaveValue("");
+  await waitFor(() => {
+    expect(screen.container.querySelector(".kgv-page")).toHaveTextContent("共有本文");
+    expect(creditText()).toBe("");
+  });
+  await sidebar.getByRole("link", { name: "testdata/novel.txt", exact: true }).click();
+  await expect.element(title).toHaveValue("吾輩は猫である");
+});
+
+test("tells that a title is too long for the page", async ({ renderApp }) => {
+  await page.viewport(1280, 800);
+  const screen = await renderApp();
+  await screen.getByText("タイトルと著者").click();
+
+  await screen.getByRole("textbox", { name: "タイトル" }).fill("長".repeat(80));
 
   await expect
     .element(screen.getByRole("alert"))
-    .toHaveTextContent("PNG を書き出せませんでした: 画像の生成に失敗しました");
-  await expect.element(exportButton).toBeEnabled();
-});
-
-test("does not download an export after the app unmounts", async ({ renderApp }) => {
-  await page.viewport(1280, 800);
-  const screen = await renderApp();
-  const exportButton = screen.getByRole("button", { name: "PNGをZIPで書き出す" }).first();
-  await expect.element(exportButton).toBeEnabled();
-  let resolve: (image: PageImage) => void = () => {};
-  const image = new Promise<PageImage>((done) => {
-    resolve = done;
-  });
-  vi.mocked(exportPageImages).mockClear();
-  vi.mocked(exportPageImages).mockImplementationOnce(async function* () {
-    yield await image;
-  });
-  const download = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
-  try {
-    await exportButton.click();
-    await waitFor(() => {
-      expect(exportPageImages).toHaveBeenCalled();
-    });
-
-    await screen.unmount();
-    resolve({ index: 0, bytes: new Uint8Array() });
-    await new Promise((done) => {
-      setTimeout(done, 0);
-    });
-
-    expect(download).not.toHaveBeenCalled();
-  } finally {
-    download.mockRestore();
-  }
+    .toHaveTextContent("タイトルか著者が長すぎて、収まっていません。");
 });
 
 test("shows a failure panel when the worker cannot be loaded", async ({ renderApp }) => {
@@ -1570,7 +1444,7 @@ test("disables the export while the viewer keeps another file's result after a w
 
   try {
     const screen = await renderApp();
-    const exportButton = screen.getByRole("button", { name: "PNGをZIPで書き出す" }).first();
+    const exportButton = screen.getByRole("button", { name: "書き出し" }).first();
     await expect.element(exportButton).toBeEnabled();
     workers[0]?.dispatchEvent(new ErrorEvent("error", { message: "boom" }));
 
@@ -1609,7 +1483,7 @@ test("disables the export while the viewer keeps a result made with other settin
 
   try {
     const screen = await renderApp();
-    const exportButton = screen.getByRole("button", { name: "PNGをZIPで書き出す" }).first();
+    const exportButton = screen.getByRole("button", { name: "書き出し" }).first();
     await expect.element(exportButton).toBeEnabled();
     workers[0]?.dispatchEvent(new ErrorEvent("error", { message: "boom" }));
 
@@ -1803,6 +1677,51 @@ test("renames the open manuscript after saving it, and stays on it", async ({
   expect(novelSource.current).toBe("一行目の続き");
   expect(api.files.map(({ path }) => path)).toEqual(["testdata/第1話.txt", "共有 原稿.txt"]);
   expect(new URLSearchParams(window.location.search).get("file")).toBe("testdata/第1話.txt");
+});
+
+test("keeps the title and the author when the manuscript is renamed", async ({ renderApp }) => {
+  await page.viewport(1280, 800);
+  const screen = await renderApp();
+  await screen.getByText("タイトルと著者").click();
+  const title = screen.getByRole("textbox", { name: "タイトル" });
+  await title.fill("吾輩は猫である");
+
+  await screen.getByRole("button", { name: "testdata/novel.txt", exact: true }).click();
+  await screen.getByRole("textbox", { name: "名前" }).fill("第1話");
+  await userEvent.keyboard("{Enter}");
+
+  await expect
+    .element(screen.getByRole("button", { name: "testdata/第1話.txt", exact: true }))
+    .toBeVisible();
+  await expect.element(title).toHaveValue("吾輩は猫である");
+});
+
+test("saves with the shortcut from outside the manuscript", async ({ novelSource, renderApp }) => {
+  novelSource.current = "一行目";
+  await page.viewport(1280, 800);
+  const screen = await renderApp();
+  const pressed: KeyboardEvent[] = [];
+  const record = (event: KeyboardEvent) => {
+    pressed.push(event);
+  };
+  window.addEventListener("keydown", record);
+  onTestFinished(() => {
+    window.removeEventListener("keydown", record);
+  });
+  await screen.getByRole("textbox", { name: "原稿本文" }).click();
+  await userEvent.keyboard("{Control>}{End}{/Control}の続き");
+
+  await screen.getByText("組版の詳細", { exact: true }).click();
+  await userEvent.keyboard("{Control>}s{/Control}");
+
+  // 自動の保存（800ms）より先に保存される
+  await vi.waitFor(
+    () => {
+      expect(novelSource.current).toBe("一行目の続き");
+    },
+    { timeout: 600, interval: 20 },
+  );
+  expect(pressed.find(({ key }) => key === "s")?.defaultPrevented).toBe(true);
 });
 
 test("fixes every fixable diagnostic at once, saves the text, and undoes it in one step", async ({

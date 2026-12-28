@@ -1,4 +1,5 @@
 import { Dialog } from "@base-ui/react/dialog";
+import { ManuscriptCredits } from "@sushichan044/kg-core";
 import type { ManuscriptDiagnostic, NovelCompositionSettings } from "@sushichan044/kg-core";
 import { ProofreadError, recommended } from "@sushichan044/kg-core/lint";
 import {
@@ -8,6 +9,7 @@ import {
   useManuscript,
 } from "@sushichan044/kg-viewer";
 import type { NovelViewEvent, NovelViewHandle } from "@sushichan044/kg-viewer";
+import { ExportDialog } from "@sushichan044/kg-viewer/export-dialog";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { ReactNode } from "react";
 import DownloadIcon from "~icons/lucide/download";
@@ -29,7 +31,6 @@ import { SaveStatus } from "./components/SaveStatus";
 import { ViewerToolbar } from "./components/ViewerToolbar";
 import { ZOOM, ZoomControls } from "./components/ZoomControls";
 import type { Draft } from "./draft";
-import { usePageExport } from "./hooks/use-page-export";
 import type { FileEntry } from "./lib/api";
 import { assertNever } from "./lib/assert-never";
 import { loadPage, savePage } from "./lib/storage";
@@ -117,6 +118,11 @@ type ManuscriptViewProps = Readonly<{
   draft: Draft;
   manuscript: ManuscriptState;
   composition: NovelCompositionSettings;
+  credits: ManuscriptCredits;
+  /**
+   * 題名か著者名が枠に収まっているかが変わったときに呼ぶ
+   */
+  onCreditsOverflowChange: (overflows: boolean) => void;
   notation: ManuscriptNotation;
   pending: boolean;
   onPendingChange: (pending: boolean) => void;
@@ -134,6 +140,8 @@ export function ManuscriptView({
   draft,
   manuscript,
   composition,
+  credits,
+  onCreditsOverflowChange,
   notation,
   pending,
   onPendingChange,
@@ -150,7 +158,7 @@ export function ManuscriptView({
   const manuscriptState = useManuscript({
     source,
     notation,
-    settings: composition,
+    settings: ManuscriptCredits.place(composition, credits),
     proofreading,
     worker: createManuscriptWorker,
   });
@@ -160,7 +168,6 @@ export function ManuscriptView({
   const sourceFailed = failure?.stage === "parse" || failure?.stage === "compose";
   const output = sourceFailed ? null : manuscriptState.output;
   const composed = output?.composed ?? null;
-  const typography = output?.typography;
   const waiting = manuscriptState.pending || pending;
   const viewerShown = output !== null;
   const manuscriptPending = manuscriptState.pending;
@@ -170,37 +177,31 @@ export function ManuscriptView({
       onPendingChange(false);
     };
   }, [manuscriptPending, onPendingChange]);
+  const creditsOverflow = composed?.layout.frames.some(({ overflows }) => overflows) === true;
+  useEffect(() => {
+    onCreditsOverflowChange(creditsOverflow);
+    return () => {
+      onCreditsOverflowChange(false);
+    };
+  }, [creditsOverflow, onCreditsOverflowChange]);
   const diagnostics = output?.diagnostics ?? NO_DIAGNOSTICS;
   const activeDiagnosticId = diagnostics.some(({ id }) => id === manuscript.activeDiagnosticId)
     ? manuscript.activeDiagnosticId
     : null;
   const [zoom, setZoom] = useState(manuscript.preferences.zoom);
-  const pageExport = usePageExport();
   // 組版ワーカーや書体が失敗したあとに残る結果は、別のファイルや古い本文・設定のものなので出力しない
-  const exportBlocked =
-    pageExport.exporting ||
-    waiting ||
-    failure !== null ||
-    composed === null ||
-    typography === undefined;
+  const exportable = waiting || failure !== null ? null : output;
+  // 書き出しダイアログを開いたときに見えていたページ 閉じているあいだは null
+  const [exportPage, setExportPage] = useState<number | null>(null);
   const [diagnosticPanelOpen, setDiagnosticPanelOpen] = useState(false);
   const [settingsSheetOpen, setSettingsSheetOpen] = useState(false);
   const viewRef = useRef<NovelViewHandle>(null);
   const editorRef = useRef<ManuscriptEditorHandle>(null);
   const editorOpen = manuscript.preferences.editor;
+  const fileStem = (file.path.split("/").at(-1) ?? file.path).replace(/\.[^.]+$/u, "");
 
-  const startExport = (kind: "image" | "pdf") => {
-    if (exportBlocked) return;
-    pageExport.start({
-      composed,
-      typography,
-      startPageSide: manuscript.preferences.startPageSide,
-      showPageNumber: manuscript.preferences.showPageNumber,
-      startPageNumber: manuscript.preferences.startPageNumber,
-      bleedMm: manuscript.preferences.bleedMm,
-      filename: file.path.split("/").at(-1) ?? "pages",
-      output: kind === "pdf" ? { kind } : { kind, format: manuscript.preferences.imageFormat },
-    });
+  const openExport = () => {
+    setExportPage(loadPage(file.path));
   };
 
   // 依存の imports は、本文が読み込み直されたことを知るために入れている
@@ -251,9 +252,8 @@ export function ManuscriptView({
         onSidebarToggle={onSidebarToggle}
         onFilesOpen={onFilesOpen}
         onRename={onRename}
-        onExport={startExport}
-        imageFormat={manuscript.preferences.imageFormat}
-        exporting={exportBlocked}
+        onExportOpen={openExport}
+        exportable={exportable !== null}
         documentLabel={file.path}
         draft={draft}
         editorOpen={editorOpen}
@@ -290,13 +290,7 @@ export function ManuscriptView({
         <IconButton label={editorOpen ? "プレビューを表示" : "本文を編集"} onClick={toggleEditor}>
           {editorOpen ? <PreviewIcon aria-hidden="true" /> : <EditIcon aria-hidden="true" />}
         </IconButton>
-        <IconButton
-          label={`${manuscript.preferences.imageFormat.toUpperCase()}をZIPで書き出す`}
-          disabled={exportBlocked}
-          onClick={() => {
-            startExport("image");
-          }}
-        >
+        <IconButton label="書き出し" disabled={exportable === null} onClick={openExport}>
           <DownloadIcon aria-hidden="true" />
         </IconButton>
         <DiagnosticsButton
@@ -315,7 +309,6 @@ export function ManuscriptView({
         </IconButton>
       </header>
       <SaveNotice draft={draft} />
-      {pageExport.error !== "" ? <p role="alert">{pageExport.error}</p> : null}
       {failure !== null && output !== null ? (
         <div className="preview__notice" role="alert">
           <span>{ManuscriptFailure.describe(failure)}</span>
@@ -405,6 +398,27 @@ export function ManuscriptView({
         ) : null}
       </div>
 
+      <ExportDialog
+        open={exportPage !== null}
+        onOpenChange={(open) => {
+          if (!open) setExportPage(null);
+        }}
+        output={exportable}
+        page={exportPage ?? 0}
+        settings={{
+          format: manuscript.preferences.exportFormat,
+          bleedMm: manuscript.preferences.bleedMm,
+        }}
+        onSettingsChange={(exportSettings) => {
+          onPreferenceAction({ kind: "export-settings.replace", settings: exportSettings });
+        }}
+        title={credits.title.trim() === "" ? fileStem : credits.title.trim()}
+        fileName={() => fileStem}
+        startPageSide={manuscript.preferences.startPageSide}
+        showPageNumber={manuscript.preferences.showPageNumber}
+        startPageNumber={manuscript.preferences.startPageNumber}
+      />
+
       <Sheet
         open={settingsSheetOpen}
         title="設定"
@@ -419,18 +433,6 @@ export function ManuscriptView({
           onZoomChange={changeZoom}
           onFitChange={enableFit}
         />
-        {/* 幅が狭いツールバーには入らないので、塗り足しの設定と同じところに置く */}
-        <button
-          type="button"
-          className="mobile-export"
-          disabled={exportBlocked}
-          onClick={() => {
-            setSettingsSheetOpen(false);
-            startExport("pdf");
-          }}
-        >
-          印刷用のPDFを書き出す
-        </button>
         {settings}
       </Sheet>
     </>

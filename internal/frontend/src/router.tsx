@@ -36,9 +36,18 @@ function WorkspaceEvents({ drafts }: Readonly<{ drafts: Drafts }>) {
     const warnUnsavedEdit = (event: BeforeUnloadEvent) => {
       if (drafts.hasUnsavedEdit) event.preventDefault();
     };
+    // 自動で保存されるが、癖で押したときにブラウザーの保存画面を出さない
+    const saveOnShortcut = (event: KeyboardEvent) => {
+      if (event.key.toLowerCase() !== "s" || !(event.metaKey || event.ctrlKey) || event.altKey)
+        return;
+      event.preventDefault();
+      void drafts.flush();
+    };
+    window.addEventListener("keydown", saveOnShortcut);
     document.addEventListener("visibilitychange", saveWhenHidden);
     window.addEventListener("beforeunload", warnUnsavedEdit);
     return () => {
+      window.removeEventListener("keydown", saveOnShortcut);
       document.removeEventListener("visibilitychange", saveWhenHidden);
       window.removeEventListener("beforeunload", warnUnsavedEdit);
     };

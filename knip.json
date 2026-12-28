@@ -18,6 +18,7 @@
       "entry": [
         "src/index.ts!",
         "src/export.ts!",
+        "src/export-dialog.ts!",
         "src/export.worker.ts!",
         "src/tiptap.ts!",
         "src/worker.ts!",

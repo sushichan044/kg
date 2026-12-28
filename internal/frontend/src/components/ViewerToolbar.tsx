@@ -1,12 +1,10 @@
 import type { NovelComposedManuscript } from "@sushichan044/kg-core";
 import DownloadIcon from "~icons/lucide/download";
-import PdfIcon from "~icons/lucide/file-text";
 import PanelLeftIcon from "~icons/lucide/panel-left";
 import EditIcon from "~icons/lucide/pencil";
 import SearchIcon from "~icons/lucide/search";
 
 import type { Draft } from "../draft";
-import type { ManuscriptPreferences } from "../lib/storage";
 import { classNames } from "./class-names";
 import { DiagnosticsButton } from "./DiagnosticsButton";
 import { FileNameButton } from "./FileNameButton";
@@ -31,9 +29,8 @@ type ViewerToolbarProps = ZoomControlsProps &
     onSidebarToggle: () => void;
     onFilesOpen: () => void;
     onRename: () => void;
-    onExport: (output: "image" | "pdf") => void;
-    imageFormat: ManuscriptPreferences["imageFormat"];
-    exporting: boolean;
+    onExportOpen: () => void;
+    exportable: boolean;
   }>;
 
 export function ViewerToolbar({
@@ -48,9 +45,8 @@ export function ViewerToolbar({
   onSidebarToggle,
   onFilesOpen,
   onRename,
-  onExport,
-  imageFormat,
-  exporting,
+  onExportOpen,
+  exportable,
   ...zoomProps
 }: ViewerToolbarProps) {
   return (
@@ -85,23 +81,8 @@ export function ViewerToolbar({
             <EditIcon aria-hidden="true" />
           </IconButton>
           <ZoomControls {...zoomProps} className={undefined} />
-          <IconButton
-            label={`${imageFormat.toUpperCase()}をZIPで書き出す`}
-            disabled={composed === null || exporting}
-            onClick={() => {
-              onExport("image");
-            }}
-          >
+          <IconButton label="書き出し" disabled={!exportable} onClick={onExportOpen}>
             <DownloadIcon aria-hidden="true" />
-          </IconButton>
-          <IconButton
-            label="印刷用のPDFを書き出す"
-            disabled={composed === null || exporting}
-            onClick={() => {
-              onExport("pdf");
-            }}
-          >
-            <PdfIcon aria-hidden="true" />
           </IconButton>
           <DiagnosticsButton count={diagnosticCount} onClick={onDiagnosticsOpen} />
         </div>

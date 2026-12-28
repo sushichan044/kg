@@ -25,6 +25,7 @@ export { ManuscriptAppearanceSettings } from "./appearance/appearance-settings";
 export { ManuscriptPageSettings } from "./composer/page-settings";
 export type { PageOverflow, PageSpacing } from "./composer/page-settings";
 export { TextFrame } from "./composer/text-frame";
+export { ManuscriptCredits } from "./composer/manuscript-credits";
 export type { ComposedTextFrame } from "./composer/composed-text-frame";
 export { FontPreset } from "./appearance/font-preset";
 export { prepareTextForFont, prepareManuscriptForFont } from "./appearance/font-preparation";

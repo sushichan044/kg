@@ -49,6 +49,10 @@
       "types": "./dist/export.d.mts",
       "import": "./dist/export.mjs"
     },
+    "./export-dialog": {
+      "types": "./dist/export-dialog.d.mts",
+      "import": "./dist/export-dialog.mjs"
+    },
     "./tiptap": {
       "types": "./dist/tiptap.d.mts",
       "import": "./dist/tiptap.mjs"
@@ -95,6 +99,7 @@
     "@base-ui/react": "1.9.0",
     "@sushichan044/kg-core": "workspace:*",
     "@zumer/snapdom": "3.7.0",
+    "fflate": "0.8.3",
     "harfbuzzjs": "1.6.3"
   },
   "devDependencies": {
